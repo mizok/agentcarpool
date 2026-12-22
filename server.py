@@ -470,8 +470,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path, q = self.parse()
-        if path == "/icon.png":  # not secret; iOS fetches it without a token when adding to the home screen
-            return self.send(200, (ROOT / "icon.png").read_bytes(), "image/png")
+        if path in ("/icon.png", "/apple-touch-icon.png"):  # not secret; iOS fetches it without a token
+            return self.send(200, (ROOT / path[1:]).read_bytes(), "image/png")
         if path == "/":  # the page holds no data; everything behind it needs a signed-in device
             return self.send(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
         if path == "/api/people":  # who the sign-in screen offers (only people who have set a PIN)
