@@ -25,6 +25,9 @@ if args[:2] == ["exec", "resume"] and lost and os.path.exists(lost) and thread i
 
 print(json.dumps({"type": "thread.started", "thread_id": thread}), flush=True)
 print(json.dumps({"type": "turn.started"}), flush=True)
+if "SLOW" in prompt:  # long enough to be stopped
+    import time
+    time.sleep(30)
 if "MAKEFILE" in prompt:
     Path("files/made.txt").write_text("result")
     Path("files/.scratch").mkdir(exist_ok=True)

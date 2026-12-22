@@ -295,6 +295,24 @@ class AgentCarpoolTest(unittest.TestCase):
         self.call("POST", "/api/admin/invite", {"id": "plain1"}, boss)  # re-invite: their devices are signed out
         self.assertEqual(self.call("GET", "/api/me", token=other)[0], 403)
 
+    def test_stop(self):
+        t = self.join("stopper")
+        self.assertEqual(self.call("POST", "/api/send", {"text": "SLOW work"}, t)[0], 200)
+        self.assertEqual(self.call("POST", "/api/send", {"text": "queued behind it"}, t)[0], 200)
+        for _ in range(100):  # wait until the agent is actually running
+            if "SLOW work" in self.log.read_text():
+                break
+            time.sleep(0.05)
+        started = time.time()
+        self.assertEqual(self.call("POST", "/api/stop", token=t)[0], 200)
+        for _ in range(100):
+            if not self.call("GET", "/api/messages?after=-1", token=t)[1]["busy"]:
+                break
+            time.sleep(0.05)
+        self.assertLess(time.time() - started, 5)
+        self.assertEqual(self.texts(t)[-3:], ["queued behind it", "(Stopped.)", "(Stopped.)"])
+        self.assertIn("echo: after", self.say(t, "after")["messages"][-1]["text"])  # works normally again
+
 
 if __name__ == "__main__":
     unittest.main()

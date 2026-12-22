@@ -22,6 +22,7 @@ import queue
 import re
 import secrets
 import shutil
+import signal
 import site
 import subprocess
 import sys
@@ -72,6 +73,7 @@ CREATOR = "skill-creator"         # Codex system skill that writes new skills
 TEXT = {
     "en": {
         "timeout": "This took too long (over 30 minutes), so I stopped. Could you split it into smaller steps?",
+        "stopped": "(Stopped.)",
         "failed": "Sorry, something went wrong and I couldn't finish. Please try again, or try later.",
         "error": "Sorry, something went wrong on my end.",
         "done": "Done.",
@@ -90,6 +92,7 @@ TEXT = {
     },
     "zh-TW": {
         "timeout": "這件事做太久了（超過 30 分鐘），我先停下來。可以把它拆小一點再交給我嗎？",
+        "stopped": "（已停止。）",
         "failed": "抱歉，我這邊出了點問題，沒做完。可以再說一次，或晚點再試。",
         "error": "抱歉，我這邊出了點問題。",
         "done": "做完了。",
@@ -325,6 +328,13 @@ def thumb(f):
     return t if t.exists() else f
 
 
+def kill_group(p):
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
 def run_codex(u, prompt, images):
     out = Path(tempfile.mkstemp(suffix=".txt")[1])
     imgs = [a for p in images for a in ("-i", str(p))]
@@ -334,10 +344,12 @@ def run_codex(u, prompt, images):
     cmd = [CODEX, *sub, "--skip-git-repo-check", "--json", "-o", str(out), *imgs]
     err = tempfile.TemporaryFile(mode="w+")  # a file, not a PIPE, so a chatty stderr can't deadlock us
     t0 = time.time()
+    # its own process group, so stopping it also stops whatever it started (the CLI wrapper runs a native binary)
     p = subprocess.Popen(cmd, cwd=u["ws"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True,
-                         env=agent_env(u["ws"]))
+                         env=agent_env(u["ws"]), start_new_session=True)
+    u["proc"] = p
     timed_out = []
-    timer = threading.Timer(CODEX_TIMEOUT, lambda: (timed_out.append(1), p.kill()))
+    timer = threading.Timer(CODEX_TIMEOUT, lambda: (timed_out.append(1), kill_group(p)))
     timer.start()
     new_thread = None
     try:
@@ -359,6 +371,8 @@ def run_codex(u, prompt, images):
                 u["step"] = item["text"].strip().splitlines()[0][:80]
         p.wait()
         log(f"[{u['id']}] agent finished in {time.time() - t0:.0f}s, exit={p.returncode}")
+        if u.pop("stop", False):
+            return tr(u["id"], "stopped")
         if timed_out:
             return tr(u["id"], "timeout")
         reply = out.read_text().strip()
@@ -378,6 +392,7 @@ def run_codex(u, prompt, images):
                 save(u)
         return reply or tr(u["id"], "done")
     finally:
+        u["proc"] = None
         timer.cancel()
         err.close()
         out.unlink(missing_ok=True)
@@ -448,10 +463,13 @@ def paused_until(uid):
 
 def worker():
     while True:
-        uid, text, names, skill = jobs.get()
+        uid, text, names, skill, seq = jobs.get()
         u = user_state(uid)
         u.update(step="", started=time.time(), usage={})
         try:
+            if seq <= u.get("stop_seq", 0):  # sent before they pressed Stop, still waiting its turn
+                add(u, "bot", tr(uid, "stopped"))
+                continue
             prompt = text or tr(uid, "files_only")
             if names:
                 prompt += "\n\n" + tr(uid, "files_note").format(", ".join(f"files/{n}" for n in names))
@@ -694,6 +712,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_pin(u)
         if path.startswith("/api/admin/"):
             return self.api_admin(u, path[len("/api/admin/"):])
+        if path == "/api/stop":  # this person's running job, and anything they sent that is still waiting
+            with lock:
+                u["stop_seq"] = u.get("seq", 0)
+                p = u.get("proc")
+                if p and p.poll() is None:
+                    u["stop"] = True
+                    kill_group(p)
+            log(f"[{u['id']}] stopped")
+            return self.send(200, {"ok": True})
         if path == "/api/logout":  # this device only
             with lock:
                 cfg = load_cfg()
@@ -714,7 +741,8 @@ class Handler(BaseHTTPRequestHandler):
             add(u, "me", text, names, sk and sk["title"])
             with lock:
                 u["pending"] += 1
-            jobs.put((u["id"], text, names, sk and sk["name"]))
+                u["seq"] = u.get("seq", 0) + 1
+            jobs.put((u["id"], text, names, sk and sk["name"], u["seq"]))
             return self.send(200, {"ok": True})
         if path == "/api/prompt":  # personal instructions, added to AGENTS.md before every job
             text = str(self.body().get("text", "")).strip()

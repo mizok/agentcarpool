@@ -202,6 +202,13 @@
   #busy .bubble { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 15px; }
   .busy__text { display: flex; flex-direction: column; min-width: 0; }
   #busyTitle { color: var(--text); font-variant-numeric: tabular-nums; }
+  .busy__stop {
+    flex: none; min-height: 36px; margin: -4px -6px -4px 4px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px;
+    background: var(--bg); color: var(--danger); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: transform .12s var(--arrive);
+  }
+  .busy__stop:active { transform: translateY(1px); }
+  .busy__stop:disabled { color: var(--muted); cursor: default; }
   .busy__step { font-size: 13px; line-height: 1.45; color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .dots { display: inline-flex; gap: 4px; flex: none; }
   .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); opacity: .3; animation: dot 1.2s ease-in-out infinite; }
@@ -390,7 +397,7 @@
   .conv:active { background: var(--accent-soft); }
   .conv__title { font-size: 16px; font-weight: 500; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .conv__meta { font-size: 13px; color: var(--muted); }
-  .conv__badge { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+  .conv__badge { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; font-weight: 600; }
   .conv.is-current { box-shadow: 0 0 0 2px var(--accent) inset, var(--shadow); }
   .selecting .conv.is-current { opacity: .45; }
   .selecting .conv.is-current::before { display: none; }
@@ -540,7 +547,7 @@
       </div>
     </section>
     <div id="busy" class="row bot" hidden>
-      <div class="bubble"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="busy__text"><span id="busyTitle" data-i18n="working"></span><span id="busyStep" class="busy__step" data-i18n="step_default"></span></span></div>
+      <div class="bubble"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="busy__text"><span id="busyTitle" data-i18n="working"></span><span id="busyStep" class="busy__step" data-i18n="step_default"></span></span><button id="stopBtn" class="busy__stop" type="button" data-i18n="stop"></button></div>
     </div>
   </div>
 </main>
@@ -715,7 +722,7 @@
       skills: 'Special tools', attach: 'Attach files or photos', message: 'Message',
       input_ph: 'What do you need?', input_ph_desk: 'What do you need? (Enter to send, Shift + Enter for a new line)',
       send: 'Send', uploading: 'Uploading…', sending: 'Sending…',
-      yesterday: 'Yesterday', open_photo: n => `Open photo ${n}`, tap_open: 'Tap to open', copy: 'Copy', copied: 'Copied', drop_here: 'Drop to attach',
+      yesterday: 'Yesterday', open_photo: n => `Open photo ${n}`, tap_open: 'Tap to open', copy: 'Copy', copied: 'Copied', stop: 'Stop', stopping: 'Stopping…', drop_here: 'Drop to attach',
       members: 'People', members_sub: 'Only the owner sees this.', owner_badge: 'Owner', not_joined: "Hasn't joined yet",
       devices_n: n => n ? `Signed in on ${n} device${n > 1 ? 's' : ''}` : 'Not signed in anywhere',
       rename: 'Rename', rename_prompt: n => `New name for ${n}:`, reinvite: 'New invite link',
@@ -782,7 +789,7 @@
       skills: '特別功能', attach: '附加檔案或照片', message: '訊息',
       input_ph: '想請我做什麼？', input_ph_desk: '想請我做什麼？（Enter 送出，Shift + Enter 換行）',
       send: '送出', uploading: '上傳中…', sending: '送出中…',
-      yesterday: '昨天', open_photo: n => `打開照片 ${n}`, tap_open: '點一下打開', copy: '複製', copied: '已複製', drop_here: '放開就會加入檔案',
+      yesterday: '昨天', open_photo: n => `打開照片 ${n}`, tap_open: '點一下打開', copy: '複製', copied: '已複製', stop: '停止', stopping: '停止中…', drop_here: '放開就會加入檔案',
       members: '管理成員', members_sub: '只有站長看得到這裡。', owner_badge: '站長', not_joined: '還沒加入',
       devices_n: n => n ? `已登入 ${n} 台裝置` : '目前沒有登入',
       rename: '改名', rename_prompt: n => `幫 ${n} 取個新名字：`, reinvite: '重新邀請',
@@ -849,8 +856,22 @@
   }
   const showEl = n => { n.cancelLeave?.(); n.hidden = false; };
   const hideEl = n => { if (!n.hidden) leave(n, () => { n.hidden = true; }); };
-  const openDlg = d => { d.cancelLeave?.(); if (!d.open) d.showModal(); };
-  const closeDlg = d => { if (d.open) leave(d, () => d.close()); };
+  // Any open dialog holds one history entry, so the phone's back gesture closes it instead of leaving the app.
+  // One dialog handing over to the next (account menu → change PIN) keeps that entry: the close lands after the open.
+  const openDlg = d => {
+    d.cancelLeave?.();
+    if (!d.open) d.showModal();
+    if (history.state?.view !== 'dlg') history.pushState({ view: 'dlg' }, '');
+  };
+  const closeDlg = d => {
+    if (d.open) leave(d, () => {
+      d.close();
+      if (!document.querySelector('dialog.dlg[open]') && history.state?.view === 'dlg') history.back();
+    });
+  };
+  addEventListener('popstate', () => {
+    if (history.state?.view !== 'dlg') document.querySelectorAll('dialog.dlg[open]').forEach(closeDlg);
+  });
   const replay = (n, cls) => { n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); };
   document.querySelectorAll('dialog.dlg').forEach(d => d.addEventListener('cancel', e => { e.preventDefault(); closeDlg(d); })); // Esc
   const log = $('log'), thread = $('thread'), busy = $('busy'), input = $('input'),
@@ -1177,7 +1198,7 @@
       $('newBtn').disabled = last < 0; // nothing said yet: it's already a new chat
       const changed = busy.hidden === j.busy;
       busy.hidden = !j.busy;
-      if (changed && j.busy) busy.classList.add('is-new');
+      if (changed && j.busy) { busy.classList.add('is-new'); $('stopBtn').disabled = false; $('stopBtn').textContent = T('stop'); }
       if (changed && !j.busy && booted) loadSkills();
       if (changed && booted) refreshPast();
       setStatus(j.busy ? 'busy' : 'idle');
@@ -1717,6 +1738,13 @@
       return false;
     }
   }
+  $('stopBtn').addEventListener('click', async () => {
+    const b = $('stopBtn');
+    b.disabled = true; b.textContent = T('stopping');
+    try { await api('/api/stop', { method: 'POST' }); await poll(); }
+    catch { b.disabled = false; b.textContent = T('stop'); showNotice(T('failed_retry')); }
+  });
+
   $('membersBtn').addEventListener('click', () => {
     closeDlg($('accountDlg'));
     $('membersMain').hidden = false; $('inviteBox').hidden = true; $('addError').hidden = true;
