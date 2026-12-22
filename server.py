@@ -78,6 +78,8 @@ TEXT = {
         "empty": "(empty)",
         "prompt_heading": "## What {} asked you to keep in mind",
         "lost_thread": "(I can no longer read what we said earlier in this conversation, so I started fresh this time.)",
+        "og_title": "Helper",
+        "og_desc": "Chat with the family's AI helper",
         "create_title": "New special tool",
         "create_hint": "Describe how to do something; it's saved as your own tool",
         "create_note": "(Save it as their own special tool: skills/<lowercase-name>/SKILL.md in this folder, with a title line. Then tell them how to use it.)",
@@ -94,6 +96,8 @@ TEXT = {
         "empty": "（沒有內容）",
         "prompt_heading": "## {} 請你記住的事",
         "lost_thread": "（之前這段對話的內容我讀不到了，這次先從頭開始。）",
+        "og_title": "小幫手",
+        "og_desc": "跟家裡的 AI 小幫手聊天",
         "create_title": "建立新的特別功能",
         "create_hint": "說明要記住的做法，存成你專屬的功能",
         "create_note": "（把它存成對方專屬的特別功能：存在這個資料夾的 skills/<英文小寫名稱>/SKILL.md，開頭要有 title。做好後告訴對方怎麼用。）",
@@ -473,7 +477,12 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/icon.png", "/apple-touch-icon.png"):  # not secret; iOS fetches it without a token
             return self.send(200, (ROOT / path[1:]).read_bytes(), "image/png")
         if path == "/":  # the page holds no data; everything behind it needs a signed-in device
-            return self.send(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+            # link previews (LINE, iMessage…) read these tags without running any script, and want an absolute image URL
+            host = self.headers.get("Host", "localhost")
+            t = TEXT[DEFAULT_LANG if DEFAULT_LANG in LANGS else "en"]
+            page = (ROOT / "index.html").read_text().replace("{{origin}}", ("http://" if host.startswith(("localhost", "127.")) else "https://") + host)
+            page = page.replace("{{og_title}}", t["og_title"]).replace("{{og_desc}}", t["og_desc"])
+            return self.send(200, page.encode(), "text/html; charset=utf-8")
         if path == "/api/people":  # who the sign-in screen offers (only people who have set a PIN)
             return self.send(200, {"people": [{"id": k, "name": c.get("name", k)} for k, c in load_cfg().items() if c.get("pin")]})
         if path == "/join":  # the invite code moves behind '#', so it never reaches server or tunnel logs again
