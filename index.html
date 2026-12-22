@@ -165,6 +165,16 @@
   }
   .choice:active { transform: translateY(1px); background: var(--accent-soft); }
   .choice:disabled { opacity: .5; cursor: default; }
+  /* pick several ([[+a|b]]): tap to toggle, then send them together */
+  .choice[aria-pressed] { display: inline-flex; align-items: center; gap: 6px; }
+  .choice[aria-pressed]::before { content: ""; flex: none; width: 16px; height: 16px; border: 1.5px solid currentColor; border-radius: 5px; opacity: .55;
+    transition: background-color .12s var(--arrive), opacity .12s var(--arrive); }
+  .choice[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+  .choice[aria-pressed="true"]::before { opacity: 1; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat; border-color: var(--accent); }
+  .choices__send { flex-basis: 100%; display: flex; }
+  .choices__send button { min-height: 40px; padding: 6px 20px; border: 0; border-radius: 20px; background: var(--accent); color: #fff;
+    font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .choices__send button:disabled { opacity: .4; cursor: default; }
 
   .divider {
     align-self: center; margin: 22px 0 6px; font-size: 13px; color: var(--muted);
@@ -841,7 +851,7 @@
       member_id_ph: 'e.g. grandma', member_id_hint: 'Lowercase letters, digits, - and _, starting with a letter. Only used behind the scenes.',
       make_invite: 'Make invite link', invite_for: n => `Invite link for ${n}`,
       invite_note: 'Send it to them. It works once: they open it and choose their own PIN.', share: 'Share', done: 'Done',
-      bad_id: 'The account ID can only use lowercase letters, digits, - and _, starting with a letter.', taken: 'That account ID is already taken.', paused: t => `Lots of people are using it right now, so it's taking a break. Try again after ${t}.`, code: 'Code', choices: 'Quick replies',
+      bad_id: 'The account ID can only use lowercase letters, digits, - and _, starting with a letter.', taken: 'That account ID is already taken.', paused: t => `Lots of people are using it right now, so it's taking a break. Try again after ${t}.`, code: 'Code', choices: 'Quick replies', send_choices: 'Send', list_sep: ', ',
       skill_remove: t => `Don't use “${t}”`, file_remove: n => `Remove ${n}`,
       too_large: 'That file is too big. Try a smaller one.',
       send_failed: "Didn't send. The connection seems shaky. Your text is still here; just press Send again.",
@@ -929,7 +939,7 @@
       member_id_ph: '例如：grandma', member_id_hint: '英文小寫開頭，後面可以接小寫英文、數字、- 和 _。只在背後使用，對方看不到。',
       make_invite: '產生邀請連結', invite_for: n => `給 ${n} 的邀請連結`,
       invite_note: '傳給對方就好。這個連結只能用一次，對方打開後自己設定密碼。', share: '分享', done: '完成',
-      bad_id: '帳號代號只能用英文小寫開頭，後面接小寫英文、數字、- 和 _。', taken: '這個帳號代號已經有人用了。', paused: t => `現在大家用得比較多，卡噗先休息一下，${t} 之後再來。`, code: '程式碼', choices: '可以直接點的回覆',
+      bad_id: '帳號代號只能用英文小寫開頭，後面接小寫英文、數字、- 和 _。', taken: '這個帳號代號已經有人用了。', paused: t => `現在大家用得比較多，卡噗先休息一下，${t} 之後再來。`, code: '程式碼', choices: '可以直接點的回覆', send_choices: '送出', list_sep: '、',
       skill_remove: t => `不用「${t}」`, file_remove: n => `移除 ${n}`,
       too_large: '檔案太大了，換小一點的檔案再試一次。',
       send_failed: '沒送出去，網路好像不太穩。你打的字還在，再按一次「送出」就好。',
@@ -1218,12 +1228,14 @@
   const plainText = t => t.replace(/^\s*(```|~~~).*$/gm, '').replace(/^\s*#{1,6}\s+/gm, '').replace(/\*\*|__|~~|`/g, '').replace(/(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])/g, '$1')
     .replace(/\[([^\]]+)\]\(\s*<?([^)\s>]+)>?\s*\)/g, (_, a, h) => /^https?:/.test(h) ? `${a} ${h}` : a).replace(/\n{3,}/g, '\n\n').trim();
 
-  // The helper ends a reply with a line like [[Blue|Add a photo|Landscape]] when it offers choices (see AGENTS.*.md)
+  // The helper ends a reply with a line like [[Blue|Add a photo|Landscape]] when it offers choices, or
+  // [[+Blue|Add a photo|Landscape]] when they may pick several (see AGENTS.*.md)
   function splitChoices(text) {
-    const m = text.match(/\n?\[\[([^\[\]\n]+)\]\]\s*$/);
-    if (!m) return [text, []];
-    const opts = m[1].split(/[|｜]/).map(o => o.trim()).filter(o => o && o.length <= 60).slice(0, 4);
-    return [text.slice(0, m.index).trimEnd(), opts];
+    const m = text.match(/\n?\[\[(\+?)([^\[\]\n]+)\]\]\s*$/);
+    if (!m) return [text, [], false];
+    const multi = !!m[1];
+    const opts = m[2].split(/[|｜]/).map(o => o.trim()).filter(o => o && o.length <= 60).slice(0, multi ? 8 : 4);
+    return [text.slice(0, m.index).trimEnd(), opts, multi];
   }
   const sendError = err => err.body?.error === 'paused' ? T('paused', when(err.body.until))
     : err.body?.error === 'space_full' ? T('space_full', err.body.quota_mb)
@@ -1277,8 +1289,8 @@
       t.append(el('span', null, m.skill));
       row.append(t);
     }
-    let text = m.text, choices = [];
-    if (m.role === 'bot' && text) [text, choices] = splitChoices(text);
+    let text = m.text, choices = [], multi = false;
+    if (m.role === 'bot' && text) [text, choices, multi] = splitChoices(text);
     if (text && m.role === 'bot') { const b = el('div', 'bubble md'); b.append(md(text)); row.append(b); }
     else if (text) row.append(el('div', 'bubble', text));
     if (m.files && m.files.length) {
@@ -1289,12 +1301,25 @@
     if (choices.length) {
       const box = el('div', 'choices');
       box.setAttribute('role', 'group'); box.setAttribute('aria-label', T('choices'));
+      const chosen = new Set(), go = el('button', '', T('send_choices'));
       choices.forEach(c => {
         const b = el('button', 'choice', c);
         b.type = 'button';
-        b.addEventListener('click', () => sendChoice(c, box));
+        if (multi) {
+          b.setAttribute('aria-pressed', 'false');
+          b.addEventListener('click', () => {
+            chosen.has(c) ? chosen.delete(c) : chosen.add(c);
+            b.setAttribute('aria-pressed', String(chosen.has(c)));
+            go.disabled = !chosen.size;
+          });
+        } else b.addEventListener('click', () => sendChoice(c, box));
         box.append(b);
       });
+      if (multi) {  // sent in the order they were offered
+        go.type = 'button'; go.disabled = true;
+        go.addEventListener('click', () => sendChoice(choices.filter(c => chosen.has(c)).join(T('list_sep')), box));
+        const wrap = el('div', 'choices__send'); wrap.append(go); box.append(wrap);
+      }
       row.append(box);
     }
     if (m.role === 'bot' && text) {
