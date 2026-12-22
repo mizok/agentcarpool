@@ -1,106 +1,184 @@
 # agentcarpool
 
-**你的 coding agent 還有空位，讓家人一起搭。**
-
-agentcarpool 把你電腦上的 [Codex CLI](https://developers.openai.com/codex) 變成一個簡單的聊天小幫手，家人用手機或瀏覽器就能使用。不用裝 App、不用碰終端機、沒有術語：打字說要做什麼、附上照片或檔案，成品就會回到聊天裡。
+**讓家人也能用你電腦上的 AI 小幫手。**
 
 [English](README.md)
 
-## 用起來像什麼
+![小幫手的三個畫面：選自己的名字、跟小幫手聊天並收到做好的邀請卡、對話清單](docs/screens-zh-TW.png)
 
-- **是聊天，不是控制台。** 家人說「幫我做一張週六派對的邀請卡」，就會收到一張 PNG。他們不會看到任何指令、路徑或程式碼。
-- **每個人有自己的空間。** 每個人用自己的 6 位數密碼登入，對話、檔案、agent 的工作區都分開。你沒辦法從網頁看到他們的對話，他們也看不到你的。
-- **真的會做事。** 底層就是 Codex：能寫文件、修照片、生成圖片、跑 Python，每段對話都記得前面聊過什麼。
-- **很小。** 一個 Python 檔加一個 HTML 檔，只用標準函式庫。`python3 server.py` 就能跑。
+## 這是什麼？
 
-適合彼此信任的小家庭（兩到五個人），不是給網路上的陌生人用的。
+你可能已經在電腦上用 [Codex](https://developers.openai.com/codex) 這類 AI 工具：它不只會回答問題，還真的會**動手做事**，例如做圖、寫文件、整理表格。
 
-## 功能
+問題是，家人不會打指令，也不會用你的電腦。
 
-- 手機優先的網頁聊天（電腦也能用），介面依瀏覽器語言自動切換英文或繁體中文
-- 一次性邀請連結、每人一組密碼、裝置登入、改密碼、登出
-- 對話清單：在不同對話之間切換、接著任何一段聊；每人最多 20 段，要刪哪些由本人決定
-- 傳檔案和照片；agent 存下來的成品會以檔案和縮圖出現在聊天裡
-- agent 工作時即時顯示進度
-- 可選的「特別功能」選單（輸入 `/`），用好懂的名稱呼叫 [Codex skills](https://developers.openai.com/codex/skills)
-- 沙盒：agent 只能讀寫登入者自己的工作區，而且不能連網
+agentcarpool 幫你在電腦上開一個「小幫手」聊天網頁。家人用自己的手機打開網址，**像傳 LINE 一樣打字**，小幫手就會把事情做好，成品直接傳回聊天裡。
 
-## 需要什麼
+名字的意思是「共乘」：你的 AI 工具反正都開著，空位就讓家人一起搭。
 
-- **macOS**（Linux 也許能跑但沒測過；沙盒設定和縮圖都是照 macOS 寫的）
-- **Python 3.9 以上**（macOS 內建的就可以）
-- 支援權限設定檔（permission profile）的 **Codex CLI**（測試版本 0.178）
-- 從外面用 HTTPS 連到這台電腦的方法，例如 [Tailscale Funnel](https://tailscale.com/kb/1223/funnel)
-- 電腦要一直開著（接上電源時，蓋上螢幕也能繼續服務）
+## 家人可以請它做什麼？
 
-## 快速開始
+- 「幫我做一張生日派對的邀請卡」→ 收到一張做好的圖片
+- 「幫我寫一封信給房東，說熱水器壞了」→ 收到可以直接寄出的信
+- 傳一張收據照片，「把金額整理成表格」→ 收到 Excel 檔
+- 傳一張照片，「把背景換成白色」→ 收到修好的照片
+- 「這週的晚餐菜單，冰箱有雞腿和高麗菜」→ 收到七天的菜單
+
+## 家人用起來是什麼樣子？
+
+1. 你傳給他一條**邀請連結**，他點開後自己設定一組 **6 位數密碼**
+2. 之後打開網址，**點自己的名字、輸入密碼**就進來了（同一支手機會記住，不用每次輸入）
+3. 打字、附上照片或檔案，按「送出」
+4. 小幫手會顯示「處理中」。可以先去做別的事，晚點回來看
+5. 做好的檔案會出現在聊天裡，點一下就能打開或下載
+
+不用安裝任何 App，手機、平板、電腦的瀏覽器都可以用。
+
+## 每個人的資料是分開的
+
+- 每個人有**自己的密碼、自己的對話、自己的檔案**
+- 從網頁上，你看不到太太的對話，太太也看不到你的
+- 小幫手幫一個人做事的時候，**只能碰那個人自己的資料夾**，碰不到你電腦上的其他東西，也不能上網
+
+> 要說清楚的是：資料都存在你的電腦裡，所以電腦的主人（就是你）直接打開硬碟還是看得到。這裡的「分開」是指家人之間彼此看不到，不是連電腦主人都防。
+
+## 你需要準備什麼
+
+| 項目 | 說明 |
+| --- | --- |
+| 一台 Mac | 要一直開著。接著電源時，蓋上螢幕也能繼續運作 |
+| [Codex](https://developers.openai.com/codex) | 就是那個 AI 小幫手。需要 ChatGPT 付費方案或 OpenAI API key |
+| [Tailscale](https://tailscale.com/) | 免費。讓家人在外面也能用手機連到你家的電腦，而且是加密的 |
+
+Mac 內建的 Python 就夠用，不需要另外安裝其他東西。
+
+## 安裝步驟（大約 15 分鐘）
+
+下面的指令都是在 Mac 的「終端機」App 裡輸入（在 Spotlight 搜尋「終端機」就找得到）。每一步都寫了它在做什麼。
+
+**1. 下載 agentcarpool**
 
 ```sh
 git clone https://github.com/mizok/agentcarpool.git ~/agentcarpool
 cd ~/agentcarpool
+```
 
-# 1. 建立資料夾和 agent 的沙盒設定
-python3 server.py init --public-url https://your-mac.your-tailnet.ts.net
+這會在你的家目錄建立 `agentcarpool` 資料夾。之後的指令都在這個資料夾裡執行。
 
-# 2. 幫 agent 登入。這跟你自己 ~/.codex 的登入是分開的
-CODEX_HOME="$PWD/codex-home" codex login
+**2. 讓家人能從外面連進來**
 
-# 3. 確認 agent 讀不到工作區以外的東西
-python3 server.py check-sandbox
+先安裝 [Tailscale](https://tailscale.com/download) 並登入，然後執行：
 
-# 4. 啟動，並設定開機自動啟動（macOS）
-python3 server.py install-service
-
-# 5. 用 HTTPS 對外開放
+```sh
 tailscale funnel --bg 8765
+```
 
-# 6. 邀請家人（每條連結只能用一次，用來讓對方設定自己的密碼）
+第一次執行時，它可能會給你一個網址，要你在網頁上開啟「Funnel」功能，照著做就好。完成後畫面上會出現**你的小幫手網址**，長得像 `https://你的電腦名稱.xxxx.ts.net`。把它記下來。
+
+**3. 建立設定**
+
+```sh
+python3 server.py init --public-url https://你的電腦名稱.xxxx.ts.net
+```
+
+把網址換成上一步拿到的那個。這一步會建立需要的資料夾，並且把小幫手設定成「只能碰自己的資料夾」。
+
+**4. 幫小幫手登入 Codex**
+
+```sh
+CODEX_HOME="$PWD/codex-home" codex login
+```
+
+這是**小幫手專用的登入**，跟你自己平常用的 Codex 分開。你自己的設定和外掛，家人都用不到。
+
+**5. 檢查小幫手有沒有被好好關起來**
+
+```sh
+python3 server.py check-sandbox
+```
+
+每一行都應該是 `PASS`。如果有 `FAIL`，先不要開放給家人用，請到 [Issues](https://github.com/mizok/agentcarpool/issues) 回報。
+
+**6. 啟動，並設定成開機自動啟動**
+
+```sh
+python3 server.py install-service
+```
+
+之後電腦重開機，小幫手也會自己啟動。
+
+**7. 邀請家人**
+
+```sh
 python3 server.py invite mom 媽媽 --lang zh-TW
-python3 server.py invite me 我 --lang zh-TW
 ```
 
-把連結傳給對方。不要自己點開別人的連結：誰先點開，誰就能設定那個帳號的密碼。之後大家只要打開你的網址、選自己的名字、輸入密碼就好。
+- `mom` 是帳號代號（只能用英文和數字）
+- `媽媽` 是畫面上顯示的名字
+- `--lang zh-TW` 讓小幫手用繁體中文回覆，英文就用 `--lang en`
 
-忘記密碼？對那個人再執行一次 `invite`。會重設密碼、登出他所有的裝置；對話和檔案都還在。
+畫面會印出一條連結，**傳給那個人**（LINE、簡訊都可以）。這條連結只能用一次，用來設定他自己的密碼。
 
-## 加 skill
+> ⚠️ 不要自己先點開別人的連結：誰先點開，誰就能設定那個帳號的密碼。
 
-把 skill 資料夾（裡面有 `SKILL.md`）放進 `codex-home/skills/`，它就會出現在 `/` 選單裡。想取個好懂的名字，把 `skill-labels.example.json` 複製成 `skill-labels.json` 再修改。第三方 skill 安裝前請先讀過：agent 會照它的指示做事。
+完成！之後家人只要打開你的小幫手網址就能使用。
 
-## 安全性
+## 常見問題
 
-有保護的：
+**家人忘記密碼了？**
+對他再執行一次 `invite`，給他一條新連結重新設定密碼就好。他的對話和檔案都還在，其他手機會被登出。
 
-- **agent 依使用者各自關在沙盒裡。** Codex 用[權限設定檔](https://developers.openai.com/codex/permissions)執行：先禁止讀取整個檔案系統，只開放那個人的工作區和工具需要的系統路徑。它讀不到你的家目錄、其他人的資料夾、帳號檔、自己的登入憑證或任何對話紀錄，也不能連網。`python3 server.py check-sandbox` 會實際驗證；升級 Codex 後請再跑一次。權限設定檔是 Codex 的測試版功能。
-- **獨立的 agent 設定。** `CODEX_HOME` 指向 `codex-home/`，你 `~/.codex` 裡的 plugin、MCP server 和設定別人都用不到。Codex 的記憶功能是關閉的。
-- **不存明碼。** 密碼以加鹽的 PBKDF2 雜湊儲存，裝置憑證以 SHA-256 雜湊儲存。邀請碼只能用一次。
-- **防亂猜。** 15 分鐘內猜錯 10 次，該帳號的密碼登入會暫停 15 分鐘。
-- **只聽本機。** 伺服器只聽 127.0.0.1，對外只能經過你設定的 tunnel。
+**有人亂猜密碼怎麼辦？**
+同一個帳號 15 分鐘內猜錯 10 次，就會暫停登入 15 分鐘。
 
-沒有保護的：
+**對話可以存多少？**
+每人最多 20 段。存滿了，小幫手會請他自己挑幾段不要的刪掉。刪掉對話不會刪到做好的檔案。
 
-- **你是管理者。** 所有資料都在你的硬碟上，你在硬碟上就看得到。這裡的隱私是「使用網頁的人彼此之間」，不是防電腦的主人。
-- **6 位數密碼是家用門鎖，不是銀行等級。** 任何人都能打開登入頁，看到使用者的名字。
-- **agent 在工作區裡還是可能出錯**（例如覆蓋掉那個人的檔案）。每個人的 `AGENTS.md` 會要求它先問過再做。
+**要花錢嗎？**
+agentcarpool 本身免費。費用來自 Codex：所有家人的使用量都算在你幫小幫手登入的那個帳號上。和別人共用一個訂閱前，請先看一下服務商的使用條款；也可以改用 API key 登入，用多少付多少。
 
-**帳號條款：** 所有人的請求都跑在你幫 agent 登入的那個帳號上。和別人共用一個訂閱之前，請先確認服務商的使用條款，或改用 API key 幫 agent 登入。
+**電腦關機或睡著的時候？**
+小幫手就暫時連不上，畫面會顯示「連不上，正在重新連線」。電腦醒來後會自動恢復。
 
-## 檔案
+**可以讓小幫手學會特別的技能嗎？**
+可以。把 [Codex skill](https://developers.openai.com/codex/skills) 資料夾放進 `codex-home/skills/`，家人在輸入框打 `/` 就會看到。想取個好懂的名字，把 `skill-labels.example.json` 複製成 `skill-labels.json` 再修改。網路上下載的 skill 安裝前請先讀過，因為小幫手會照著它的指示做事。
+
+**Windows 或 Linux 可以用嗎？**
+目前只在 Mac 上測試過。Linux 也許能跑，但「把小幫手關起來」的設定和縮圖功能都是照 Mac 寫的。
+
+**升級 Codex 之後要做什麼？**
+再跑一次 `python3 server.py check-sandbox`，確認還是全部 `PASS`。
+
+## 給技術人員
+
+<details>
+<summary>安全設計、檔案結構、開發方式</summary>
+
+### 安全設計
+
+- **沙盒**：Codex 用[權限設定檔（permission profile）](https://developers.openai.com/codex/permissions)執行。先禁止讀取整個檔案系統，再只開放登入者的工作區和工具需要的系統路徑，網路關閉。`check-sandbox` 會實際驗證：讀不到家目錄、其他人的資料夾、`users.json`、`auth.json`、session 紀錄，也連不上網。權限設定檔是 Codex 的 beta 功能。
+- **獨立 `CODEX_HOME`**：指向 `codex-home/`，`~/.codex` 裡的外掛、MCP server 和設定都不會被帶進來。Codex memories 關閉。
+- **不存明碼**：密碼以加鹽的 PBKDF2（20 萬次）儲存，裝置 token 以 SHA-256 儲存，邀請碼只能用一次。
+- **只聽 127.0.0.1**：對外只能透過你的 tunnel。
+- **限制**：6 位數密碼是家用等級；登入頁會顯示使用者名字；agent 仍可能在該使用者的工作區內出錯（例如覆蓋檔案），`AGENTS.md` 會要求它先確認。
+
+### 檔案結構
 
 ```
-server.py            整個伺服器和指令
-index.html           整個網頁介面
+server.py            整個伺服器和指令列工具（只用 Python 標準函式庫）
+index.html           整個網頁介面（依瀏覽器語言切換中英文）
 templates/           各語言的 AGENTS.md、Codex 設定範本
-tests/               用假 agent 跑的端對端測試
---- 執行時產生，不會進 git（見 .gitignore）---
+docs/                README 截圖
+tests/               端對端測試
+--- 執行時產生，不會進 git ---
 users.json           帳號：名字、語言、密碼和裝置的雜湊
 users/<帳號>/        convs/（每段對話一個 JSON）、workspace/（files/、tmp/、AGENTS.md）
-codex-home/          agent 的設定、登入、skills 和對話紀錄
+codex-home/          小幫手的 Codex 設定、登入、skills、session 紀錄
 ```
 
-設定 `AGENTCARPOOL_DATA=/某個資料夾`，就能把所有執行資料放在 repo 外面。
+設定環境變數 `AGENTCARPOOL_DATA=/某個資料夾`，可以把所有執行資料放在 repo 外面。`DEFAULT_LANG` 決定沒指定語言的帳號用哪種語言。
 
-## 開發
+### 開發
 
 ```sh
 python3 -m unittest discover -s tests -v
@@ -108,6 +186,8 @@ python3 -m unittest discover -s tests -v
 
 測試會啟動真的伺服器，搭配假的 agent（`tests/fake_codex.py`），不需要 Codex 或帳號。
 
+</details>
+
 ## 授權
 
-[MIT](LICENSE)
+[MIT](LICENSE)：可以自由使用、修改、分享。

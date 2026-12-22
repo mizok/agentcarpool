@@ -1,113 +1,191 @@
 # agentcarpool
 
-**Your coding agent has empty seats. Let your family ride along.**
+**Let your family use the AI helper on your computer.**
 
-agentcarpool turns the [Codex CLI](https://developers.openai.com/codex) on your computer into a simple chat helper that the people you live with can use from their phone or browser. No app to install, no terminal, no jargon: they type what they need, attach a photo or a file, and get the result back in the chat.
+[繁體中文](README.zh-TW.md)
 
-[繁體中文說明](README.zh-TW.md)
+![Three screens: pick your name, chat with the helper and get a finished invitation card, the conversation list](docs/screens-en.png)
 
-## What it's like
+## What is this?
 
-- **A chat, not a console.** Your partner asks for "an invitation card for Saturday's party" and gets a PNG back. They never see a command, a path or a diff.
-- **Everyone has their own space.** Each person signs in with their own 6-digit PIN and gets their own conversations, files and agent workspace. You can't read their chats from the web, and neither can they read yours.
-- **Real agent work.** Under the hood it's Codex: it can write documents, edit photos, generate images and run Python, and each conversation remembers what was said.
-- **Tiny.** One Python file and one HTML file, standard library only. `python3 server.py` and you're running.
+You may already use an AI tool like [Codex](https://developers.openai.com/codex) on your computer. It doesn't just answer questions: it actually **does things**, like making images, writing documents and building spreadsheets.
 
-It is meant for a small household that trusts each other (two to five people), not for strangers on the internet.
+The catch: your family can't type commands, and they aren't sitting at your computer.
 
-## Features
+agentcarpool puts a "Helper" chat page in front of it. Your family opens a web address on their own phone, **types like they're texting**, and the Helper does the job and sends the result back in the chat.
 
-- Phone-first web chat (works on desktop too), English and Traditional Chinese UI chosen from the browser language
-- One-time invite links, per-person PINs, device sign-in, change PIN, sign out
-- Conversation list: switch between conversations and continue any of them; up to 20 per person, deleting is the person's own choice
-- Send files and photos; results the agent saves appear in the chat as files and thumbnails
-- Live progress while the agent works
-- Optional "special tools" menu (type `/`) for [Codex skills](https://developers.openai.com/codex/skills) with friendly names
-- Sandbox: the agent can only read and write the signed-in person's own workspace, with no network
+The name says it: your AI tool is running anyway, so let the family ride along in the empty seats.
 
-## Requirements
+## What can they ask for?
 
-- **macOS** (Linux may work but is untested; the sandbox profile and thumbnails are written for macOS)
-- **Python 3.9+** (the one that ships with macOS is fine)
-- **Codex CLI** with permission-profile support (tested with 0.178)
-- A way to reach the computer over HTTPS from outside, such as [Tailscale Funnel](https://tailscale.com/kb/1223/funnel)
-- The computer stays on (on AC power it keeps serving with the lid closed)
+- "Make an invitation card for the birthday party" → a finished image
+- "Write a letter to our landlord about the broken water heater" → a letter ready to send
+- A photo of some receipts, "put the amounts in a spreadsheet" → an Excel file
+- A photo, "make the background white" → the edited photo
+- "Plan this week's dinners, we have chicken and cabbage" → a 7-day menu
 
-## Quick start
+## What is it like for them?
+
+1. You send them an **invite link**. They open it and choose their own **6-digit PIN**
+2. From then on they open the address, **tap their name and enter their PIN** (the same phone remembers them)
+3. They type, attach a photo or a file if they like, and tap Send
+4. The Helper shows "Working". They can leave and check back later
+5. Finished files appear in the chat; one tap opens or downloads them
+
+Nothing to install. Any browser works: phone, tablet or computer.
+
+## Everyone's things stay separate
+
+- Each person has **their own PIN, their own conversations and their own files**
+- In the web app you can't see your partner's chats, and they can't see yours
+- While working for someone, the Helper **can only touch that person's own folder**. It can't reach anything else on your computer, and it has no internet access
+
+> To be clear: everything is stored on your computer, so you, as its owner, can still open the files on the disk. "Separate" means family members can't see each other's things, not that the computer's owner can't.
+
+## What you need
+
+| | |
+| --- | --- |
+| A Mac | It needs to stay on. When plugged in, it keeps working with the lid closed |
+| [Codex](https://developers.openai.com/codex) | The AI helper itself. Needs a paid ChatGPT plan or an OpenAI API key |
+| [Tailscale](https://tailscale.com/) | Free. Lets your family reach your home computer from anywhere, encrypted |
+
+The Python that comes with your Mac is enough. Nothing else to install.
+
+## Setup (about 15 minutes)
+
+Type the commands below in the Mac's **Terminal** app (search for "Terminal" in Spotlight). Each step says what it does.
+
+**1. Download agentcarpool**
 
 ```sh
 git clone https://github.com/mizok/agentcarpool.git ~/agentcarpool
 cd ~/agentcarpool
+```
 
-# 1. Create folders and the agent's sandboxed config
-python3 server.py init --public-url https://your-mac.your-tailnet.ts.net
+This creates an `agentcarpool` folder in your home folder. Run the rest of the commands from inside it.
 
-# 2. Sign the agent in. This is a separate login from your own ~/.codex
-CODEX_HOME="$PWD/codex-home" codex login
+**2. Let your family reach it from outside**
 
-# 3. Make sure the agent cannot read outside its workspace
-python3 server.py check-sandbox
+Install [Tailscale](https://tailscale.com/download) and sign in, then run:
 
-# 4. Start it, and keep it running across reboots (macOS)
-python3 server.py install-service
-
-# 5. Put it on the internet over HTTPS
+```sh
 tailscale funnel --bg 8765
+```
 
-# 6. Invite people (each link works once and lets that person choose their PIN)
+The first time, it may show a link asking you to turn on "Funnel". Follow it. When it's done you'll see **your Helper's address**, something like `https://your-mac.xxxx.ts.net`. Write it down.
+
+**3. Create the settings**
+
+```sh
+python3 server.py init --public-url https://your-mac.xxxx.ts.net
+```
+
+Use the address from step 2. This creates the folders it needs and sets the Helper up so it can only touch its own folders.
+
+**4. Sign the Helper in to Codex**
+
+```sh
+CODEX_HOME="$PWD/codex-home" codex login
+```
+
+This is **a separate sign-in just for the Helper**, apart from the Codex you use yourself. Your own settings and plugins are never available to your family.
+
+**5. Check that the Helper is properly fenced in**
+
+```sh
+python3 server.py check-sandbox
+```
+
+Every line should say `PASS`. If any says `FAIL`, don't open it to your family yet; please [open an issue](https://github.com/mizok/agentcarpool/issues).
+
+**6. Start it, and have it start by itself after a restart**
+
+```sh
+python3 server.py install-service
+```
+
+**7. Invite your family**
+
+```sh
 python3 server.py invite mom Mom --lang en
-python3 server.py invite me Me
 ```
 
-Send each person their link. Don't open someone else's link yourself: whoever opens it first sets that account's PIN. Afterwards everyone just opens your public address, picks their name and enters their PIN.
+- `mom` is the account ID (letters and numbers only)
+- `Mom` is the name shown on screen
+- `--lang en` makes the Helper reply in English (`--lang zh-TW` for Traditional Chinese)
 
-Forgot a PIN? Run `invite` for that person again. It resets their PIN and signs out their devices; their conversations and files stay.
+It prints a link. **Send it to that person** by text or any chat app. The link works once, to set their own PIN.
 
-## Adding skills
+> ⚠️ Don't open someone else's link yourself: whoever opens it first sets that account's PIN.
 
-Put a skill folder (containing `SKILL.md`) in `codex-home/skills/`. It shows up in the `/` menu. To give it a friendly name, copy `skill-labels.example.json` to `skill-labels.json` and edit it. Read any third-party skill before installing it: the agent follows its instructions.
+Done! From now on your family just opens your Helper's address.
 
-## Security model
+## Common questions
 
-What is protected:
+**Someone forgot their PIN?**
+Run `invite` for them again and send the new link so they can choose a new PIN. Their conversations and files stay; their other devices are signed out.
 
-- **The agent is sandboxed per person.** Codex runs with a [permission profile](https://developers.openai.com/codex/permissions) that denies reading the whole filesystem and allows back only that person's workspace plus the system paths tools need. It can't read your home folder, other people's folders, the accounts file, its own login token, or any session log, and it has no network. `python3 server.py check-sandbox` verifies this; run it again after upgrading Codex. Permission profiles are a beta Codex feature.
-- **Separate agent config.** `CODEX_HOME` points to `codex-home/`, so your own plugins, MCP servers and settings in `~/.codex` are not available to anyone else. Codex memories are off.
-- **No secrets at rest.** PINs are stored as salted PBKDF2 hashes and device tokens as SHA-256 hashes. Invite codes are single-use.
-- **Brute force.** Ten wrong PINs within 15 minutes lock that account's PIN sign-in for 15 minutes.
-- **Localhost only.** The server listens on 127.0.0.1; your tunnel is the only way in.
+**What if someone keeps guessing PINs?**
+Ten wrong PINs within 15 minutes pause sign-in for that account for 15 minutes.
 
-What is not:
+**How many conversations are kept?**
+Up to 20 per person. When the list is full, the Helper asks them to pick a few to delete. Deleting a conversation never deletes the files it made.
 
-- **You are the administrator.** Everything is on your disk, so you can read it there. The privacy here is between people using the web app, not against the computer's owner.
-- **A 6-digit PIN is a household lock, not bank security.** Anyone can open the sign-in page and see the names of the people who use it.
-- **The agent can still make mistakes inside its workspace** (for example overwrite that person's files). The instructions in each person's `AGENTS.md` ask it to check first.
+**Does it cost anything?**
+agentcarpool is free. The cost is Codex: everyone's use counts against the account you signed the Helper in with. Check your provider's terms before sharing one subscription with other people, or sign in with an API key and pay for what you use.
 
-**Account terms:** everyone's requests run on the account you signed the agent in with. Check your provider's terms before sharing one subscription with other people, or sign the agent in with an API key.
+**What happens when the computer is off or asleep?**
+The Helper can't be reached for a while and the page shows "Reconnecting…". It picks up again when the computer wakes.
 
-## Files
+**Can I teach it special skills?**
+Yes. Put a [Codex skill](https://developers.openai.com/codex/skills) folder in `codex-home/skills/`, and it shows up when someone types `/` in the message box. To give it a friendly name, copy `skill-labels.example.json` to `skill-labels.json` and edit it. Read any skill you download before installing it: the Helper follows its instructions.
+
+**Windows or Linux?**
+Only tested on a Mac. Linux might work, but the fencing and thumbnail parts are written for macOS.
+
+**After upgrading Codex?**
+Run `python3 server.py check-sandbox` again and make sure it's still all `PASS`.
+
+## For technical readers
+
+<details>
+<summary>Security design, files, development</summary>
+
+### Security design
+
+- **Sandbox**: Codex runs with a [permission profile](https://developers.openai.com/codex/permissions) that denies reading the whole filesystem and allows back only the signed-in person's workspace plus the system paths tools need, with networking off. `check-sandbox` verifies it can't read your home folder, other people's folders, `users.json`, `auth.json` or session logs, and can't reach the network. Permission profiles are a beta Codex feature.
+- **Separate `CODEX_HOME`**: points to `codex-home/`, so plugins, MCP servers and settings in `~/.codex` are never loaded. Codex memories are off.
+- **No secrets at rest**: PINs are salted PBKDF2 (200k iterations), device tokens SHA-256, invite codes single-use.
+- **Listens on 127.0.0.1 only**: your tunnel is the only way in.
+- **Limits**: a 6-digit PIN is household-grade; the sign-in page shows the people's names; the agent can still make mistakes inside that person's workspace (such as overwriting a file), and its `AGENTS.md` asks it to check first.
+
+### Files
 
 ```
-server.py            the whole server and command line
-index.html           the whole web app
+server.py            the whole server and command line (Python standard library only)
+index.html           the whole web app (English or Chinese from the browser language)
 templates/           AGENTS.md per language, Codex config template
-tests/               end-to-end tests with a fake agent
---- created at runtime, never committed (see .gitignore) ---
+docs/                README screenshots
+tests/               end-to-end tests
+--- created at runtime, never committed ---
 users.json           accounts: names, languages, PIN and device hashes
 users/<id>/          convs/ (one JSON per conversation), workspace/ (files/, tmp/, AGENTS.md)
-codex-home/          the agent's config, login, skills and session logs
+codex-home/          the Helper's Codex config, login, skills and session logs
 ```
 
-Set `AGENTCARPOOL_DATA=/some/folder` to keep all runtime data outside the repo.
+Set `AGENTCARPOOL_DATA=/some/folder` to keep all runtime data outside the repo. `DEFAULT_LANG` sets the language for accounts without one.
 
-## Development
+### Development
 
 ```sh
 python3 -m unittest discover -s tests -v
 ```
 
-The tests start a real server with a fake agent (`tests/fake_codex.py`), so they don't need Codex or an account.
+The tests start a real server with a fake agent (`tests/fake_codex.py`), so they need neither Codex nor an account.
+
+</details>
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE): free to use, change and share.

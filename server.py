@@ -230,7 +230,7 @@ def list_convs(u):
             continue
         first = next((m for m in msgs if m["role"] == "me"), None)
         title = (first["text"] or tr(u["id"], "sent_files")) if first else tr(u["id"], "empty")
-        out.append({"id": c["id"], "title": title[:40], "ts": msgs[-1]["ts"], "current": c["id"] == u["conv"]["id"],
+        out.append({"id": c["id"], "title": title[:100], "ts": msgs[-1]["ts"], "current": c["id"] == u["conv"]["id"],
                     "count": sum(1 for m in msgs if m["role"] in ("me", "bot"))})
     return sorted(out, key=lambda c: (c["ts"], c["id"]), reverse=True)  # most recently active first; ties: newest
 
