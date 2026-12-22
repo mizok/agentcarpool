@@ -63,6 +63,7 @@ LANGS = ("en", "zh-TW")
 DEFAULT_LANG = os.environ.get("DEFAULT_LANG", "en")
 CODEX_TIMEOUT = 30 * 60
 KEEP_CONVERSATIONS = 20
+TMP_DAYS = 7  # the agent's scratch work (tmp/) older than this is cleared before each job
 MAX_UPLOAD = 100 * 1024 * 1024
 MAX_FAILS, LOCK_SECONDS = 10, 15 * 60  # 10 wrong PINs within 15 min locks that account's PIN login for 15 min
 MAX_DEVICES = 10
@@ -240,16 +241,54 @@ def conv_count(u):
     return sum(1 for _ in (u["dir"] / "convs").glob("*.json"))
 
 
-def delete_conv(u, cid):
-    """Delete a conversation and the agent's session log for it. Files it made stay; the open one can't be deleted."""
-    p = conv_path(u["dir"], cid)
-    if not p or cid == u["conv"]["id"]:
-        return
-    thread = read_conv(p).get("thread")
-    p.unlink()
-    if thread and re.fullmatch(r"[\w-]+", thread):
-        for f in [*(CODEX_HOME / "sessions").rglob(f"*-{thread}.jsonl"), *CLAUDE_HOME.glob(f"projects/*/{thread}.jsonl")]:
+def conv_files(c):
+    return {f for m in c.get("messages", []) for f in m.get("files") or []}
+
+
+def delete_convs(u, ids, with_files=False):
+    """Delete conversations and the agent's session logs for them; the open one can't be deleted.
+    with_files: also the files they made or were sent, unless a remaining conversation still shows them."""
+    gone = set()
+    for cid in ids:
+        p = conv_path(u["dir"], str(cid))
+        if not p or str(cid) == u["conv"]["id"]:
+            continue
+        c = read_conv(p)
+        gone |= conv_files(c)
+        thread = c.get("thread")
+        p.unlink()
+        if thread and re.fullmatch(r"[\w-]+", thread):
+            for f in [*(CODEX_HOME / "sessions").rglob(f"*-{thread}.jsonl"), *CLAUDE_HOME.glob(f"projects/*/{thread}.jsonl")]:
+                f.unlink()
+    if not with_files:
+        return 0
+    keep = conv_files(u["conv"]) | {f for q in (u["dir"] / "convs").glob("*.json") for f in conv_files(read_conv(q))}
+    root, n = u["files"].resolve(), 0
+    for name in gone - keep:
+        f = (root / name).resolve()
+        if f.is_file() and root in f.parents:  # never outside their files/
+            THUMBS.joinpath(hashlib.sha1(str(f).encode()).hexdigest() + ".jpg").unlink(missing_ok=True)  # as thumb() names it
             f.unlink()
+            n += 1
+    return n
+
+
+def used_bytes(u):
+    return sum(f.stat().st_size for d in (u["files"], u["ws"] / "tmp") for f in d.rglob("*") if f.is_file())
+
+
+def clean_tmp(ws):
+    """Scratch work nobody touched for TMP_DAYS goes; tmp/ itself stays (it's the agent's TMPDIR)."""
+    cutoff = time.time() - TMP_DAYS * 86400
+    for f in sorted((ws / "tmp").rglob("*"), key=lambda f: -len(f.parts)):  # deepest first, so folders empty out
+        try:
+            if f.is_symlink() or f.is_file():
+                if f.lstat().st_mtime < cutoff:
+                    f.unlink()
+            elif f.is_dir() and not any(f.iterdir()):
+                f.rmdir()
+        except OSError:
+            pass
 
 
 def list_convs(u):
@@ -295,6 +334,7 @@ def prepare_workspace(u):
     """Before each job: rebuild AGENTS.md (template + personal instructions) and publish private skills.
     The agent may edit both inside its workspace, so the server's copies are the source of truth."""
     uid, ws = u["id"], u["ws"]
+    clean_tmp(ws)
     tpl = TEMPLATES / f"AGENTS.{lang_of(uid)}.md"
     name = load_cfg().get(uid, {}).get("name", uid)
     text = tpl.read_text().replace("{name}", name) if tpl.exists() else ""
@@ -673,7 +713,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, {"error": "signed_out"})
         if path == "/api/me":
             c = load_cfg()[u["id"]]
-            return self.send(200, {"name": c.get("name", u["id"]), "owner": bool(c.get("owner"))})
+            return self.send(200, {"name": c.get("name", u["id"]), "owner": bool(c.get("owner")), "used": used_bytes(u)})
         if path.startswith("/api/admin/"):
             return self.api_admin(u, path[len("/api/admin/"):])
         if path == "/api/messages":
@@ -834,7 +874,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/send":
             body = self.body()
             text = str(body.get("text", "")).strip()
-            names = [n for n in body.get("files", []) if (u["files"] / Path(n).name).is_file()]
+            names = [Path(n).name for n in body.get("files", []) if isinstance(n, str) and (u["files"] / Path(n).name).is_file()]
             if not text and not names:
                 return self.send(400, {"error": "empty"})
             until = paused_until(u["id"])
@@ -873,12 +913,12 @@ class Handler(BaseHTTPRequestHandler):
                     save(u)
             return self.send(200, {"ok": True})
         if path == "/api/conversations/delete":
-            ids = self.body().get("ids") or []
+            b = self.body()
+            ids = b.get("ids") if isinstance(b.get("ids"), list) else []
             with lock:
-                for cid in ids if isinstance(ids, list) else []:
-                    delete_conv(u, str(cid))
-            log(f"[{u['id']}] deleted {len(ids)} conversation(s)")
-            return self.send(200, {"ok": True})
+                n = delete_convs(u, ids, b.get("files") is True)
+            log(f"[{u['id']}] deleted {len(ids)} conversation(s), {n} file(s)")
+            return self.send(200, {"ok": True, "files": n})
         m = re.fullmatch(r"/api/conversations/([\w-]+)/open", path)
         if m:  # switch to another conversation
             with lock:

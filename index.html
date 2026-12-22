@@ -439,6 +439,13 @@
     background: var(--danger); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
   }
   #delBtn:disabled { opacity: .4; }
+  .check { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 10px; padding: 12px 14px; border: 1px solid var(--line);
+    border-radius: 14px; background: var(--surface); font-size: 15px; line-height: 1.4; cursor: pointer; }
+  .check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--danger); }
+  .check small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+  #delCancel { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+  #delOk { border: 0; background: var(--danger); color: #fff; }
+  #delOk:disabled { opacity: .5; }
   .past-empty { padding: 18vh 24px 0; text-align: center; color: var(--muted); font-size: 15px; text-wrap: pretty; }
   #delFoot { flex: none; padding: 10px 14px calc(env(safe-area-inset-bottom) + 10px); background: var(--surface); border-top: 1px solid var(--line); text-align: center; }
   #delFoot p { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
@@ -591,6 +598,7 @@
 <dialog tabindex="-1" id="accountDlg" class="dlg" aria-labelledby="accountTitle">
   <button id="accountClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
   <h2 id="accountTitle" data-i18n="my_account"></h2>
+  <p class="dlg-sub" id="usedLine" hidden></p>
   <div class="dlg-menu">
     <button id="promptBtn" class="dlg-row" type="button"><span data-i18n="my_prompt"></span><svg class="i"><use href="#i-chevron"/></svg></button>
     <button id="pwBtn" class="dlg-row" type="button"><span data-i18n="change_pin"></span><svg class="i"><use href="#i-chevron"/></svg></button>
@@ -598,6 +606,16 @@
   </div>
   <div class="dlg-logout">
     <button id="logoutBtn" class="link-btn" type="button" data-i18n="logout"></button>
+  </div>
+</dialog>
+
+<dialog tabindex="-1" id="delDlg" class="dlg" aria-labelledby="delTitle">
+  <h2 id="delTitle"></h2>
+  <p class="dlg-sub" data-i18n="del_sub"></p>
+  <label class="check"><input id="delFiles" type="checkbox"><span><span data-i18n="del_files"></span><small data-i18n="del_files_note"></small></span></label>
+  <div class="dlg-actions">
+    <button id="delCancel" type="button" data-i18n="cancel"></button>
+    <button id="delOk" type="button" data-i18n="delete"></button>
   </div>
 </dialog>
 
@@ -742,7 +760,12 @@
       pin_old: 'Current PIN', pin_new_label: 'New PIN', pin_new_ph: 'New 6-digit PIN', pin_new2: 'New PIN again',
       close: 'Close', cancel: 'Cancel', change_pin: 'Change PIN', logout: 'Sign out of this device', back: 'Back',
       select: 'Select', delete: 'Delete', delete_n: n => `Delete ${n}`, delete_pick: 'Select chats to delete',
-      delete_note: "Deleted chats can't be recovered. Files they made are kept.",
+      delete_note: "Deleted chats can't be recovered.",
+      del_title: n => `Delete ${n} chat${n > 1 ? 's' : ''}?`,
+      del_sub: "This can't be undone.",
+      del_files: 'Also delete the files from these chats',
+      del_files_note: 'Files you made or sent in them. Ones another chat still shows are kept.',
+      used: s => `Using ${s} of space`,
       skills: 'Special tools', attach: 'Attach files or photos', message: 'Message',
       input_ph: 'What do you need?', input_ph_desk: 'What do you need? (Enter to send, Shift + Enter for a new line)',
       send: 'Send', uploading: 'Uploading…', sending: 'Sending…',
@@ -769,7 +792,6 @@
       quota_full: (n, l) => `Full (${n} / ${l}). Delete some to start a new chat. The current one can't be deleted.`,
       no_convs: l => `No conversations yet. Once you start chatting, each one is listed here (up to ${l}).`,
       conv_meta: (w, c) => `${w} · ${c} messages`, current: 'Current',
-      delete_confirm: n => `Delete ${n} chat(s)? This can't be undone. (Files they made are kept.)`,
       delete_failed: "Couldn't delete. Please try again.",
       offline: "Can't reach the helper. Please try again later.",
       pin_mismatch: "The two PINs don't match. Please check again.",
@@ -809,7 +831,12 @@
       pin_old: '目前的密碼', pin_new_label: '新密碼', pin_new_ph: '新的 6 位數密碼', pin_new2: '再輸入一次新密碼',
       close: '關閉', cancel: '取消', change_pin: '改密碼', logout: '登出這台裝置', back: '返回',
       select: '選取', delete: '刪除', delete_n: n => `刪除 ${n} 段`, delete_pick: '請勾選要刪除的對話',
-      delete_note: '刪掉的對話救不回來；做好的檔案不會被刪掉',
+      delete_note: '刪掉的對話救不回來',
+      del_title: n => `要刪掉這 ${n} 段對話嗎？`,
+      del_sub: '刪掉就救不回來了。',
+      del_files: '連同這些對話裡的檔案一起刪除',
+      del_files_note: '卡噗做的和你傳的都算。其他對話還看得到的檔案會留著。',
+      used: s => `目前用了 ${s} 的空間`,
       skills: '特別功能', attach: '附加檔案或照片', message: '訊息',
       input_ph: '想請我做什麼？', input_ph_desk: '想請我做什麼？（Enter 送出，Shift + Enter 換行）',
       send: '送出', uploading: '上傳中…', sending: '送出中…',
@@ -836,7 +863,6 @@
       quota_full: (n, l) => `已經存滿 ${n} / ${l} 段：刪掉一些，才能開新話題（目前這段不能刪）`,
       no_convs: l => `還沒有對話。開始聊天之後，每一段對話都會列在這裡（最多 ${l} 段）。`,
       conv_meta: (w, c) => `${w} · ${c} 則`, current: '目前',
-      delete_confirm: n => `要刪掉這 ${n} 段對話嗎？刪掉就救不回來了。（做好的檔案不會被刪掉）`,
       delete_failed: '沒刪成功，請再試一次。',
       offline: '連不上卡噗，請稍後再試。',
       pin_mismatch: '兩次輸入的密碼不一樣，請再確認一次。',
@@ -1538,15 +1564,24 @@
   }
 
   $('pastEdit').addEventListener('click', () => setSelecting(!selecting));
-  $('delBtn').addEventListener('click', async () => {
+  $('delBtn').addEventListener('click', () => {
     const n = picked2.size;
-    if (!n || !confirm(T('delete_confirm', n))) return;
-    $('delBtn').disabled = true;
+    if (!n) return;
+    $('delTitle').textContent = T('del_title', n);
+    $('delFiles').checked = false;  // keeping files stays the default
+    openDlg($('delDlg'));
+  });
+  $('delCancel').addEventListener('click', () => closeDlg($('delDlg')));
+  $('delOk').addEventListener('click', async () => {
+    $('delOk').disabled = $('delBtn').disabled = true;
     try {
       await api('/api/conversations/delete', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [...picked2] }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [...picked2], files: $('delFiles').checked }),
       });
     } catch { alert(T('delete_failed')); }
+    $('delOk').disabled = false;
+    closeDlg($('delDlg'));
     openPast();
   });
 
@@ -1682,7 +1717,11 @@
 
   // ---------- change PIN ----------
   const pinFail = msg => { $('pinError').textContent = msg; $('pinError').hidden = false; };
-  $('pinBtn').addEventListener('click', () => openDlg($('accountDlg')));
+  const size = b => b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(2)} GB`;
+  $('pinBtn').addEventListener('click', () => {
+    openDlg($('accountDlg'));
+    api('/api/me').then(j => { $('usedLine').textContent = T('used', size(j.used || 0)); $('usedLine').hidden = false; }).catch(() => {});
+  });
   $('accountClose').addEventListener('click', () => closeDlg($('accountDlg')));
   // a tap on the dimmed backdrop closes the menu (not the forms, so no typing is lost)
   $('accountDlg').addEventListener('click', e => {

@@ -95,7 +95,7 @@ class AgentCarpoolTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/setup", {"invite": t, "pin": "12ab"}), (400, {"error": "pin_format"}))
         code, j = self.call("POST", "/api/setup", {"invite": t, "pin": "135790"})
         self.assertEqual(code, 200)
-        self.assertEqual(self.call("GET", "/api/me", token=j["token"])[1], {"name": "Ann", "owner": False})
+        self.assertEqual(self.call("GET", "/api/me", token=j["token"])[1], {"name": "Ann", "owner": False, "used": 0})
         self.assertEqual(self.call("POST", "/api/setup", {"invite": t, "pin": "111111"}), (403, {"error": "invite_invalid"}))
         self.assertIn({"id": "ann", "name": "Ann"}, self.call("GET", "/api/people")[1]["people"])
         self.assertEqual(self.call("POST", "/api/login", {"user": "ann", "pin": "000000"})[0], 401)
@@ -168,6 +168,34 @@ class AgentCarpoolTest(unittest.TestCase):
         self.call("POST", "/api/conversations/delete", {"ids": [old["id"], "../../users"]}, t)
         self.assertFalse(session.exists())
         self.assertEqual(self.call("POST", "/api/new", token=t)[0], 200)
+
+    def test_delete_with_files_and_scratch_cleanup(self):
+        t = self.join("tidy")
+        self.assertEqual(self.call("PUT", "/api/upload?name=sent.txt", token=t, raw=b"x")[0], 200)
+        self.say(t, "here", files=["sent.txt"])
+        self.say(t, "MAKEFILE")                                   # conversation A: sent.txt, made.txt
+        a = self.call("GET", "/api/conversations", token=t)[1]["conversations"][0]["id"]
+        self.call("POST", "/api/new", token=t)
+        self.say(t, "again", files=["made.txt", "../../users.json"])  # conversation B still shows made.txt
+        b = self.call("GET", "/api/conversations", token=t)[1]["conversations"][0]["id"]
+        self.call("POST", "/api/new", token=t)
+        self.assertGreater(self.call("GET", "/api/me", token=t)[1]["used"], 0)
+        files = self.data / "users/tidy/workspace/files"
+        code, j = self.call("POST", "/api/conversations/delete", {"ids": [a], "files": True}, t)
+        self.assertEqual((code, j["files"]), (200, 1))
+        self.assertFalse((files / "sent.txt").exists())
+        self.assertTrue((files / "made.txt").exists())             # B still shows it
+        self.assertTrue((self.data / "users.json").exists())
+        self.call("POST", "/api/conversations/delete", {"ids": [b]}, t)  # files not asked for: kept
+        self.assertTrue((files / "made.txt").exists())
+        tmp = self.data / "users/tidy/workspace/tmp"
+        (tmp / "old/deep").mkdir(parents=True)
+        for f in (tmp / "old/deep/layer.png", tmp / "fresh.png"):
+            f.write_text("x")
+        os.utime(tmp / "old/deep/layer.png", (time.time() - 8 * 86400,) * 2)
+        self.say(t, "next job")
+        self.assertFalse((tmp / "old").exists())                  # scratch older than a week, and its empty folders
+        self.assertTrue((tmp / "fresh.png").exists())
 
     def test_change_pin_and_sign_out(self):
         t = self.join("pin", "246810")

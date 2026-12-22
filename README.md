@@ -164,7 +164,9 @@ Ten wrong PINs within 15 minutes pause sign-in for that account for 15 minutes.
 
 ### 💬 How many conversations are kept?
 
-Up to 20 per person. When the list is full, Agentcarpool asks them to pick a few to delete. Deleting a conversation never deletes the files it made.
+Up to 20 per person. When the list is full, Agentcarpool asks them to pick a few to delete. Deleting keeps the files from those chats unless they tick "Also delete the files" (files another chat still shows are kept either way).
+
+Agentcarpool's own scratch work (backgrounds, layers, drafts) is cleared after 7 days untouched. The account menu shows how much space each person uses.
 
 ### 💰 Does it cost anything?
 
