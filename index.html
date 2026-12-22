@@ -177,8 +177,31 @@
   .is-new { animation: rise .45s var(--ease-out) both; }
   @keyframes rise { from { opacity: .35; transform: translateY(10px); } }
   @keyframes dot { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+
+  /* ---------- enter / leave: arrivals decelerate, departures accelerate away and are shorter ---------- */
+  :root { --arrive: cubic-bezier(.23, 1, .32, 1); --leave: cubic-bezier(.4, 0, 1, 1); }
+  @keyframes pop-in   { from { opacity: 0; transform: translateY(10px) scale(.97); filter: blur(6px); } }
+  @keyframes pop-out  { to   { opacity: 0; transform: translateY(6px) scale(.98); filter: blur(3px); } }
+  @keyframes fade-in  { from { opacity: 0; } }
+  @keyframes fade-out { to   { opacity: 0; } }
+  @keyframes push-in  { from { transform: translateX(100%); } }
+  @keyframes push-out { to   { transform: translateX(100%); } }
+  @keyframes chip-in  { from { opacity: 0; transform: scale(.9); } }
+  .dlg[open] { animation: pop-in .24s var(--arrive); }
+  .dlg[open]::backdrop { animation: fade-in .24s var(--arrive); }
+  .dlg.is-leaving { animation: pop-out .16s var(--leave) forwards; }
+  .dlg.is-leaving::backdrop { animation: fade-out .16s var(--leave) forwards; }
+  #skillMenu:not([hidden]) { transform-origin: bottom center; animation: pop-in .2s var(--arrive); }
+  #skillMenu.is-leaving { animation: pop-out .12s var(--leave) forwards; }
+  #past:not([hidden]) { animation: push-in .34s var(--arrive); }  /* a page: slides over from the right */
+  #past.is-leaving { animation: push-out .22s var(--leave) forwards; }
+  #gate.is-leaving { animation: fade-out .2s var(--leave) forwards; }
+  .step-in { animation: pop-in .22s var(--arrive); }
+  .swap-in { animation: fade-in .22s var(--arrive); }
+  .chip.is-in { animation: chip-in .18s var(--arrive); transform-origin: left center; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before { animation: none !important; transition: none !important; }
+    dialog::backdrop { animation: none !important; }
     .dots i { opacity: .7; }
   }
 
@@ -257,7 +280,7 @@
   #promptCount.is-over { color: var(--danger); }
 
   /* conversation list */
-  #past { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--bg); }
+  #past { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--bg); box-shadow: -8px 0 32px rgb(0 0 0 / .12); }
   #past .bar-top { gap: 4px; padding-left: 4px; }
   #past h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; }
   #pastBody { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
@@ -660,6 +683,28 @@
   document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = T(e.dataset.i18nPh); });
   document.querySelectorAll('[data-i18n-title]').forEach(e => { e.title = T(e.dataset.i18nTitle); });
   document.querySelectorAll('[data-i18n-aria]').forEach(e => { e.setAttribute('aria-label', T(e.dataset.i18nAria)); e.title = T(e.dataset.i18nAria); });
+
+  // ---------- enter / leave ----------
+  // Entering is plain CSS (an animation on the shown state). Leaving adds .is-leaving and hides when its
+  // animation ends; with reduced motion there is no animation, so it hides at once. Showing again mid-leave
+  // cancels the leave instead of hiding a thing someone just asked for.
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  function leave(node, done) {
+    if (node.classList.contains('is-leaving')) return;
+    node.classList.add('is-leaving');
+    const stop = () => { clearTimeout(t); node.removeEventListener('animationend', onEnd); node.classList.remove('is-leaving'); node.cancelLeave = null; };
+    const finish = () => { stop(); done(); };
+    const onEnd = e => { if (e.target === node) finish(); };
+    const t = setTimeout(finish, reducedMotion.matches ? 0 : 400);
+    node.addEventListener('animationend', onEnd);
+    node.cancelLeave = stop;
+  }
+  const showEl = n => { n.cancelLeave?.(); n.hidden = false; };
+  const hideEl = n => { if (!n.hidden) leave(n, () => { n.hidden = true; }); };
+  const openDlg = d => { d.cancelLeave?.(); if (!d.open) d.showModal(); };
+  const closeDlg = d => { if (d.open) leave(d, () => d.close()); };
+  const replay = (n, cls) => { n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); };
+  document.querySelectorAll('dialog.dlg').forEach(d => d.addEventListener('cancel', e => { e.preventDefault(); closeDlg(d); })); // Esc
   const log = $('log'), thread = $('thread'), busy = $('busy'), input = $('input'),
         fileInput = $('fileInput'), sendBtn = $('sendBtn'), status = $('status'), notice = $('notice');
   let last = -1, epoch = null, booted = false, fails = 0, picked = [];
@@ -780,6 +825,7 @@
         epoch = j.epoch;
         thread.querySelectorAll('.row:not(#busy), .divider').forEach(n => n.remove());
         last = -1; mainCtx.lastTs = 0; booted = false;
+        replay(thread, 'swap-in');
         return poll();
       }
       epoch = j.epoch;
@@ -809,9 +855,12 @@
     sendBtn.disabled = !input.value.trim() && !picked.length;
   }
 
+  let shownChips = new Set();
   function showPicked() {
     const box = $('picked');
     box.replaceChildren();
+    const keys = new Set();
+    const mark = (c, key) => { keys.add(key); if (!shownChips.has(key)) c.classList.add('is-in'); };
     if (skill) {
       const c = el('span', 'chip');
       c.innerHTML = icon('i-wand').replace('class="i"', 'class="i lead"');
@@ -820,6 +869,7 @@
       x.type = 'button'; x.innerHTML = icon('i-x'); x.setAttribute('aria-label', T('skill_remove', skill.title));
       x.addEventListener('click', () => { skill = null; showPicked(); });
       c.append(x);
+      mark(c, 's:' + skill.name);
       box.append(c);
     }
     picked.forEach((f, i) => {
@@ -829,8 +879,10 @@
       x.type = 'button'; x.innerHTML = icon('i-x'); x.setAttribute('aria-label', T('file_remove', f.name));
       x.addEventListener('click', () => { picked.splice(i, 1); showPicked(); });
       c.append(x);
+      mark(c, 'f:' + f.name);
       box.append(c);
     });
+    shownChips = keys;
     box.hidden = !picked.length && !skill;
     updateSend();
   }
@@ -898,12 +950,12 @@
       }
       list.append(row);
     });
-    $('skillMenu').hidden = false;
+    showEl($('skillMenu'));
     $('skillBtn').setAttribute('aria-expanded', 'true');
   }
 
   function closeMenu() {
-    $('skillMenu').hidden = true;
+    hideEl($('skillMenu'));
     $('skillBtn').setAttribute('aria-expanded', 'false');
     menuIndex = 0;
   }
@@ -1010,8 +1062,10 @@
     $('delBtn').textContent = picked2.size ? T('delete_n', picked2.size) : T('delete_pick');
   }
 
+  // the list is a page of its own: it gets a history entry, so the phone's back gesture returns to the chat
   async function openPast(selectMode = false) {
-    $('past').hidden = false;
+    if (history.state?.view !== 'past') history.pushState({ view: 'past' }, '');
+    showEl($('past'));
     const list = $('pastList');
     list.replaceChildren(el('p', 'past-empty', T('loading')));
     try {
@@ -1073,10 +1127,10 @@
   });
 
   async function openConv(c) {
-    if (c.current) { $('past').hidden = true; return; }
+    if (c.current) return closePast();
     try {
       await api(`/api/conversations/${encodeURIComponent(c.id)}/open`, { method: 'POST' });
-      $('past').hidden = true;
+      closePast();
       await poll();
       log.scrollTop = log.scrollHeight;
     } catch (e) {
@@ -1084,10 +1138,19 @@
     }
   }
 
+  function closePast() {
+    if (history.state?.view === 'past') history.back(); // popstate below does the hiding
+    else hideEl($('past'));
+  }
+  addEventListener('popstate', () => {
+    const want = history.state?.view === 'past';
+    if (want && $('past').hidden && KEY) openPast();
+    if (!want && !$('past').hidden) { if (selecting) setSelecting(false); hideEl($('past')); $('pastBtn').focus(); }
+  });
   $('pastBtn').addEventListener('click', () => openPast());
   $('pastBack').addEventListener('click', () => {
     if (selecting) setSelecting(false);
-    else { $('past').hidden = true; $('pastBtn').focus(); }
+    else closePast();
   });
 
   // ---------- sign in / set PIN ----------
@@ -1095,7 +1158,7 @@
   let person = null; // who was picked on the sign-in screen {id, name}
   async function showGate(mode) {
     const setup = mode === 'setup';
-    $('gate').hidden = false;
+    showEl($('gate'));
     $('gateError').hidden = true;
     if (!setup && !person) return choosePerson();
     $('people').hidden = true; $('gateForm').hidden = false;
@@ -1117,7 +1180,10 @@
     try {
       const { people } = await (await fetch('/api/people')).json();
       const saved = localStorage.getItem('helperUser');
-      const pick = p => { person = p; localStorage.setItem('helperUser', p.id); showGate('login'); };
+      const pick = (p, tapped) => {
+        person = p; localStorage.setItem('helperUser', p.id); showGate('login');
+        if (tapped) replay($('gateForm'), 'step-in');
+      };
       const remembered = people.find(p => p.id === saved);
       if (remembered || people.length === 1) return pick(remembered || people[0]);
       if (!people.length) { $('gateHint').textContent = T('no_people'); return; }
@@ -1130,13 +1196,14 @@
         // a stable colour per account
         face.style.setProperty('--face', faces[[...p.id].reduce((h, ch) => h * 31 + ch.charCodeAt(0) >>> 0, 7) % faces.length]);
         b.append(face, el('span', 'person__name', p.name));
-        b.addEventListener('click', () => pick(p));
+        b.addEventListener('click', () => pick(p, true));
         box.append(b);
       });
     } catch { $('gateHint').textContent = T('offline'); }
   }
   $('switchBtn').addEventListener('click', () => {
     person = null; localStorage.removeItem('helperUser'); $('pin').value = ''; showGate('login');
+    replay($('people'), 'step-in');
   });
   function logout() {
     KEY = '';
@@ -1165,7 +1232,7 @@
       if (j.user) localStorage.setItem('helperUser', j.user);
       history.replaceState(null, '', '/');
       $('pin').value = ''; $('pin2').value = '';
-      $('gate').hidden = true;
+      hideEl($('gate'));
       startApp();
     } catch { fail(T('offline')); }
     finally { $('gateBtn').disabled = false; }
@@ -1173,20 +1240,20 @@
 
   // ---------- change PIN ----------
   const pinFail = msg => { $('pinError').textContent = msg; $('pinError').hidden = false; };
-  $('pinBtn').addEventListener('click', () => $('accountDlg').showModal());
-  $('accountClose').addEventListener('click', () => $('accountDlg').close());
+  $('pinBtn').addEventListener('click', () => openDlg($('accountDlg')));
+  $('accountClose').addEventListener('click', () => closeDlg($('accountDlg')));
   // a tap on the dimmed backdrop closes the menu (not the forms, so no typing is lost)
   $('accountDlg').addEventListener('click', e => {
     const r = e.currentTarget.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.currentTarget.close();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDlg(e.currentTarget);
   });
   $('pwBtn').addEventListener('click', () => {
-    $('accountDlg').close();
+    closeDlg($('accountDlg'));
     ['pinOld', 'pinNew', 'pinNew2'].forEach(id => { $(id).value = ''; });
     $('pinError').hidden = true;
-    $('pwDlg').showModal();
+    openDlg($('pwDlg'));
   });
-  $('pinCancel').addEventListener('click', () => $('pwDlg').close());
+  $('pinCancel').addEventListener('click', () => closeDlg($('pwDlg')));
   $('logoutBtn').addEventListener('click', async () => {
     if (!confirm(T('logout_confirm'))) return;
     try { await api('/api/logout', { method: 'POST' }); } catch {}
@@ -1209,7 +1276,7 @@
       if (!r.ok) return pinFail(T(j.error) || T('failed_retry'));
       KEY = j.token;
       localStorage.setItem('helperToken', KEY);
-      $('pwDlg').close();
+      closeDlg($('pwDlg'));
       alert(T('pin_changed'));
     } catch { pinFail(T('offline')); }
     finally { $('pinSave').disabled = false; }
@@ -1225,23 +1292,23 @@
   };
   $('promptText').addEventListener('input', promptCount);
   $('promptBtn').addEventListener('click', async () => {
-    $('accountDlg').close();
+    closeDlg($('accountDlg'));
     promptFail(''); $('promptText').value = ''; $('promptCount').textContent = T('loading'); $('promptSave').disabled = true;
-    $('promptDlg').showModal();
+    openDlg($('promptDlg'));
     try {
       const j = await api('/api/prompt');
       $('promptText').value = j.text; promptLimit = j.limit; promptCount();
       $('promptSave').disabled = false;
     } catch { promptFail(T('load_failed')); }
   });
-  $('promptCancel').addEventListener('click', () => $('promptDlg').close());
+  $('promptCancel').addEventListener('click', () => closeDlg($('promptDlg')));
   $('promptForm').addEventListener('submit', async e => {
     e.preventDefault();
     if ($('promptText').value.length > promptLimit) return promptFail(T('too_long'));
     $('promptSave').disabled = true;
     try {
       await api('/api/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: $('promptText').value }) });
-      $('promptDlg').close();
+      closeDlg($('promptDlg'));
     } catch { promptFail(T('failed_retry')); }
     finally { $('promptSave').disabled = false; }
   });
