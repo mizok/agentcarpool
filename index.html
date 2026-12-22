@@ -184,8 +184,8 @@
   @keyframes pop-out  { to   { opacity: 0; transform: translateY(6px) scale(.98); filter: blur(3px); } }
   @keyframes fade-in  { from { opacity: 0; } }
   @keyframes fade-out { to   { opacity: 0; } }
-  @keyframes push-in  { from { transform: translateX(100%); } }
-  @keyframes push-out { to   { transform: translateX(100%); } }
+  @keyframes push-in  { from { transform: translateX(-100%); } }
+  @keyframes push-out { to   { transform: translateX(-100%); } }
   @keyframes chip-in  { from { opacity: 0; transform: scale(.9); } }
   .dlg[open] { animation: pop-in .24s var(--arrive); }
   .dlg[open]::backdrop { animation: fade-in .24s var(--arrive); }
@@ -193,7 +193,9 @@
   .dlg.is-leaving::backdrop { animation: fade-out .16s var(--leave) forwards; }
   #skillMenu:not([hidden]) { transform-origin: bottom center; animation: pop-in .2s var(--arrive); }
   #skillMenu.is-leaving { animation: pop-out .12s var(--leave) forwards; }
-  #past:not([hidden]) { animation: push-in .34s var(--arrive); }  /* a page: slides over from the right */
+  #past:not([hidden]) { animation: push-in .34s var(--arrive); }  /* phone: a drawer from the left */
+  #pastScrim:not([hidden]) { animation: fade-in .34s var(--arrive); }
+  #pastScrim.is-leaving { animation: fade-out .22s var(--leave) forwards; }
   #past.is-leaving { animation: push-out .22s var(--leave) forwards; }
   #gate.is-leaving { animation: fade-out .2s var(--leave) forwards; }
   .step-in { animation: pop-in .22s var(--arrive); }
@@ -280,7 +282,19 @@
   #promptCount.is-over { color: var(--danger); }
 
   /* conversation list */
-  #past { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--bg); box-shadow: -8px 0 32px rgb(0 0 0 / .12); }
+  #past {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 11; width: min(86vw, 360px);
+    display: flex; flex-direction: column; background: var(--bg); box-shadow: 8px 0 32px rgb(0 0 0 / .18);
+  }
+  #pastScrim { position: fixed; inset: 0; z-index: 10; background: rgb(0 0 0 / .35); }
+  /* wide screens: the list stays open beside the chat */
+  @media (min-width: 900px) {
+    #past { width: 300px; box-shadow: none; border-right: 1px solid var(--line); }
+    #past:not([hidden]), #past.is-leaving { animation: none; }
+    #past header .bar-top { padding-left: 16px; }
+    #pastScrim, #pastBtn, #pastBack { display: none !important; }
+    body:has(#past:not([hidden])) { padding-left: 300px; }
+  }
   #past .bar-top { gap: 4px; padding-left: 4px; }
   #past h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; }
   #pastBody { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
@@ -511,6 +525,7 @@
   </form>
 </dialog>
 
+<div id="pastScrim" hidden></div>
 <section id="past" hidden aria-labelledby="pastTitle">
   <header>
     <div class="bar-top wrap">
@@ -838,6 +853,7 @@
       busy.hidden = !j.busy;
       if (changed && j.busy) busy.classList.add('is-new');
       if (changed && !j.busy && booted) loadSkills();
+      if (changed && booted) refreshPast();
       setStatus(j.busy ? 'busy' : 'idle');
       if (j.progress) {
         const t = j.progress.elapsed, m = Math.floor(t / 60), sec = t % 60;
@@ -1034,7 +1050,7 @@
 
   $('newBtn').addEventListener('click', async () => {
     if (!confirm(T('new_confirm'))) return;
-    try { await api('/api/new', { method: 'POST' }); poll(); }
+    try { await api('/api/new', { method: 'POST' }); await poll(); refreshPast(); }
     catch (e) {
       if (e.body && e.body.error === 'full') {
         alert(T('full_alert'));
@@ -1063,11 +1079,16 @@
   }
 
   // the list is a page of its own: it gets a history entry, so the phone's back gesture returns to the chat
-  async function openPast(selectMode = false) {
-    if (history.state?.view !== 'past') history.pushState({ view: 'past' }, '');
+  // phone: a drawer with a history entry, so the back gesture closes it. Wide screen: always open beside the chat.
+  const wide = matchMedia('(min-width: 900px)');
+  async function openPast(selectMode = false, quiet = false) {
+    if (!wide.matches) {
+      if (history.state?.view !== 'past') history.pushState({ view: 'past' }, '');
+      showEl($('pastScrim'));
+    }
     showEl($('past'));
     const list = $('pastList');
-    list.replaceChildren(el('p', 'past-empty', T('loading')));
+    if (!list.childElementCount) list.replaceChildren(el('p', 'past-empty', T('loading')));
     try {
       const { conversations, limit } = await api('/api/conversations');
       pastFull = conversations.length >= limit;
@@ -1108,9 +1129,9 @@
       $('pastEdit').hidden = !conversations.length;
       setSelecting(selectMode && conversations.length > 0);
       const cur = list.querySelector('.conv.is-current');
-      if (cur) cur.scrollIntoView({ block: 'center' });
+      if (cur && !quiet) cur.scrollIntoView({ block: 'center' });
     } catch { list.replaceChildren(el('p', 'past-empty', T('load_failed'))); }
-    $('pastBack').focus();
+    if (!quiet && !wide.matches) $('pastBack').focus();
   }
 
   $('pastEdit').addEventListener('click', () => setSelecting(!selecting));
@@ -1132,20 +1153,37 @@
       await api(`/api/conversations/${encodeURIComponent(c.id)}/open`, { method: 'POST' });
       closePast();
       await poll();
+      refreshPast();
       log.scrollTop = log.scrollHeight;
     } catch (e) {
       alert(T(e.message === '409' ? 'busy_switch' : 'failed_retry'));
     }
   }
 
+  const refreshPast = () => { if (wide.matches && KEY && !selecting) openPast(false, true); };
   function closePast() {
+    if (wide.matches) return;
     if (history.state?.view === 'past') history.back(); // popstate below does the hiding
-    else hideEl($('past'));
+    else { hideEl($('past')); hideEl($('pastScrim')); }
   }
   addEventListener('popstate', () => {
+    if (wide.matches) return;
     const want = history.state?.view === 'past';
     if (want && $('past').hidden && KEY) openPast();
-    if (!want && !$('past').hidden) { if (selecting) setSelecting(false); hideEl($('past')); $('pastBtn').focus(); }
+    if (!want && !$('past').hidden) {
+      if (selecting) setSelecting(false);
+      hideEl($('past')); hideEl($('pastScrim')); $('pastBtn').focus();
+    }
+  });
+  $('pastScrim').addEventListener('click', closePast);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !wide.matches && !$('past').hidden && !document.querySelector('dialog[open]')) closePast();
+  });
+  wide.addEventListener('change', () => {
+    $('pastScrim').hidden = true;
+    if (selecting) setSelecting(false);
+    if (wide.matches) { if (KEY && $('gate').hidden) openPast(false, true); }
+    else { $('past').hidden = true; if (history.state?.view === 'past') history.back(); }
   });
   $('pastBtn').addEventListener('click', () => openPast());
   $('pastBack').addEventListener('click', () => {
@@ -1208,6 +1246,7 @@
   function logout() {
     KEY = '';
     localStorage.removeItem('helperToken');
+    $('past').hidden = $('pastScrim').hidden = true;
     showGate('login');
   }
   $('gateForm').addEventListener('submit', async e => {
@@ -1320,6 +1359,7 @@
     }).catch(() => {});
     loadSkills();
     poll();
+    if (wide.matches) openPast(false, true);
   }
 
   // ponytail: poll every 3 s; no push notifications, add Web Push if needed
