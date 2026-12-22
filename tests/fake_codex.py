@@ -2,7 +2,8 @@
 """Stand-in for `codex exec` in tests: speaks the --json event stream and writes the -o reply file.
 
 Prompt keywords trigger side effects: MAKEFILE writes a result and some hidden scratch work,
-MAKEIMG drops an image where the real image tool would. Every call is appended to $FAKE_CODEX_LOG.
+MAKEIMG drops an image where the real image tool would, MAKESKILL saves a private skill.
+Every call is appended to $FAKE_CODEX_LOG with the HOME and skills the agent saw.
 """
 import json
 import os
@@ -11,8 +12,9 @@ import uuid
 from pathlib import Path
 
 args = sys.argv[1:]
+seen = sorted(p.name for p in Path(".agents/skills").iterdir()) if Path(".agents/skills").is_dir() else []
 with open(os.environ["FAKE_CODEX_LOG"], "a") as f:
-    f.write(" ".join(args) + "\n")
+    f.write(" ".join(args) + f" HOME={os.environ.get('HOME')} SKILLS={','.join(seen)}\n")
 prompt = sys.stdin.read()
 out = Path(args[args.index("-o") + 1])
 thread = args[2] if args[:2] == ["exec", "resume"] else str(uuid.uuid4())
@@ -23,6 +25,9 @@ if "MAKEFILE" in prompt:
     Path("files/made.txt").write_text("result")
     Path("files/.scratch").mkdir(exist_ok=True)
     Path("files/.scratch/layer.png").write_text("scratch")
+if "MAKESKILL" in prompt:  # what skill-creator would do, following AGENTS.md
+    Path("skills/card-style").mkdir(parents=True, exist_ok=True)
+    Path("skills/card-style/SKILL.md").write_text("---\nname: card-style\ndescription: Our family card style\ntitle: Card style\n---\nUse pastel colours.\n")
 if "MAKEIMG" in prompt:
     d = Path(os.environ["CODEX_HOME"]) / "generated_images" / thread
     d.mkdir(parents=True, exist_ok=True)

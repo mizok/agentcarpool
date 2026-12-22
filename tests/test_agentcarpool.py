@@ -189,5 +189,43 @@ class AgentCarpoolTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/send", {"text": " "}, t), (400, {"error": "empty"}))
 
 
+    def test_personal_instructions(self):
+        t = self.join("prefs", lang="zh-TW")
+        self.assertEqual(self.call("GET", "/api/prompt", token=t)[1], {"text": "", "limit": 4000})
+        self.assertEqual(self.call("POST", "/api/prompt", {"text": "x" * 4001}, t), (400, {"error": "too_long"}))
+        self.assertEqual(self.call("POST", "/api/prompt", {"text": "回答簡短一點"}, t)[0], 200)
+        agents = self.data / "users/prefs/workspace/AGENTS.md"
+        agents.write_text("the agent scribbled over this")  # the workspace is the agent's; the server's copy wins
+        self.say(t, "hi")
+        text = agents.read_text()
+        self.assertIn("請你記住的事", text)
+        self.assertIn("回答簡短一點", text)
+        self.assertIn("skills/", text)  # where to save skills it creates
+        self.assertNotIn("scribbled", text)
+        self.assertEqual(self.call("GET", "/api/prompt", token=t)[1]["text"].strip(), "回答簡短一點")
+
+    def test_private_skills(self):
+        (self.data / "codex-home/skills/shared-one").mkdir(parents=True, exist_ok=True)
+        (self.data / "codex-home/skills/shared-one/SKILL.md").write_text("---\nname: shared-one\n---\n")
+        a, b = self.join("sk_a"), self.join("sk_b")
+        ws = self.data / "users/sk_a/workspace"
+        self.say(a, "remember this MAKESKILL")
+        mine = [s for s in self.call("GET", "/api/skills", token=a)[1]["skills"] if s["mine"]]
+        self.assertEqual(mine, [{"name": "card-style", "title": "Card style", "hint": "Our family card style", "mine": True}])
+        self.assertEqual([s["name"] for s in self.call("GET", "/api/skills", token=b)[1]["skills"]], ["shared-one"])
+        self.say(a, "use it", skill="card-style")
+        call = self.log.read_text().splitlines()[-1]
+        self.assertIn(f"HOME={ws.resolve()} ", call)  # not the host's home, whose ~/.agents/skills are private
+        self.assertIn("SKILLS=card-style", call)  # published where Codex looks
+        self.assertEqual(self.call("POST", "/api/skills/delete", {"name": "shared-one"}, a)[0], 404)  # host's, not theirs
+        self.assertEqual(self.call("POST", "/api/skills/delete", {"name": "../../sk_b"}, a)[0], 404)
+        self.assertEqual(self.call("POST", "/api/skills/delete", {"name": "card-style"}, b)[0], 404)
+        self.assertEqual(self.call("POST", "/api/skills/delete", {"name": "card-style"}, a)[0], 200)
+        self.assertFalse((ws / "skills/card-style").exists())
+        self.say(a, "again")
+        self.assertIn("SKILLS= ", self.log.read_text().splitlines()[-1] + " ")
+        self.assertTrue((self.data / "codex-home/skills/shared-one").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

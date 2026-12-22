@@ -217,24 +217,40 @@
   .link-btn { align-self: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; cursor: pointer; }
 
   /* change PIN */
-  #pinDlg { width: min(340px, calc(100% - 32px)); padding: 22px 20px 16px; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgb(0 0 0 / .25); }
-  #pinDlg::backdrop { background: rgb(0 0 0 / .35); }
-  #pinDlg h2 { margin: 0 0 14px; font-size: 19px; font-weight: 600; text-align: center; }
-  #pinDlg form { display: flex; flex-direction: column; gap: 10px; }
+  .dlg { width: min(340px, calc(100% - 32px)); padding: 22px 20px 16px; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgb(0 0 0 / .25); }
+  .dlg::backdrop { background: rgb(0 0 0 / .35); }
+  .dlg h2 { margin: 0 0 14px; font-size: 19px; font-weight: 600; text-align: center; }
+  .dlg form { display: flex; flex-direction: column; gap: 10px; }
   #pinDlg input {
     height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
     color: var(--text); font: inherit; font-size: 20px; letter-spacing: .3em; text-align: center;
   }
   #pinDlg input::placeholder { font-size: 15px; letter-spacing: normal; color: var(--muted); }
   #pinDlg input:focus { outline: none; border-color: var(--accent); }
-  #pinError { margin: 0; color: var(--danger); font-size: 14px; text-align: center; }
-  #pinDlg .dlg-actions { display: flex; gap: 10px; margin-top: 6px; }
-  #pinDlg .dlg-actions button { flex: 1; height: 48px; border-radius: 24px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
-  #pinDlg .dlg-sub { margin: -8px 0 14px; font-size: 13px; color: var(--muted); text-align: center; text-wrap: pretty; }
+  #pinError, #promptError { margin: 0; color: var(--danger); font-size: 14px; text-align: center; }
+  .dlg .dlg-actions { display: flex; gap: 10px; margin-top: 6px; }
+  .dlg .dlg-actions button { flex: 1; height: 48px; border-radius: 24px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+  .dlg .dlg-sub { margin: -8px 0 14px; font-size: 13px; color: var(--muted); text-align: center; text-wrap: pretty; }
   .dlg-logout { display: flex; justify-content: center; margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--line); }
   #logoutBtn { color: var(--danger); }
-  #pinCancel { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
-  #pinSave { border: 0; background: var(--accent); color: #fff; }
+  #pinCancel, #promptCancel { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+  #pinSave, #promptSave { border: 0; background: var(--accent); color: #fff; }
+  #promptSave:disabled { opacity: .5; }
+  .dlg-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px;
+    margin-bottom: 18px; padding: 0 12px 0 16px; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--surface); color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer;
+  }
+  .dlg-row svg.i { width: 18px; height: 18px; color: var(--muted); }
+  #promptDlg { width: min(460px, calc(100% - 32px)); }
+  #promptText {
+    min-height: 180px; max-height: 50vh; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--surface); color: var(--text); font: inherit; font-size: 16px; line-height: 1.5; resize: vertical;
+  }
+  #promptText::placeholder { color: var(--muted); }
+  #promptText:focus { outline: none; border-color: var(--accent); }
+  #promptCount { margin: -4px 2px 0; font-size: 13px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  #promptCount.is-over { color: var(--danger); }
 
   /* conversation list */
   #past { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--bg); }
@@ -300,7 +316,13 @@
   .skill__icon svg.i { width: 20px; height: 20px; }
   .skill__text { min-width: 0; display: flex; flex-direction: column; }
   .skill__title { font-size: 15px; line-height: 1.4; font-weight: 500; }
-  .skill__hint { font-size: 13px; line-height: 1.4; color: var(--muted); }
+  .skill__hint { font-size: 13px; line-height: 1.4; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skill-row { display: flex; align-items: center; gap: 2px; }
+  .skill-row .skill { flex: 1; min-width: 0; }
+  .skill__mine { margin-left: 6px; padding: 1px 7px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; font-weight: 500; vertical-align: 1px; }
+  .skill__del { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--muted); cursor: pointer; }
+  .skill__del svg.i { width: 18px; height: 18px; }
+  @media (hover: hover) { .skill__del:hover { color: var(--danger); background: var(--accent-soft); } }
   .chip svg.i.lead { width: 15px; height: 15px; margin-left: -4px; }
   button.attach { border: 0; background: none; padding: 0; font: inherit; }
   button.attach[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-ink); }
@@ -357,6 +379,8 @@
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M11 6h10M11 12h10M11 18h10M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></symbol>
@@ -413,8 +437,9 @@
   </div>
 </section>
 
-<dialog id="pinDlg" aria-labelledby="pinDlgTitle">
+<dialog id="pinDlg" class="dlg" aria-labelledby="pinDlgTitle">
   <h2 id="pinDlgTitle" data-i18n="my_account"></h2>
+  <button id="promptBtn" class="dlg-row" type="button"><span data-i18n="my_prompt"></span><svg class="i"><use href="#i-chevron"/></svg></button>
   <p class="dlg-sub" data-i18n="pin_change_sub"></p>
   <form id="pinForm">
     <label for="pinOld" class="sr-only" data-i18n="pin_old"></label>
@@ -432,6 +457,21 @@
   <div class="dlg-logout">
     <button id="logoutBtn" class="link-btn" type="button" data-i18n="logout"></button>
   </div>
+</dialog>
+
+<dialog id="promptDlg" class="dlg" aria-labelledby="promptTitle">
+  <h2 id="promptTitle" data-i18n="my_prompt"></h2>
+  <p class="dlg-sub" data-i18n="prompt_sub"></p>
+  <form id="promptForm">
+    <label for="promptText" class="sr-only" data-i18n="my_prompt"></label>
+    <textarea id="promptText" data-i18n-ph="prompt_ph"></textarea>
+    <p id="promptCount" aria-live="polite"></p>
+    <p id="promptError" role="alert" hidden></p>
+    <div class="dlg-actions">
+      <button id="promptCancel" type="button" data-i18n="cancel"></button>
+      <button id="promptSave" type="submit" data-i18n="save"></button>
+    </div>
+  </form>
 </dialog>
 
 <section id="past" hidden aria-labelledby="pastTitle">
@@ -481,7 +521,7 @@
     en: {
       app: 'Helper',
       status_idle: 'Ready', status_busy: 'Working on it…', status_offline: 'Reconnecting…',
-      account: 'Account: change PIN, sign out', convs: 'Conversations', new_topic: 'New chat',
+      account: 'Account and settings', convs: 'Conversations', new_topic: 'New chat',
       hi_anon: 'Hi! What can I do for you?', hi: n => `Hi ${n}, what can I do for you today?`,
       empty_sub: 'Just type, like texting a friend.<br>You can attach files or photos too.',
       idea_letter: 'Write a letter for me', idea_letter_text: 'Write a letter to ',
@@ -495,6 +535,12 @@
       setup_hint: 'First time here: choose a 6-digit PIN. Next time, pick your name and enter this PIN.',
       no_people: 'Nobody has set a PIN yet. Start with an invite link.',
       my_account: 'My account', account_of: n => `${n}'s account`,
+      my_prompt: 'Things to remember about me', save: 'Save',
+      prompt_sub: "The Helper reads this before every request. Other people here can't see it.",
+      prompt_ph: 'For example: Keep answers short. My daughter Lily is 6. I use Excel, not Google Sheets.',
+      prompt_count: (n, l) => `${n} / ${l}`, too_long: "That's too long. Please shorten it a little.",
+      mine: 'Mine', skill_delete: t => `Delete “${t}”`,
+      skill_delete_confirm: t => `Delete your special tool “${t}”? This can't be undone.`,
       pin_change_sub: 'Change PIN: other phones and computers will need the new PIN to sign in again',
       pin_old: 'Current PIN', pin_new_label: 'New PIN', pin_new_ph: 'New 6-digit PIN', pin_new2: 'New PIN again',
       cancel: 'Cancel', change_pin: 'Change PIN', logout: 'Sign out of this device', back: 'Back',
@@ -533,7 +579,7 @@
     'zh-TW': {
       app: '小幫手',
       status_idle: '隨時可以交代我', status_busy: '正在處理你交代的事…', status_offline: '連不上，正在重新連線…',
-      account: '帳號：改密碼、登出', convs: '對話清單', new_topic: '新話題',
+      account: '帳號與設定', convs: '對話清單', new_topic: '新話題',
       hi_anon: '嗨，今天想請我做什麼？', hi: n => `嗨 ${n}，今天想請我做什麼？`,
       empty_sub: '像傳訊息給朋友一樣打字就好，<br>也可以附上檔案或照片給我。',
       idea_letter: '幫我寫一封信', idea_letter_text: '幫我寫一封信給',
@@ -547,6 +593,12 @@
       setup_hint: '第一次使用：請設定一組 6 位數密碼。之後打開小幫手，選你的名字、輸入這組密碼就能進來。',
       no_people: '還沒有人設定好密碼。請用邀請連結開始。',
       my_account: '我的帳號', account_of: n => `${n} 的帳號`,
+      my_prompt: '請小幫手記住的事', save: '儲存',
+      prompt_sub: '小幫手每次做事前都會先讀這裡。其他家人看不到。',
+      prompt_ph: '例如：回答簡短一點。我女兒叫小米，6 歲。我用 Excel，不用 Google 試算表。',
+      prompt_count: (n, l) => `${n} / ${l}`, too_long: '太長了，請刪短一點。',
+      mine: '我的', skill_delete: t => `刪除「${t}」`,
+      skill_delete_confirm: t => `要刪掉你的特別功能「${t}」嗎？刪掉就救不回來了。`,
       pin_change_sub: '改密碼：改好之後，其他手機或電腦要用新密碼重新登入',
       pin_old: '目前的密碼', pin_new_label: '新密碼', pin_new_ph: '新的 6 位數密碼', pin_new2: '再輸入一次新密碼',
       cancel: '取消', change_pin: '改密碼', logout: '登出這台裝置', back: '返回',
@@ -725,6 +777,7 @@
       const changed = busy.hidden === j.busy;
       busy.hidden = !j.busy;
       if (changed && j.busy) busy.classList.add('is-new');
+      if (changed && !j.busy && booted) loadSkills();
       setStatus(j.busy ? 'busy' : 'idle');
       if (j.progress) {
         const t = j.progress.elapsed, m = Math.floor(t / 60), sec = t % 60;
@@ -810,15 +863,26 @@
     const list = $('skillList');
     list.replaceChildren();
     menuItems.forEach((s, i) => {
+      const row = el('div', 'skill-row');
       const b = el('button', 'skill');
       b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(i === menuIndex));
       b.innerHTML = `<span class="skill__icon">${icon('i-wand')}</span>`;
       const t = el('span', 'skill__text');
-      t.append(el('span', 'skill__title', s.title));
+      const title = el('span', 'skill__title', s.title);
+      if (s.mine) title.append(el('span', 'skill__mine', T('mine')));
+      t.append(title);
       if (s.hint) t.append(el('span', 'skill__hint', s.hint));
       b.append(t);
       b.addEventListener('click', () => chooseSkill(s));
-      list.append(b);
+      row.append(b);
+      if (s.mine) { // only your own skills can be deleted; shared ones belong to whoever runs this
+        const d = el('button', 'skill__del');
+        d.type = 'button'; d.innerHTML = icon('i-trash');
+        d.setAttribute('aria-label', T('skill_delete', s.title)); d.title = T('skill_delete', s.title);
+        d.addEventListener('click', () => deleteSkill(s));
+        row.append(d);
+      }
+      list.append(row);
     });
     $('skillMenu').hidden = false;
     $('skillBtn').setAttribute('aria-expanded', 'true');
@@ -828,6 +892,24 @@
     $('skillMenu').hidden = true;
     $('skillBtn').setAttribute('aria-expanded', 'false');
     menuIndex = 0;
+  }
+
+  async function deleteSkill(s) {
+    if (!confirm(T('skill_delete_confirm', s.title))) return;
+    try {
+      await api('/api/skills/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: s.name }) });
+    } catch { return alert(T('delete_failed')); }
+    if (skill && skill.name === s.name) { skill = null; showPicked(); }
+    loadSkills();
+  }
+
+  // skills can change after a job (the helper may have saved a new one), so reload them then
+  function loadSkills() {
+    api('/api/skills?lang=' + LANG).then(j => {
+      skills = j.skills;
+      $('skillBtn').hidden = !skills.length;
+      if (!$('skillMenu').hidden) openMenu((input.value.match(/^\/(\S*)$/) || [, ''])[1]);
+    }).catch(() => {});
   }
 
   function chooseSkill(s) {
@@ -1111,12 +1193,43 @@
     finally { $('pinSave').disabled = false; }
   });
 
+  // ---------- things to remember about me ----------
+  let promptLimit = 4000;
+  const promptFail = msg => { $('promptError').textContent = msg || ''; $('promptError').hidden = !msg; };
+  const promptCount = () => {
+    const n = $('promptText').value.length;
+    $('promptCount').textContent = T('prompt_count', n, promptLimit);
+    $('promptCount').classList.toggle('is-over', n > promptLimit);
+  };
+  $('promptText').addEventListener('input', promptCount);
+  $('promptBtn').addEventListener('click', async () => {
+    $('pinDlg').close();
+    promptFail(''); $('promptText').value = ''; $('promptCount').textContent = T('loading'); $('promptSave').disabled = true;
+    $('promptDlg').showModal();
+    try {
+      const j = await api('/api/prompt');
+      $('promptText').value = j.text; promptLimit = j.limit; promptCount();
+      $('promptSave').disabled = false;
+    } catch { promptFail(T('load_failed')); }
+  });
+  $('promptCancel').addEventListener('click', () => $('promptDlg').close());
+  $('promptForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    if ($('promptText').value.length > promptLimit) return promptFail(T('too_long'));
+    $('promptSave').disabled = true;
+    try {
+      await api('/api/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: $('promptText').value }) });
+      $('promptDlg').close();
+    } catch { promptFail(T('failed_retry')); }
+    finally { $('promptSave').disabled = false; }
+  });
+
   function startApp() {
     api('/api/me').then(j => {
       $('hi').textContent = T('hi', j.name);
       $('pinDlgTitle').textContent = T('account_of', j.name);
     }).catch(() => {});
-    api('/api/skills?lang=' + LANG).then(j => { skills = j.skills; $('skillBtn').hidden = !skills.length; }).catch(() => {});
+    loadSkills();
     poll();
   }
 

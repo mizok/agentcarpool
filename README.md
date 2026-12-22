@@ -34,6 +34,14 @@ The name says it: your AI tool is running anyway, so let the family ride along i
 
 Nothing to install. Any browser works: phone, tablet or computer.
 
+## Teaching the Helper
+
+- **Things to remember about me**: tap the account icon at the top and write down what the Helper should always keep in mind, like "keep answers short" or "my daughter Lily is 6". It reads this before every request.
+- **Their own special tools**: after a job they liked, they say "from now on, when I say 'make a label', do it like this", and the Helper saves it as their own special tool. Next time they type `/` in the message box to pick it, and they can delete it there too.
+- **Special tools for everyone**: whoever runs the Helper puts them on the computer. Everyone can use them; nobody else can change or delete them (see Common questions).
+
+What each person asks the Helper to remember, and their own special tools, stay theirs: other family members can't see or use them.
+
 ## Everyone's things stay separate
 
 - Each person has **their own PIN, their own conversations and their own files**
@@ -150,8 +158,10 @@ agentcarpool is free. The cost is Codex: everyone's use counts against the accou
 **What happens when the computer is off or asleep?**
 The Helper can't be reached for a while and the page shows "Reconnecting…". It picks up again when the computer wakes.
 
-**Can I teach it special skills?**
-Yes. Put a [Codex skill](https://developers.openai.com/codex/skills) folder in `codex-home/skills/`, and it shows up when someone types `/` in the message box. To give it a friendly name, copy `skill-labels.example.json` to `skill-labels.json` and edit it. Read any skill you download before installing it: the Helper follows its instructions.
+**How do I add special tools for everyone?**
+Put a [Codex skill](https://developers.openai.com/codex/skills) folder in `codex-home/skills/`, and it shows up for everyone who types `/` in the message box. To give it a friendly name, copy `skill-labels.example.json` to `skill-labels.json` and edit it. Only you can add them, from the computer; neither the Helper nor your family can change that folder. Read any skill you download before installing it: the Helper follows its instructions.
+
+Special tools your family create by asking are kept in each person's `users/<id>/workspace/skills/`.
 
 **Windows or Linux?**
 Only tested on a Mac. Linux might work, but the fencing and thumbnail parts are written for macOS.
@@ -168,6 +178,9 @@ Run `python3 server.py check-sandbox` again and make sure it's still all `PASS`.
 
 - **Sandbox**: Codex runs with a [permission profile](https://developers.openai.com/codex/permissions) that denies reading the whole filesystem and allows back only the signed-in person's workspace plus the system paths tools need, with networking off. `check-sandbox` verifies it can't read your home folder, other people's folders, `users.json`, `auth.json` or session logs, and can't reach the network. Permission profiles are a beta Codex feature.
 - **Separate `CODEX_HOME`**: points to `codex-home/`, so plugins, MCP servers and settings in `~/.codex` are never loaded. Codex memories are off.
+- **None of your personal extras**: the Helper runs with `HOME` set to the person's workspace, so the skills in your `~/.agents/skills` don't show up; plugins and app connectors synced from the ChatGPT account (`plugins`, `apps`) are switched off in the config, because connectors act on that account outside the sandbox. `check-sandbox` checks these too.
+- **Private skills**: the agent writes skills to `skills/` in its workspace; before every job the server copies them to `.agents/skills/` (where Codex looks, and which its sandbox won't let the agent write). Shared skills live in `codex-home/skills/`, read-only to the agent.
+- **AGENTS.md is rebuilt for every job** from the template plus "things to remember about me" (kept outside the workspace in `users/<id>/prompt.md`), so edits the agent makes to it don't stick.
 - **No secrets at rest**: PINs are salted PBKDF2 (200k iterations), device tokens SHA-256, invite codes single-use.
 - **Listens on 127.0.0.1 only**: your tunnel is the only way in.
 - **Limits**: a 6-digit PIN is household-grade; the sign-in page shows the people's names; the agent can still make mistakes inside that person's workspace (such as overwriting a file), and its `AGENTS.md` asks it to check first.
@@ -182,7 +195,8 @@ docs/                README screenshots
 tests/               end-to-end tests
 --- created at runtime, never committed ---
 users.json           accounts: names, languages, PIN and device hashes
-users/<id>/          convs/ (one JSON per conversation), workspace/ (files/, tmp/, AGENTS.md)
+users/<id>/          convs/ (one JSON per conversation), prompt.md (things to remember),
+                     workspace/ (files/, tmp/, skills/, AGENTS.md)
 codex-home/          the Helper's Codex config, login, skills and session logs
 ```
 

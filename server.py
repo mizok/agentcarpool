@@ -22,6 +22,7 @@ import queue
 import re
 import secrets
 import shutil
+import site
 import subprocess
 import sys
 import tempfile
@@ -42,7 +43,7 @@ for line in (DATA / ".env").read_text().splitlines() if (DATA / ".env").exists()
 USERS_DIR = DATA / "users"      # users/<id>/: convs/ (one file per conversation), current, workspace/
 USERS_FILE = DATA / "users.json"  # PIN and device-token hashes only, never the secrets themselves
 CODEX_HOME = DATA / "codex-home"  # isolated from ~/.codex: no personal plugins, MCP servers or network
-SKILLS = CODEX_HOME / "skills"
+SKILLS = CODEX_HOME / "skills"                # shared skills: only the host adds them; read-only to the agent
 GENERATED = CODEX_HOME / "generated_images"  # image tool output, shared by everyone: moved out after each job
 LABELS = DATA / "skill-labels.json"           # friendly skill names, see skill-labels.example.json
 THUMBS = DATA / "thumbs"                       # chat thumbnails, outside every workspace
@@ -59,6 +60,8 @@ MAX_FAILS, LOCK_SECONDS = 10, 15 * 60  # 10 wrong PINs within 15 min locks that 
 MAX_DEVICES = 10
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 os.environ["CODEX_HOME"] = str(CODEX_HOME)
+PY_USERBASE = site.getuserbase()  # pip --user packages (e.g. Pillow), found again after HOME moves
+MAX_PROMPT = 4000                 # characters of personal instructions
 
 # Text the server itself writes into a chat or a prompt, in the account's language.
 TEXT = {
@@ -72,6 +75,7 @@ TEXT = {
         "skill": "Please use the ${} skill for the following request.",
         "sent_files": "(sent files)",
         "empty": "(empty)",
+        "prompt_heading": "## What {} asked you to keep in mind",
     },
     "zh-TW": {
         "timeout": "這件事做太久了（超過 30 分鐘），我先停下來。可以把它拆小一點再交給我嗎？",
@@ -83,6 +87,7 @@ TEXT = {
         "skill": "請使用 ${} 這個 skill 來完成以下需求。",
         "sent_files": "（傳了檔案）",
         "empty": "（沒有內容）",
+        "prompt_heading": "## {} 請你記住的事",
     },
 }
 
@@ -168,15 +173,12 @@ def user_state(uid):
         ws = d / "workspace"
         for p in (d / "convs", ws / "files", ws / "tmp"):
             p.mkdir(parents=True, exist_ok=True)
-        tpl = TEMPLATES / f"AGENTS.{lang_of(uid)}.md"
-        if not (ws / "AGENTS.md").exists() and tpl.exists():
-            name = load_cfg().get(uid, {}).get("name", uid)
-            (ws / "AGENTS.md").write_text(tpl.read_text().replace("{name}", name))
         cur = d / "current"
         p = conv_path(d, cur.read_text().strip()) if cur.exists() else None
         u = {"id": uid, "dir": d, "ws": ws, "files": ws / "files",
              "conv": read_conv(p) if p else new_conv(), "pending": 0, "step": "", "started": 0}
         users[uid] = u
+        prepare_workspace(u)
         return u
 
 
@@ -235,13 +237,52 @@ def list_convs(u):
     return sorted(out, key=lambda c: (c["ts"], c["id"]), reverse=True)  # most recently active first; ties: newest
 
 
-def list_skills(lang):
+def skill_dirs(root):
+    return [d for d in sorted(root.iterdir()) if not d.name.startswith(".") and (d / "SKILL.md").is_file()] if root.exists() else []
+
+
+def front(d, key):
+    """One field of a SKILL.md front matter (the --- block at the top)."""
+    head = d.joinpath("SKILL.md").read_text(errors="replace").split("---")[1:2]
+    m = re.search(rf"^{key}:\s*(.+)$", head[0] if head else "", re.M)
+    return m.group(1).strip().strip("'\"") if m else ""
+
+
+def list_skills(lang, u):
+    """Shared skills (host-installed, friendly names from skill-labels.json), then this person's own."""
     labels = json.loads(LABELS.read_text()) if LABELS.exists() else {}
     pick = lambda v: (v.get(lang) or v.get("en") or next(iter(v.values()), "")) if isinstance(v, dict) else (v or "")
-    dirs = sorted(SKILLS.iterdir()) if SKILLS.exists() else []
-    return [{"name": d.name, "title": pick(labels.get(d.name, {}).get("title")) or d.name,
-             "hint": pick(labels.get(d.name, {}).get("hint"))}
-            for d in dirs if not d.name.startswith(".") and (d / "SKILL.md").is_file()]
+    shared = [{"name": d.name, "title": pick(labels.get(d.name, {}).get("title")) or d.name,
+               "hint": pick(labels.get(d.name, {}).get("hint")), "mine": False} for d in skill_dirs(SKILLS)]
+    taken = {x["name"] for x in shared}  # a shared skill wins a name clash
+    return shared + [{"name": d.name, "title": front(d, "title") or d.name, "hint": front(d, "description")[:120], "mine": True}
+                     for d in skill_dirs(u["ws"] / "skills") if d.name not in taken]
+
+
+def prepare_workspace(u):
+    """Before each job: rebuild AGENTS.md (template + personal instructions) and publish private skills.
+    The agent may edit both inside its workspace, so the server's copies are the source of truth."""
+    uid, ws = u["id"], u["ws"]
+    tpl = TEMPLATES / f"AGENTS.{lang_of(uid)}.md"
+    name = load_cfg().get(uid, {}).get("name", uid)
+    text = tpl.read_text().replace("{name}", name) if tpl.exists() else ""
+    mine = (u["dir"] / "prompt.md").read_text().strip() if (u["dir"] / "prompt.md").exists() else ""
+    if mine:
+        text += "\n\n" + tr(uid, "prompt_heading").format(name) + "\n\n" + mine + "\n"
+    (ws / "AGENTS.md").write_text(text)
+    # Codex finds skills in <workspace>/.agents/skills, which its sandbox won't let the agent write.
+    # The agent writes skills/ instead and the server copies it over.
+    pub = ws / ".agents" / "skills"
+    shutil.rmtree(pub, ignore_errors=True)
+    if (ws / "skills").is_dir():
+        shutil.copytree(ws / "skills", pub, symlinks=False, ignore=shutil.ignore_patterns(".*"))
+
+
+def agent_env(ws):
+    tmp = str(ws / "tmp")  # own temp dir: the sandbox denies the shared ones
+    # HOME = the workspace: Codex also loads skills from ~/.agents/skills, which must not be the host's own
+    return {**os.environ, "HOME": str(ws), "TMPDIR": tmp, "PYTHONUSERBASE": PY_USERBASE,
+            "xcrun_db": tmp + "/.xcrun_db"}  # xcrun_db: macOS /usr/bin/python3 cache
 
 
 # ---------- running the agent ----------
@@ -273,9 +314,8 @@ def run_codex(u, prompt, images):
     cmd = [CODEX, *sub, "--skip-git-repo-check", "--json", "-o", str(out), *imgs]
     err = tempfile.TemporaryFile(mode="w+")  # a file, not a PIPE, so a chatty stderr can't deadlock us
     t0 = time.time()
-    tmp = str(u["ws"] / "tmp")  # own temp dir: the sandbox denies the shared ones
-    env = {**os.environ, "TMPDIR": tmp, "xcrun_db": tmp + "/.xcrun_db"}  # xcrun_db: macOS /usr/bin/python3 cache
-    p = subprocess.Popen(cmd, cwd=u["ws"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True, env=env)
+    p = subprocess.Popen(cmd, cwd=u["ws"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True,
+                         env=agent_env(u["ws"]))
     timed_out = []
     timer = threading.Timer(CODEX_TIMEOUT, lambda: (timed_out.append(1), p.kill()))
     timer.start()
@@ -343,6 +383,7 @@ def worker():
                 prompt = tr(uid, "skill").format(skill) + "\n\n" + prompt
             images = [u["files"] / n for n in names if Path(n).suffix.lower() in IMAGE_EXT]
             before = snapshot(u["files"])
+            prepare_workspace(u)
             try:
                 reply = run_codex(u, prompt, images)
             finally:
@@ -433,7 +474,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/conversations":
             return self.send(200, {"conversations": list_convs(u), "limit": KEEP_CONVERSATIONS})
         if path == "/api/skills":
-            return self.send(200, {"skills": list_skills(q.get("lang", [lang_of(u["id"])])[0])})
+            return self.send(200, {"skills": list_skills(q.get("lang", [lang_of(u["id"])])[0], u)})
+        if path == "/api/prompt":
+            f = u["dir"] / "prompt.md"
+            return self.send(200, {"text": f.read_text() if f.exists() else "", "limit": MAX_PROMPT})
         if path.startswith("/files/"):
             return self.file(u, path, q)
         self.send(404, {"error": "not_found"})
@@ -536,11 +580,26 @@ class Handler(BaseHTTPRequestHandler):
             names = [n for n in body.get("files", []) if (u["files"] / Path(n).name).is_file()]
             if not text and not names:
                 return self.send(400, {"error": "empty"})
-            sk = next((x for x in list_skills(body.get("lang") or lang_of(u["id"])) if x["name"] == body.get("skill")), None)
+            sk = next((x for x in list_skills(body.get("lang") or lang_of(u["id"]), u) if x["name"] == body.get("skill")), None)
             add(u, "me", text, names, sk and sk["title"])
             with lock:
                 u["pending"] += 1
             jobs.put((u["id"], text, names, sk and sk["name"]))
+            return self.send(200, {"ok": True})
+        if path == "/api/prompt":  # personal instructions, added to AGENTS.md before every job
+            text = str(self.body().get("text", "")).strip()
+            if len(text) > MAX_PROMPT:
+                return self.send(400, {"error": "too_long"})
+            (u["dir"] / "prompt.md").write_text(text + "\n" if text else "")
+            log(f"[{u['id']}] updated personal instructions ({len(text)} chars)")
+            return self.send(200, {"ok": True})
+        if path == "/api/skills/delete":  # only this person's own skills; shared ones are the host's
+            name = str(self.body().get("name", ""))
+            d = u["ws"] / "skills" / name
+            if not re.fullmatch(r"[\w-][\w.-]*", name) or not d.is_dir():
+                return self.send(404, {"error": "not_found"})
+            shutil.rmtree(d)
+            log(f"[{u['id']}] deleted own skill {name}")
             return self.send(200, {"ok": True})
         if path == "/api/new":
             with lock:
@@ -611,7 +670,8 @@ def cmd_init(public_url):
         env.chmod(0o600)
     cfg = CODEX_HOME / "config.toml"
     if not cfg.exists():
-        cfg.write_text((TEMPLATES / "codex-config.toml").read_text().replace("{codex_home}", str(CODEX_HOME)))
+        cfg.write_text((TEMPLATES / "codex-config.toml").read_text()
+                       .replace("{codex_home}", str(CODEX_HOME)).replace("{home}", str(Path.home())))
         print(f"Wrote {cfg}")
     print(f"""Next:
   1. Sign the agent in (separate from your own ~/.codex):
@@ -671,7 +731,7 @@ def cmd_check_sandbox():
     """Run probes inside the agent's sandbox: private paths must be denied, tools must work."""
     ws = Path(tempfile.mkdtemp(prefix="sandbox-check-", dir=USERS_DIR if USERS_DIR.exists() else DATA))
     (ws / "tmp").mkdir()
-    env = {**os.environ, "TMPDIR": str(ws / "tmp"), "xcrun_db": str(ws / "tmp" / ".xcrun_db")}
+    env = agent_env(ws)
     other = next((p for p in USERS_DIR.iterdir() if p.is_dir() and p != ws), USERS_DIR) if USERS_DIR.exists() else DATA
     deny = [("your home folder", ["/bin/ls", str(Path.home())]),
             ("another person's folder", ["/bin/ls", str(other)]),
@@ -681,8 +741,14 @@ def cmd_check_sandbox():
             ("network", ["/usr/bin/curl", "-sS", "-m", "5", "-o", "/dev/null", "https://example.com"])]
     allow = [("write own workspace", ["/usr/bin/touch", "probe"]),
              ("python3", [sys.executable if sys.platform != "darwin" else "/usr/bin/python3", "-c", "import tempfile; tempfile.TemporaryFile()"]),
-             ] + ([("read skills", ["/bin/ls", str(SKILLS)])] if SKILLS.exists() else [])
+             ("save own skills", ["/bin/mkdir", "-p", "skills/probe"]),
+             ] + ([("read shared skills", ["/bin/ls", str(SKILLS)])] if SKILLS.exists() else [])
+    cfg = (CODEX_HOME / "config.toml").read_text() if (CODEX_HOME / "config.toml").exists() else ""
     ok = True
+    for feature in ("plugins", "apps", "remote_plugin", "computer_use", "browser_use"):  # account plugins, app connectors
+        good = bool(re.search(rf"^{feature}\s*=\s*false", cfg, re.M))
+        ok &= good
+        print(f"{'PASS' if good else 'FAIL'}  feature {feature}: {'off' if good else 'NOT off'} in config.toml (expected off)")
     try:
         for want, probes in (("denied", deny), ("works", allow)):
             for label, argv in probes:

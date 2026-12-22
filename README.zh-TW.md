@@ -34,6 +34,14 @@ agentcarpool 幫你在電腦上開一個「小幫手」聊天網頁。家人用�
 
 不用安裝任何 App，手機、平板、電腦的瀏覽器都可以用。
 
+## 教小幫手記住事情
+
+- **請小幫手記住的事**：點右上角的帳號圖示，寫下想讓它一直記得的事，例如「回答簡短一點」、「我女兒叫小米，6 歲」。小幫手每次做事前都會先讀。
+- **自己的特別功能**：做完一件滿意的事，跟它說「以後我說『做標籤』，就照這次的方式做」，它就會把做法存成你專屬的特別功能。之後在輸入框打 `/` 就能選；不要了，也可以在那裡刪掉。
+- **全家共用的特別功能**：由架設的人放進電腦裡，大家都能用，但家人不能修改或刪除（做法見下面「常見問題」）。
+
+每個人記住的事和自己的特別功能，其他家人都看不到、也用不到。
+
 ## 每個人的資料是分開的
 
 - 每個人有**自己的密碼、自己的對話、自己的檔案**
@@ -152,8 +160,10 @@ agentcarpool 本身免費。費用來自 Codex：所有家人的使用量都算�
 **電腦關機或睡著的時候？**
 小幫手就暫時連不上，畫面會顯示「連不上，正在重新連線」。電腦醒來後會自動恢復。
 
-**可以讓小幫手學會特別的技能嗎？**
-可以。把 [Codex skill](https://developers.openai.com/codex/skills) 資料夾放進 `codex-home/skills/`，家人在輸入框打 `/` 就會看到。想取個好懂的名字，把 `skill-labels.example.json` 複製成 `skill-labels.json` 再修改。網路上下載的 skill 安裝前請先讀過，因為小幫手會照著它的指示做事。
+**怎麼加全家共用的特別功能？**
+把 [Codex skill](https://developers.openai.com/codex/skills) 資料夾放進 `codex-home/skills/`，所有人在輸入框打 `/` 就會看到。想取個好懂的名字，把 `skill-labels.example.json` 複製成 `skill-labels.json` 再修改。只有你能從電腦上加；小幫手和家人都沒辦法改動這裡。網路上下載的 skill 安裝前請先讀過，因為小幫手會照著它的指示做事。
+
+家人自己用講的建立的特別功能，存在各自的 `users/<帳號>/workspace/skills/` 裡。
 
 **Windows 或 Linux 可以用嗎？**
 目前只在 Mac 上測試過。Linux 也許能跑，但「把小幫手關起來」的設定和縮圖功能都是照 Mac 寫的。
@@ -170,6 +180,9 @@ agentcarpool 本身免費。費用來自 Codex：所有家人的使用量都算�
 
 - **沙盒**：Codex 用[權限設定檔（permission profile）](https://developers.openai.com/codex/permissions)執行。先禁止讀取整個檔案系統，再只開放登入者的工作區和工具需要的系統路徑，網路關閉。`check-sandbox` 會實際驗證：讀不到家目錄、其他人的資料夾、`users.json`、`auth.json`、session 紀錄，也連不上網。權限設定檔是 Codex 的 beta 功能。
 - **獨立 `CODEX_HOME`**：指向 `codex-home/`，`~/.codex` 裡的外掛、MCP server 和設定都不會被帶進來。Codex memories 關閉。
+- **不帶進你的個人擴充**：執行小幫手時，`HOME` 設成那個人的工作資料夾，所以你 `~/.agents/skills` 裡的 skill 不會出現；ChatGPT 帳號同步下來的外掛和應用程式（`plugins`、`apps`）在設定裡關閉，因為應用程式會在沙盒外操作那個帳號。`check-sandbox` 也會檢查這幾項。
+- **私人 skill**：小幫手把 skill 寫進工作區的 `skills/`；每次執行前由伺服器複製到 `.agents/skills/`（Codex 讀取的位置，沙盒不讓 agent 寫入）。共享 skill 在 `codex-home/skills/`，對 agent 是唯讀的。
+- **AGENTS.md 每次重建**：由範本加上「請小幫手記住的事」（存在工作區外的 `users/<帳號>/prompt.md`）組成。agent 改了也會在下一次被蓋回去。
 - **不存明碼**：密碼以加鹽的 PBKDF2（20 萬次）儲存，裝置 token 以 SHA-256 儲存，邀請碼只能用一次。
 - **只聽 127.0.0.1**：對外只能透過你的 tunnel。
 - **限制**：6 位數密碼是家用等級；登入頁會顯示使用者名字；agent 仍可能在該使用者的工作區內出錯（例如覆蓋檔案），`AGENTS.md` 會要求它先確認。
@@ -184,7 +197,8 @@ docs/                README 截圖
 tests/               端對端測試
 --- 執行時產生，不會進 git ---
 users.json           帳號：名字、語言、密碼和裝置的雜湊
-users/<帳號>/        convs/（每段對話一個 JSON）、workspace/（files/、tmp/、AGENTS.md）
+users/<帳號>/        convs/（每段對話一個 JSON）、prompt.md（請小幫手記住的事）、
+                     workspace/（files/、tmp/、skills/、AGENTS.md）
 codex-home/          小幫手的 Codex 設定、登入、skills、session 紀錄
 ```
 
