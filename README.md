@@ -2,7 +2,7 @@
 
 # Agentcarpool
 
-**Let your family use the AI helper on your computer.**
+**Along for the ride: let family and friends use the AI on your computer.**
 
 [繁體中文](README.zh-TW.md)
 
@@ -12,11 +12,11 @@
 
 You may already use an AI tool like [Codex](https://developers.openai.com/codex) on your computer. It doesn't just answer questions: it actually **does things**, like making images, writing documents and building spreadsheets.
 
-The catch: your family can't type commands, and they aren't sitting at your computer.
+The catch: the people you'd share it with can't type commands, and they aren't sitting at your computer.
 
-agentcarpool puts a "Helper" chat page in front of it. Your family opens a web address on their own phone, **types like they're texting**, and the Helper does the job and sends the result back in the chat.
+Agentcarpool puts a chat page in front of it. Family or friends open a web address on their own phone, **types like they're texting**, and Agentcarpool does the job and sends the result back in the chat.
 
-The name says it: your AI tool is running anyway, so let the family ride along in the empty seats.
+The name says it: your AI tool is running anyway, so let the people around you ride along in the empty seats.
 
 ## What can they ask for?
 
@@ -31,39 +31,39 @@ The name says it: your AI tool is running anyway, so let the family ride along i
 1. You send them an **invite link**. They open it and choose their own **6-digit PIN**
 2. From then on they open the address, **tap their name and enter their PIN** (the same phone remembers them)
 3. They type, attach a photo or a file if they like, and tap Send
-4. The Helper shows "Working". They can leave and check back later
+4. Agentcarpool shows "Working". They can leave and check back later
 5. Finished files appear in the chat; one tap opens or downloads them
 
 Nothing to install. Any browser works: phone, tablet or computer.
 
-## Teaching the Helper
+## Teaching Agentcarpool
 
-- **Things to remember about me**: tap the account icon at the top and write down what the Helper should always keep in mind, like "keep answers short" or "my daughter Lily is 6". It reads this before every request.
+- **Things to remember about me**: tap the account icon at the top and write down what Agentcarpool should always keep in mind, like "keep answers short" or "my daughter Lily is 6". It reads this before every request.
 - **Their own special tools**: save something they do often as their own tool, in either of two ways:
   - type `/` in the message box, pick **New special tool**, and describe what to remember
   - just say "from now on, when I say 'make a label', do it like this"
 
   Next time they type `/` to pick it, and they can delete it there too.
-- **Special tools for everyone**: whoever runs the Helper puts them on the computer. Everyone can use them; nobody else can change or delete them (see Common questions).
+- **Special tools for everyone**: whoever runs Agentcarpool puts them on the computer. Everyone can use them; nobody else can change or delete them (see Common questions).
 
-What each person asks the Helper to remember, and their own special tools, stay theirs: other family members can't see or use them.
+What each person asks Agentcarpool to remember, and their own special tools, stay theirs: nobody else can see or use them.
 
 ## Everyone's things stay separate
 
 - Each person has **their own PIN, their own conversations and their own files**
 - In the web app you can't see your partner's chats, and they can't see yours
-- While working for someone, the Helper **can only touch that person's own folder**. It can't reach anything else on your computer
+- While working for someone, Agentcarpool **can only touch that person's own folder**. It can't reach anything else on your computer
 - It can **search the web** for up-to-date information, but it can't download files or install software
 
-> To be clear: everything is stored on your computer, so you, as its owner, can still open the files on the disk. "Separate" means family members can't see each other's things, not that the computer's owner can't.
+> To be clear: everything is stored on your computer, so you, as its owner, can still open the files on the disk. "Separate" means people can't see each other's things, not that the computer's owner can't.
 
 ## What you need
 
 | | |
 | --- | --- |
-| A Mac | Desktop or laptop; it needs to stay on. The Helper keeps it from going to sleep (a laptop has to be plugged in for that) |
+| A Mac | Desktop or laptop; it needs to stay on. Agentcarpool keeps it from going to sleep (a laptop has to be plugged in for that) |
 | [Codex](https://developers.openai.com/codex) | The AI helper itself. Needs a paid ChatGPT plan or an OpenAI API key |
-| [Tailscale](https://tailscale.com/) | Free. Lets your family reach your home computer from anywhere, encrypted |
+| [Tailscale](https://tailscale.com/) | Free. Lets them reach your home computer from anywhere, encrypted |
 
 The Python that comes with your Mac is enough. Nothing else to install.
 
@@ -80,7 +80,7 @@ cd ~/agentcarpool
 
 This creates an `agentcarpool` folder in your home folder. Run the rest of the commands from inside it.
 
-**2. Let your family reach it from outside**
+**2. Let people reach it from outside**
 
 Install [Tailscale](https://tailscale.com/download) and sign in, then run:
 
@@ -88,7 +88,7 @@ Install [Tailscale](https://tailscale.com/download) and sign in, then run:
 tailscale funnel --bg 8765
 ```
 
-The first time, it may show a link asking you to turn on "Funnel". Follow it. When it's done you'll see **your Helper's address**, something like `https://your-mac.xxxx.ts.net`. Write it down.
+The first time, it may show a link asking you to turn on "Funnel". Follow it. When it's done you'll see **your Agentcarpool address**, something like `https://your-mac.xxxx.ts.net`. Write it down.
 
 **3. Create the settings**
 
@@ -96,23 +96,23 @@ The first time, it may show a link asking you to turn on "Funnel". Follow it. Wh
 python3 server.py init --public-url https://your-mac.xxxx.ts.net
 ```
 
-Use the address from step 2. This creates the folders it needs and sets the Helper up so it can only touch its own folders.
+Use the address from step 2. This creates the folders it needs and sets Agentcarpool up so it can only touch its own folders.
 
-**4. Sign the Helper in to Codex**
+**4. Sign Agentcarpool in to Codex**
 
 ```sh
 CODEX_HOME="$PWD/codex-home" codex login
 ```
 
-This is **a separate sign-in just for the Helper**, apart from the Codex you use yourself. Your own settings and plugins are never available to your family.
+This is **a separate sign-in just for Agentcarpool**, apart from the Codex you use yourself. Your own settings and plugins are never available to anyone else.
 
-**5. Check that the Helper is properly fenced in**
+**5. Check that Agentcarpool is properly fenced in**
 
 ```sh
 python3 server.py check-sandbox
 ```
 
-Every line should say `PASS`. If any says `FAIL`, don't open it to your family yet; please [open an issue](https://github.com/mizok/agentcarpool/issues).
+Every line should say `PASS`. If any says `FAIL`, don't open it to anyone yet; please [open an issue](https://github.com/mizok/agentcarpool/issues).
 
 **6. Start it, and have it start by itself after a restart**
 
@@ -120,21 +120,21 @@ Every line should say `PASS`. If any says `FAIL`, don't open it to your family y
 python3 server.py install-service
 ```
 
-**7. Invite your family**
+**7. Invite people**
 
 ```sh
 python3 server.py invite mom Mom --lang en
 ```
 
-- `mom` is the **account ID**: only you use it, in commands; your family never sees it. Lowercase letters, then lowercase letters, digits, `_` or `-`
-- `Mom` is the **name shown on screen**: any language is fine (`奶奶`, `Mamá`…); it's what your family taps when they sign in
-- `--lang en` makes the Helper reply in English (`--lang zh-TW` for Traditional Chinese)
+- `mom` is the **account ID**: only you use it, in commands; nobody else ever sees it. Lowercase letters, then lowercase letters, digits, `_` or `-`
+- `Mom` is the **name shown on screen**: any language is fine (`奶奶`, `Mamá`…); it's what they tap when they sign in
+- `--lang en` makes Agentcarpool reply in English (`--lang zh-TW` for Traditional Chinese)
 
 It prints a link. **Send it to that person** by text or any chat app. The link works once, to set their own PIN.
 
 > ⚠️ Don't open someone else's link yourself: whoever opens it first sets that account's PIN.
 
-Done! From now on your family just opens your Helper's address.
+Done! From now on everyone just opens your Agentcarpool address.
 
 ## Handy commands
 
@@ -144,8 +144,8 @@ Run these from the `~/agentcarpool` folder.
 | --- | --- |
 | Invite someone new | `python3 server.py invite grandma Grandma --lang en` |
 | Reset a forgotten PIN | run `invite` for them again; name and language are kept: `python3 server.py invite grandma` |
-| Restart the Helper | `launchctl kickstart -k gui/$(id -u)/local.agentcarpool` |
-| Check the Helper is fenced in | `python3 server.py check-sandbox` |
+| Restart Agentcarpool | `launchctl kickstart -k gui/$(id -u)/local.agentcarpool` |
+| Check Agentcarpool is fenced in | `python3 server.py check-sandbox` |
 | Watch the log | `tail -f agentcarpool.log` |
 
 ## Common questions
@@ -157,20 +157,20 @@ Run `invite` for them again and send the new link so they can choose a new PIN. 
 Ten wrong PINs within 15 minutes pause sign-in for that account for 15 minutes.
 
 **How many conversations are kept?**
-Up to 20 per person. When the list is full, the Helper asks them to pick a few to delete. Deleting a conversation never deletes the files it made.
+Up to 20 per person. When the list is full, Agentcarpool asks them to pick a few to delete. Deleting a conversation never deletes the files it made.
 
 **Does it cost anything?**
-agentcarpool is free. The cost is Codex: everyone's use counts against the account you signed the Helper in with. Check your provider's terms before sharing one subscription with other people, or sign in with an API key and pay for what you use.
+agentcarpool is free. The cost is Codex: everyone's use counts against the account you signed Agentcarpool in with. Check your provider's terms before sharing one subscription with other people, or sign in with an API key and pay for what you use.
 
 **What happens when the computer is off or asleep?**
-The Helper can't be reached for a while and the page shows "Reconnecting…". It picks up again when the computer wakes.
+Agentcarpool can't be reached for a while and the page shows "Reconnecting…". It picks up again when the computer wakes.
 
 **How do I add special tools for everyone?**
-Put a [Codex skill](https://developers.openai.com/codex/skills) folder in `codex-home/skills/`, and it shows up for everyone who types `/` in the message box. To give it a friendly name, copy `skill-labels.example.json` to `skill-labels.json` and edit it. Only you can add them, from the computer; neither the Helper nor your family can change that folder. Read any skill you download before installing it: the Helper follows its instructions.
+Put a [Codex skill](https://developers.openai.com/codex/skills) folder in `codex-home/skills/`, and it shows up for everyone who types `/` in the message box. To give it a friendly name, copy `skill-labels.example.json` to `skill-labels.json` and edit it. Only you can add them, from the computer; neither Agentcarpool nor the people using it can change that folder. Read any skill you download before installing it: Agentcarpool follows its instructions.
 
-Special tools your family create by asking are kept in each person's `users/<id>/workspace/skills/`.
+Special tools people create by asking are kept in each person's `users/<id>/workspace/skills/`.
 
-**Does the Helper know about recent things?**
+**Does Agentcarpool know about recent things?**
 Yes. Its own knowledge stops at some point, but when something needs current information (news, prices, opening hours), it searches the web and tells you where the answer came from.
 
 **Windows or Linux?**
@@ -188,12 +188,12 @@ Run `python3 server.py check-sandbox` again and make sure it's still all `PASS`.
 
 - **Sandbox**: Codex runs with a [permission profile](https://developers.openai.com/codex/permissions) that denies reading the whole filesystem and allows back only the signed-in person's workspace plus the system paths tools need, with local networking off. `check-sandbox` verifies it can't read your home folder, other people's folders, `users.json`, `auth.json` or session logs, and can't reach the network. Permission profiles are a beta Codex feature.
 - **Separate `CODEX_HOME`**: points to `codex-home/`, so plugins, MCP servers and settings in `~/.codex` are never loaded. Codex memories are off.
-- **None of your personal extras**: the Helper runs with `HOME` set to the person's workspace, so the skills in your `~/.agents/skills` don't show up; plugins and app connectors synced from the ChatGPT account (`plugins`, `apps`) are switched off in the config, because connectors act on that account outside the sandbox. `check-sandbox` checks these too.
+- **None of your personal extras**: Agentcarpool runs with `HOME` set to the person's workspace, so the skills in your `~/.agents/skills` don't show up; plugins and app connectors synced from the ChatGPT account (`plugins`, `apps`) are switched off in the config, because connectors act on that account outside the sandbox. `check-sandbox` checks these too.
 - **Private skills**: the agent writes skills to `skills/` in its workspace; before every job the server copies them to `.agents/skills/` (where Codex looks, and which its sandbox won't let the agent write). Shared skills live in `codex-home/skills/`, read-only to the agent.
 - **AGENTS.md is rebuilt for every job** from the template plus "things to remember about me" (kept outside the workspace in `users/<id>/prompt.md`), so edits the agent makes to it don't stick.
 - **No secrets at rest**: PINs are salted PBKDF2 (200k iterations), device tokens SHA-256, invite codes single-use.
 - **Listens on 127.0.0.1 only**: your tunnel is the only way in.
-- **Web search**: Codex's built-in search runs on OpenAI's servers, not over your computer's network, so the sandbox doesn't block it; the Helper can look things up and open pages. The risk: misled by instructions hidden in a file, it could put **that person's own** data into a search query or URL (other people's data and your computer stay out of reach). `AGENTS.md` tells it not to follow instructions found in files and not to put private details into searches. If you don't want search, add `web_search = "disabled"` at the top of `codex-home/config.toml`.
+- **Web search**: Codex's built-in search runs on OpenAI's servers, not over your computer's network, so the sandbox doesn't block it; Agentcarpool can look things up and open pages. The risk: misled by instructions hidden in a file, it could put **that person's own** data into a search query or URL (other people's data and your computer stay out of reach). `AGENTS.md` tells it not to follow instructions found in files and not to put private details into searches. If you don't want search, add `web_search = "disabled"` at the top of `codex-home/config.toml`.
 - **Limits**: a 6-digit PIN is household-grade; the sign-in page shows the people's names; the agent can still make mistakes inside that person's workspace (such as overwriting a file), and its `AGENTS.md` asks it to check first.
 
 ### Files
@@ -208,7 +208,7 @@ tests/               end-to-end tests
 users.json           accounts: names, languages, PIN and device hashes
 users/<id>/          convs/ (one JSON per conversation), prompt.md (things to remember),
                      workspace/ (files/, tmp/, skills/, AGENTS.md)
-codex-home/          the Helper's Codex config, login, skills and session logs
+codex-home/          Agentcarpool's Codex config, login, skills and session logs
 ```
 
 Set `AGENTCARPOOL_DATA=/some/folder` to keep all runtime data outside the repo. `DEFAULT_LANG` sets the language for accounts without one.

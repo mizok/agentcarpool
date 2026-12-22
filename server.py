@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""agentcarpool: share the coding agent on your computer with your family.
+"""agentcarpool: share the coding agent on your computer with family and friends.
 
 They chat from a phone or browser; each person signs in with their own PIN and gets
 their own conversations, files and agent workspace. Python standard library only.
@@ -79,7 +79,7 @@ TEXT = {
         "prompt_heading": "## What {} asked you to keep in mind",
         "lost_thread": "(I can no longer read what we said earlier in this conversation, so I started fresh this time.)",
         "og_title": "Agentcarpool",
-        "og_desc": "Your family's AI, along for the ride",
+        "og_desc": "An AI to share, along for the ride",
         "create_title": "New special tool",
         "create_hint": "Describe how to do something; it's saved as your own tool",
         "create_note": "(Save it as their own special tool: skills/<lowercase-name>/SKILL.md in this folder, with a title line. Then tell them how to use it.)",
@@ -97,7 +97,7 @@ TEXT = {
         "prompt_heading": "## {} 請你記住的事",
         "lost_thread": "（之前這段對話的內容我讀不到了，這次先從頭開始。）",
         "og_title": "卡噗 Agentcarpool",
-        "og_desc": "順路，幫你一把。一家人共用的 AI。",
+        "og_desc": "順路，幫你一把。和家人朋友共用的 AI。",
         "create_title": "建立新的特別功能",
         "create_hint": "說明要記住的做法，存成你專屬的功能",
         "create_note": "（把它存成對方專屬的特別功能：存在這個資料夾的 skills/<英文小寫名稱>/SKILL.md，開頭要有 title。做好後告訴對方怎麼用。）",
@@ -800,7 +800,7 @@ def cmd_check_sandbox():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Share the coding agent on your computer with your family.")
+    ap = argparse.ArgumentParser(description="Share the coding agent on your computer with family and friends.")
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("serve", help="run the server (default)")
     i = sub.add_parser("init", help="create config and folders")
