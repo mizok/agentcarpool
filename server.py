@@ -792,7 +792,11 @@ class Handler(BaseHTTPRequestHandler):
             t = TEXT[DEFAULT_LANG if DEFAULT_LANG in LANGS else "en"]
             page = (ROOT / "index.html").read_text().replace("{{origin}}", ("http://" if host.startswith(("localhost", "127.")) else "https://") + host)
             page = page.replace("{{og_title}}", t["og_title"]).replace("{{og_desc}}", t["og_desc"])
-            return self.send(200, page.encode(), "text/html; charset=utf-8")
+            # declare the language the page will show (the same rule as its script: a Chinese browser gets Chinese),
+            # so Chrome doesn't offer to translate Chinese text that claims to be English
+            zh = self.headers.get("Accept-Language", "").lower().startswith("zh")
+            page = page.replace('<html lang="en"', f'<html lang="{"zh-Hant" if zh else "en"}"', 1)
+            return self.send(200, page.encode(), "text/html; charset=utf-8", [("Content-Language", "zh-Hant" if zh else "en")])
         if path == "/api/people":  # who the sign-in screen offers (only people who have set a PIN)
             return self.send(200, {"people": [{"id": k, "name": c.get("name", k)} for k, c in load_cfg().items() if c.get("pin")]})
         if path == "/join":  # the invite code moves behind '#', so it never reaches server or tunnel logs again
