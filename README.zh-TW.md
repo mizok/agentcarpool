@@ -46,7 +46,7 @@ agentcarpool 幫你在電腦上開一個「小幫手」聊天網頁。家人用�
 
 | 項目 | 說明 |
 | --- | --- |
-| 一台 Mac | 要一直開著。接著電源時，蓋上螢幕也能繼續運作 |
+| 一台 Mac | 桌機或筆電都可以，要一直開著。小幫手會讓它保持清醒、不進入睡眠；筆電要接著電源才有效 |
 | [Codex](https://developers.openai.com/codex) | 就是那個 AI 小幫手。需要 ChatGPT 付費方案或 OpenAI API key |
 | [Tailscale](https://tailscale.com/) | 免費。讓家人在外面也能用手機連到你家的電腦，而且是加密的 |
 

@@ -46,7 +46,7 @@ Nothing to install. Any browser works: phone, tablet or computer.
 
 | | |
 | --- | --- |
-| A Mac | It needs to stay on. When plugged in, it keeps working with the lid closed |
+| A Mac | Desktop or laptop; it needs to stay on. The Helper keeps it from going to sleep (a laptop has to be plugged in for that) |
 | [Codex](https://developers.openai.com/codex) | The AI helper itself. Needs a paid ChatGPT plan or an OpenAI API key |
 | [Tailscale](https://tailscale.com/) | Free. Lets your family reach your home computer from anywhere, encrypted |
 

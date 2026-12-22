@@ -649,7 +649,7 @@ def cmd_install_service():
     logfile = str(DATA / "agentcarpool.log")
     spec = {
         "Label": label,
-        # caffeinate -s: keep serving with the lid closed while on power
+        # caffeinate -s: keep the Mac from sleeping while on power
         "ProgramArguments": ["/usr/bin/caffeinate", "-s", sys.executable, "-u", str(ROOT / "server.py")],
         "EnvironmentVariables": env,
         "RunAtLoad": True,
