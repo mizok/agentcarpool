@@ -154,23 +154,23 @@ Once you're the owner, the account menu also has **People**: invite someone, ren
 
 ## Common questions
 
-### Q1. Someone forgot their PIN?
+### 🔑 Someone forgot their PIN?
 
 Run `invite` for them again and send the new link so they can choose a new PIN. Their conversations and files stay; their other devices are signed out.
 
-### Q2. What if someone keeps guessing PINs?
+### 🛡️ What if someone keeps guessing PINs?
 
 Ten wrong PINs within 15 minutes pause sign-in for that account for 15 minutes.
 
-### Q3. How many conversations are kept?
+### 💬 How many conversations are kept?
 
 Up to 20 per person. When the list is full, Agentcarpool asks them to pick a few to delete. Deleting a conversation never deletes the files it made.
 
-### Q4. Does it cost anything?
+### 💰 Does it cost anything?
 
 Agentcarpool is free. The cost is Codex: everyone's use counts against the account you signed Agentcarpool in with. Check your provider's terms before sharing one subscription with other people, or sign in with an API key and pay for what you use.
 
-### Q5. How do I keep everyone from using up my quota?
+### 📊 How do I keep everyone from using up my quota?
 
 When the account passes one of these, everyone except the owner is paused and told when they can come back:
 
@@ -179,7 +179,7 @@ When the account passes one of these, everyone except the owner is paused and to
 
 How much each request used goes to `usage.jsonl` (never the conversation itself); `python3 server.py usage` sums it up.
 
-### Q6. How do I add special tools for everyone?
+### 🧩 How do I add special tools for everyone?
 
 Put a [skill](https://developers.openai.com/codex/skills) folder in `codex-home/skills/`, and it shows up for everyone who types `/` in the message box. For a friendly name, copy `skill-labels.example.json` to `skill-labels.json` and edit it.
 
@@ -187,23 +187,23 @@ Only you can add them, from the computer. Read any skill you download before ins
 
 Special tools people create themselves are kept in each person's `users/<id>/workspace/skills/`.
 
-### Q7. What happens when the computer is off or asleep?
+### 💤 What happens when the computer is off or asleep?
 
 Agentcarpool can't be reached for a while and the page shows "Reconnecting…". It picks up again when the computer wakes.
 
-### Q8. Does Agentcarpool know about recent things?
+### 🌐 Does Agentcarpool know about recent things?
 
 Yes. When something needs current information (news, prices, opening hours), it searches the web and tells you where the answer came from.
 
-### Q9. Windows or Linux?
+### 💻 Windows or Linux?
 
 Only tested on a Mac. Linux might work, but the fencing and thumbnail parts are written for macOS.
 
-### Q10. After upgrading Codex or Claude Code?
+### 🔄 After upgrading Codex or Claude Code?
 
 Run `python3 server.py check-sandbox` again (prefix `AGENT=claude` when using Claude) and make sure it's still all `PASS`.
 
-### Q11. Can it use Claude instead of Codex?
+### 🤖 Can it use Claude instead of Codex?
 
 Yes, with [Claude Code](https://code.claude.com/) and a paid Claude plan:
 

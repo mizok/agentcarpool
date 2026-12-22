@@ -156,23 +156,23 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 
 ## 常見問題
 
-### Q1. 有人忘記密碼了？
+### 🔑 有人忘記密碼了？
 
 對他再執行一次 `invite`，給他一條新連結重新設定密碼。他的對話和檔案都還在，其他手機會被登出。
 
-### Q2. 有人亂猜密碼怎麼辦？
+### 🛡️ 有人亂猜密碼怎麼辦？
 
 同一個帳號 15 分鐘內猜錯 10 次，就會暫停登入 15 分鐘。
 
-### Q3. 對話可以存多少？
+### 💬 對話可以存多少？
 
 每人最多 20 段。存滿了，卡噗會請他自己挑幾段刪掉。刪掉對話不會刪到做好的檔案。
 
-### Q4. 要花錢嗎？
+### 💰 要花錢嗎？
 
 卡噗本身免費。費用來自 Codex：所有人的使用量都算在你幫卡噗登入的那個帳號上。和別人共用一個訂閱前，請先看一下服務商的使用條款；也可以改用 API key 登入，用多少付多少。
 
-### Q5. 怎麼避免額度被大家用光？
+### 📊 怎麼避免額度被大家用光？
 
 帳號用量到了下面的門檻，除了站長以外的人會先暫停，畫面會告訴他們什麼時候可以再用：
 
@@ -181,7 +181,7 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 
 每次請求用了多少會記在 `usage.jsonl`（不含對話內容），用 `python3 server.py usage` 查看。
 
-### Q6. 怎麼加大家共用的特別功能？
+### 🧩 怎麼加大家共用的特別功能？
 
 把 [skill](https://developers.openai.com/codex/skills) 資料夾放進 `codex-home/skills/`，所有人在輸入框打 `/` 就會看到。想取個好懂的名字，把 `skill-labels.example.json` 複製成 `skill-labels.json` 再修改。
 
@@ -189,23 +189,23 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 
 大家自己建立的特別功能，存在各自的 `users/<帳號>/workspace/skills/` 裡。
 
-### Q7. 電腦關機或睡著的時候？
+### 💤 電腦關機或睡著的時候？
 
 卡噗會暫時連不上，畫面會顯示「連不上，正在重新連線」。電腦醒來後會自動恢復。
 
-### Q8. 卡噗知道最新的事嗎？
+### 🌐 卡噗知道最新的事嗎？
 
 知道。需要最新資訊時（新聞、價格、營業時間），它會自己上網搜尋，並告訴你資料來源。
 
-### Q9. Windows 或 Linux 可以用嗎？
+### 💻 Windows 或 Linux 可以用嗎？
 
 目前只在 Mac 上測試過。Linux 也許能跑，但「把卡噗關起來」的設定和縮圖功能都是照 Mac 寫的。
 
-### Q10. 升級 Codex 或 Claude Code 之後要做什麼？
+### 🔄 升級 Codex 或 Claude Code 之後要做什麼？
 
 再跑一次 `python3 server.py check-sandbox`（用 Claude 時前面加 `AGENT=claude`），確認還是全部 `PASS`。
 
-### Q11. 可以改用 Claude 嗎？
+### 🤖 可以改用 Claude 嗎？
 
 可以，要用 [Claude Code](https://code.claude.com/) 和 Claude 付費方案：
 
