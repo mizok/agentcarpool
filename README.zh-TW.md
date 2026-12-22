@@ -1,3 +1,5 @@
+<p align="center"><img src="icon.png" width="112" alt="agentcarpool 標誌"></p>
+
 # agentcarpool
 
 **讓家人也能用你電腦上的 AI 小幫手。**

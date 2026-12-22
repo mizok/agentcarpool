@@ -1,3 +1,5 @@
+<p align="center"><img src="icon.png" width="112" alt="agentcarpool logo"></p>
+
 # agentcarpool
 
 **Let your family use the AI helper on your computer.**
