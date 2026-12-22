@@ -172,6 +172,15 @@
   .choice[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
   .choice[aria-pressed="true"]::before { opacity: 1; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat; border-color: var(--accent); }
   .choices__send { flex-basis: 100%; display: flex; }
+  /* quoting part of a reply */
+  .bubble__quote { display: block; margin: 0 0 8px; padding: 6px 0 6px 10px; border-left: 3px solid rgb(255 255 255 / .6);
+    font-size: 14px; opacity: .85; white-space: pre-wrap; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+  .chip--quote { max-width: 100%; }
+  .chip--quote span { font-style: italic; }
+  #quoteFab { position: fixed; z-index: 20; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px;
+    border: 0; border-radius: 20px; background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600;
+    box-shadow: 0 6px 20px rgb(0 0 0 / .25); cursor: pointer; transform: translateX(-50%); }
+  #quoteFab svg.i { width: 16px; height: 16px; }
   /* a form the helper sent (```form block): asks several things at once */
   .form-card { display: flex; flex-direction: column; gap: 14px; width: min(100%, 420px); margin-top: 8px; padding: 16px;
     border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 18px; background: var(--surface); }
@@ -611,6 +620,7 @@
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M11 6h10M11 12h10M11 18h10M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></symbol>
   <symbol id="i-wand" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3M5 6v4M19 14v4M10 2v2M7 8H3M21 16h-4M11 3H9"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 24 24"><path d="M10 11H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.5-1.5 4-4 5M19 11h-4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.5-1.5 4-4 5"/></symbol>
   <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
 </svg>
 
@@ -791,6 +801,8 @@
   </div>
 </section>
 
+<button id="quoteFab" type="button" hidden><svg class="i"><use href="#i-quote"/></svg><span data-i18n="quote"></span></button>
+
 <footer>
   <div class="wrap">
     <div id="notice" role="alert" hidden></div>
@@ -880,7 +892,7 @@
       member_id_ph: 'e.g. grandma', member_id_hint: 'Lowercase letters, digits, - and _, starting with a letter. Only used behind the scenes.',
       make_invite: 'Make invite link', invite_for: n => `Invite link for ${n}`,
       invite_note: 'Send it to them. It works once: they open it and choose their own PIN.', share: 'Share', done: 'Done',
-      bad_id: 'The account ID can only use lowercase letters, digits, - and _, starting with a letter.', taken: 'That account ID is already taken.', paused: t => `Lots of people are using it right now, so it's taking a break. Try again after ${t}.`, code: 'Code', choices: 'Quick replies', send_choices: 'Send', list_sep: ', ', optional: 'optional', form_missing: s => `Still to fill in: ${s}`, form_colon: ': ',
+      bad_id: 'The account ID can only use lowercase letters, digits, - and _, starting with a letter.', taken: 'That account ID is already taken.', paused: t => `Lots of people are using it right now, so it's taking a break. Try again after ${t}.`, code: 'Code', choices: 'Quick replies', send_choices: 'Send', list_sep: ', ', quote: 'Quote', quote_remove: 'Remove quote', optional: 'optional', form_missing: s => `Still to fill in: ${s}`, form_colon: ': ',
       skill_remove: t => `Don't use “${t}”`, file_remove: n => `Remove ${n}`,
       too_large: 'That file is too big. Try a smaller one.',
       send_failed: "Didn't send. The connection seems shaky. Your text is still here; just press Send again.",
@@ -968,7 +980,7 @@
       member_id_ph: '例如：grandma', member_id_hint: '英文小寫開頭，後面可以接小寫英文、數字、- 和 _。只在背後使用，對方看不到。',
       make_invite: '產生邀請連結', invite_for: n => `給 ${n} 的邀請連結`,
       invite_note: '傳給對方就好。這個連結只能用一次，對方打開後自己設定密碼。', share: '分享', done: '完成',
-      bad_id: '帳號代號只能用英文小寫開頭，後面接小寫英文、數字、- 和 _。', taken: '這個帳號代號已經有人用了。', paused: t => `現在大家用得比較多，卡噗先休息一下，${t} 之後再來。`, code: '程式碼', choices: '可以直接點的回覆', send_choices: '送出', list_sep: '、', optional: '可不填', form_missing: s => `還沒填：${s}`, form_colon: '：',
+      bad_id: '帳號代號只能用英文小寫開頭，後面接小寫英文、數字、- 和 _。', taken: '這個帳號代號已經有人用了。', paused: t => `現在大家用得比較多，卡噗先休息一下，${t} 之後再來。`, code: '程式碼', choices: '可以直接點的回覆', send_choices: '送出', list_sep: '、', quote: '引用', quote_remove: '取消引用', optional: '可不填', form_missing: s => `還沒填：${s}`, form_colon: '：',
       skill_remove: t => `不用「${t}」`, file_remove: n => `移除 ${n}`,
       too_large: '檔案太大了，換小一點的檔案再試一次。',
       send_failed: '沒送出去，網路好像不太穩。你打的字還在，再按一次「送出」就好。',
@@ -1412,7 +1424,12 @@
     if (m.role === 'bot' && text) [text, form] = splitForm(text);
     const pics = new Set(choices.filter(c => c.img).map(c => c.img));  // shown as options, not again as attachments
     if (text && m.role === 'bot') { const b = el('div', 'bubble md'); b.append(md(text)); row.append(b); }
-    else if (text) row.append(el('div', 'bubble', text));
+    else if (text) {
+      const b = el('div', 'bubble'), q = text.match(/^(?:>[^\n]*(?:\n|$))+/);  // their message starts with a quote (> lines)
+      if (q) b.append(el('span', 'bubble__quote', q[0].replace(/^> ?/gm, '').trim()));
+      b.append(document.createTextNode((q ? text.slice(q[0].length) : text).trim()));
+      row.append(b);
+    }
     const files = (m.files || []).filter(n => !pics.has(n));
     if (files.length) {
       const box = el('div', 'attachments');
@@ -1448,7 +1465,10 @@
     }
     if (m.role === 'bot' && text) {
       const tools = el('div', 'tools');
-      tools.append(copyButton(plainText(text)));
+      const qb = el('button', 'tool');
+      qb.type = 'button'; qb.innerHTML = icon('i-quote') + T('quote');
+      qb.addEventListener('click', () => setQuote(plainText(text)));
+      tools.append(copyButton(plainText(text)), qb);
       row.append(tools);
     }
     nodes.push(row);
@@ -1517,6 +1537,37 @@
     sendBtn.disabled = !input.value.trim() && !picked.length;
   }
 
+  // ---------- quoting a reply: select part of it (or use its Quote button), then type ----------
+  let quote = null;
+  function setQuote(t) {
+    quote = t.trim().replace(/\n{3,}/g, '\n\n').slice(0, 500) || null;
+    $('quoteFab').hidden = true;
+    showPicked();
+    input.focus();
+  }
+  const quotable = n => (n?.nodeType === 1 ? n : n?.parentElement)?.closest('.row.bot .bubble');
+  let fabTimer;
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(fabTimer);
+    fabTimer = setTimeout(() => {
+      const sel = getSelection(), fab = $('quoteFab');
+      const text = sel.rangeCount && !sel.isCollapsed ? sel.toString().trim() : '';
+      if (!text || !quotable(sel.anchorNode) || quotable(sel.anchorNode) !== quotable(sel.focusNode)) { fab.hidden = true; return; }
+      const r = sel.getRangeAt(0).getBoundingClientRect();
+      // below the selection: the phone's own copy menu sits above it
+      fab.style.top = Math.min(innerHeight - 120, r.bottom + 12) + 'px';
+      fab.style.left = Math.max(70, Math.min(innerWidth - 70, r.left + r.width / 2)) + 'px';
+      fab.hidden = false;
+    }, 150);
+  });
+  $('quoteFab').addEventListener('pointerdown', e => e.preventDefault());  // keep the selection while tapping
+  $('quoteFab').addEventListener('click', () => {
+    const t = getSelection().toString();
+    getSelection().removeAllRanges();
+    setQuote(t);
+  });
+  log.addEventListener('scroll', () => { $('quoteFab').hidden = true; }, { passive: true });
+
   let shownChips = new Set();
   function showPicked() {
     const box = $('picked');
@@ -1534,6 +1585,17 @@
       mark(c, 's:' + skill.name);
       box.append(c);
     }
+    if (quote) {
+      const c = el('span', 'chip chip--quote');
+      c.innerHTML = icon('i-quote').replace('class="i"', 'class="i lead"');
+      c.append(el('span', null, quote.replace(/\s+/g, ' ')));
+      const x = el('button');
+      x.type = 'button'; x.innerHTML = icon('i-x'); x.setAttribute('aria-label', T('quote_remove'));
+      x.addEventListener('click', () => { quote = null; showPicked(); });
+      c.append(x);
+      mark(c, 'q:' + quote);
+      box.append(c);
+    }
     picked.forEach((f, i) => {
       const c = el('span', 'chip');
       c.append(el('span', null, f.name));
@@ -1545,7 +1607,7 @@
       box.append(c);
     });
     shownChips = keys;
-    box.hidden = !picked.length && !skill;
+    box.hidden = !picked.length && !skill && !quote;
     updateSend();
   }
 
@@ -1681,9 +1743,10 @@
 
   $('form').addEventListener('submit', async e => {
     e.preventDefault();
-    const text = input.value.trim();
+    const typed = input.value.trim();
     const files = picked.slice();
-    if (!text && !files.length) return;
+    if (!typed && !files.length) return;
+    const text = quote ? quote.split('\n').map(l => '> ' + l).join('\n') + '\n\n' + typed : typed;
     showNotice('');
     sendBtn.disabled = true;
     sendBtn.textContent = T(files.length ? 'uploading' : 'sending');
@@ -1696,7 +1759,7 @@
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, files: names, skill: skill && skill.name, lang: LANG }),
       });
-      input.value = ''; input.style.height = ''; picked = []; skill = null; showPicked();
+      input.value = ''; input.style.height = ''; picked = []; skill = null; quote = null; showPicked();
       await poll();
       log.scrollTop = log.scrollHeight;
     } catch (err) {
