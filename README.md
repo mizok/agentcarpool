@@ -154,146 +154,73 @@ Once you're the owner, the account menu also has **People**: invite someone, ren
 
 ## Common questions
 
-### 🔑 Accounts and PINs
+### Someone forgot their PIN?
 
-<details>
-<summary><b>Someone forgot their PIN?</b></summary>
+Run `invite` for them again and send the new link so they can choose a new PIN. Their conversations and files stay; their other devices are signed out.
 
-Run `invite` for them again and send the new link so they can choose a new PIN.
-
-Their conversations and files stay; their other devices are signed out.
-
-</details>
-
-<details>
-<summary><b>What if someone keeps guessing PINs?</b></summary>
+### What if someone keeps guessing PINs?
 
 Ten wrong PINs within 15 minutes pause sign-in for that account for 15 minutes.
 
-</details>
+### How many conversations are kept?
 
-<details>
-<summary><b>How many conversations are kept?</b></summary>
+Up to 20 per person. When the list is full, Agentcarpool asks them to pick a few to delete. Deleting a conversation never deletes the files it made.
 
-Up to **20** per person. When the list is full, Agentcarpool asks them to pick a few to delete.
+### Does it cost anything?
 
-Deleting a conversation never deletes the files it made.
+Agentcarpool is free. The cost is Codex: everyone's use counts against the account you signed Agentcarpool in with. Check your provider's terms before sharing one subscription with other people, or sign in with an API key and pay for what you use.
 
-</details>
+### How do I keep everyone from using up my quota?
 
+When the account passes one of these, everyone except the owner is paused and told when they can come back:
 
-### 💰 Cost and quota
-
-<details>
-<summary><b>Does it cost anything?</b></summary>
-
-Agentcarpool is free. The cost is Codex: everyone's use counts against the account you signed Agentcarpool in with.
-
-> Check your provider's terms before sharing one subscription with other people, or sign in with an API key and pay for what you use.
-
-</details>
-
-<details>
-<summary><b>How do I keep everyone from using up my quota?</b></summary>
-
-There's an account gate. When the account passes one of these, everyone except the owner is paused and told when they can come back:
-
-| Window | Pauses at | Environment variable |
-| --- | --- | --- |
-| 5 hours | 60% | `GATE_5H` |
-| Weekly | 70% | `GATE_WEEK` |
+- **60% of the 5-hour window** (change with `GATE_5H`)
+- **70% of the weekly window** (change with `GATE_WEEK`)
 
 How much each request used goes to `usage.jsonl` (never the conversation itself); `python3 server.py usage` sums it up.
 
-</details>
+### How do I add special tools for everyone?
 
+Put a [skill](https://developers.openai.com/codex/skills) folder in `codex-home/skills/`, and it shows up for everyone who types `/` in the message box. For a friendly name, copy `skill-labels.example.json` to `skill-labels.json` and edit it.
 
-### 🧩 Special tools
+Only you can add them, from the computer. Read any skill you download before installing it: Agentcarpool follows its instructions.
 
-<details>
-<summary><b>How do I add special tools for everyone?</b></summary>
+Special tools people create themselves are kept in each person's `users/<id>/workspace/skills/`.
 
-1. Put a [skill](https://developers.openai.com/codex/skills) folder in `codex-home/skills/`
-2. It shows up for everyone who types `/` in the message box
-3. For a friendly name, copy `skill-labels.example.json` to `skill-labels.json` and edit it
-
-Only you can add them, from the computer; neither Agentcarpool nor the people using it can change that folder.
-
-> ⚠️ Read any skill you download before installing it: Agentcarpool follows its instructions.
-
-</details>
-
-<details>
-<summary><b>Where are the tools people create themselves?</b></summary>
-
-In each person's `users/<id>/workspace/skills/`, visible only to them.
-
-</details>
-
-
-### 💻 The computer
-
-<details>
-<summary><b>What happens when the computer is off or asleep?</b></summary>
+### What happens when the computer is off or asleep?
 
 Agentcarpool can't be reached for a while and the page shows "Reconnecting…". It picks up again when the computer wakes.
 
-</details>
+### Does Agentcarpool know about recent things?
 
-<details>
-<summary><b>Does Agentcarpool know about recent things?</b></summary>
+Yes. When something needs current information (news, prices, opening hours), it searches the web and tells you where the answer came from.
 
-Yes. Its own knowledge stops at some point, but when something needs current information (news, prices, opening hours), it searches the web and tells you where the answer came from.
-
-</details>
-
-<details>
-<summary><b>Windows or Linux?</b></summary>
+### Windows or Linux?
 
 Only tested on a Mac. Linux might work, but the fencing and thumbnail parts are written for macOS.
 
-</details>
-
-<details>
-<summary><b>After upgrading Codex or Claude Code?</b></summary>
+### After upgrading Codex or Claude Code?
 
 Run `python3 server.py check-sandbox` again (prefix `AGENT=claude` when using Claude) and make sure it's still all `PASS`.
 
-</details>
-
-
-### 🤖 Using Claude
-
-<details>
-<summary><b>Can it use Claude instead of Codex?</b></summary>
+### Can it use Claude instead of Codex?
 
 Yes, with [Claude Code](https://code.claude.com/) and a paid Claude plan:
 
 ```sh
-python3 server.py init                       # creates claude-home/
+python3 server.py init
 CLAUDE_CONFIG_DIR="$PWD/claude-home" claude auth login
 echo "AGENT=claude" >> .env
-AGENT=claude python3 server.py check-sandbox # must be all PASS; runs one short real turn
+AGENT=claude python3 server.py check-sandbox   # must be all PASS
 ```
 
-Then restart Agentcarpool. To go back, remove the `AGENT=claude` line.
+Then restart Agentcarpool. How it differs from Codex:
 
-</details>
+- **No image generator**: it draws with code, so cards, posters and charts are fine, but not photo-like pictures or illustrations
+- **Uses more of your plan**: Claude Code reads a long built-in brief every time
+- Special tools work as they are; the account gate reads Claude's own usage percentages
 
-<details>
-<summary><b>What's different with Claude?</b></summary>
-
-| | Codex | Claude |
-| --- | --- | --- |
-| Images | ✅ Built in | ❌ Draws with code: cards, posters and charts are fine; photo-like pictures and illustrations aren't, and it says so |
-| Special tools | ✅ | ✅ Same format, used as they are |
-| Quota per request | Less | More: Claude Code reads a long built-in brief every time |
-| Account gate | Codex's percentages | Claude's own 5-hour and weekly percentages |
-
-Conversations started under one agent can't be continued by the other; they start fresh. `CLAUDE_MODEL` picks a model.
-
-</details>
-
+To go back, remove the `AGENT=claude` line. Switching starts existing conversations fresh.
 
 ## For technical readers
 

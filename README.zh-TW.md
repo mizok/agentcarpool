@@ -156,146 +156,73 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 
 ## 常見問題
 
-### 🔑 帳號與密碼
+### 有人忘記密碼了？
 
-<details>
-<summary><b>有人忘記密碼了？</b></summary>
+對他再執行一次 `invite`，給他一條新連結重新設定密碼。他的對話和檔案都還在，其他手機會被登出。
 
-對他再執行一次 `invite`，給他一條新連結重新設定密碼就好。
-
-他的對話和檔案都還在，其他手機會被登出。
-
-</details>
-
-<details>
-<summary><b>有人亂猜密碼怎麼辦？</b></summary>
+### 有人亂猜密碼怎麼辦？
 
 同一個帳號 15 分鐘內猜錯 10 次，就會暫停登入 15 分鐘。
 
-</details>
+### 對話可以存多少？
 
-<details>
-<summary><b>對話可以存多少？</b></summary>
+每人最多 20 段。存滿了，卡噗會請他自己挑幾段刪掉。刪掉對話不會刪到做好的檔案。
 
-每人最多 **20 段**。存滿了，卡噗會請他自己挑幾段不要的刪掉。
+### 要花錢嗎？
 
-刪掉對話不會刪到做好的檔案。
+卡噗本身免費。費用來自 Codex：所有人的使用量都算在你幫卡噗登入的那個帳號上。和別人共用一個訂閱前，請先看一下服務商的使用條款；也可以改用 API key 登入，用多少付多少。
 
-</details>
+### 怎麼避免額度被大家用光？
 
+帳號用量到了下面的門檻，除了站長以外的人會先暫停，畫面會告訴他們什麼時候可以再用：
 
-### 💰 費用與額度
-
-<details>
-<summary><b>要花錢嗎？</b></summary>
-
-卡噗本身免費。費用來自 Codex：所有人的使用量都算在你幫卡噗登入的那個帳號上。
-
-> 和別人共用一個訂閱前，請先看一下服務商的使用條款；也可以改用 API key 登入，用多少付多少。
-
-</details>
-
-<details>
-<summary><b>怎麼避免額度被大家用光？</b></summary>
-
-卡噗有一道總閘門，帳號用量到了下面的門檻，除了站長以外的人會先暫停，畫面會告訴他們什麼時候可以再用：
-
-| 用量 | 門檻 | 調整用的環境變數 |
-| --- | --- | --- |
-| 5 小時內 | 60% | `GATE_5H` |
-| 每週 | 70% | `GATE_WEEK` |
+- **5 小時內用到 60%**（用 `GATE_5H` 調整）
+- **每週用到 70%**（用 `GATE_WEEK` 調整）
 
 每次請求用了多少會記在 `usage.jsonl`（不含對話內容），用 `python3 server.py usage` 查看。
 
-</details>
+### 怎麼加大家共用的特別功能？
 
+把 [skill](https://developers.openai.com/codex/skills) 資料夾放進 `codex-home/skills/`，所有人在輸入框打 `/` 就會看到。想取個好懂的名字，把 `skill-labels.example.json` 複製成 `skill-labels.json` 再修改。
 
-### 🧩 特別功能
+只有你能從電腦上加，卡噗和其他人都改不了。網路上下載的 skill 安裝前請先讀過，因為卡噗會照著它的指示做事。
 
-<details>
-<summary><b>怎麼加大家共用的特別功能？</b></summary>
+大家自己建立的特別功能，存在各自的 `users/<帳號>/workspace/skills/` 裡。
 
-1. 把 [skill](https://developers.openai.com/codex/skills) 資料夾放進 `codex-home/skills/`
-2. 所有人在輸入框打 `/` 就會看到
-3. 想取個好懂的名字：把 `skill-labels.example.json` 複製成 `skill-labels.json` 再修改
+### 電腦關機或睡著的時候？
 
-只有你能從電腦上加，卡噗和其他人都沒辦法改動這裡。
+卡噗會暫時連不上，畫面會顯示「連不上，正在重新連線」。電腦醒來後會自動恢復。
 
-> ⚠️ 網路上下載的 skill 安裝前請先讀過，因為卡噗會照著它的指示做事。
+### 卡噗知道最新的事嗎？
 
-</details>
+知道。需要最新資訊時（新聞、價格、營業時間），它會自己上網搜尋，並告訴你資料來源。
 
-<details>
-<summary><b>大家自己建立的特別功能存在哪？</b></summary>
-
-存在各自的 `users/<帳號>/workspace/skills/` 裡，只有本人看得到。
-
-</details>
-
-
-### 💻 電腦與系統
-
-<details>
-<summary><b>電腦關機或睡著的時候？</b></summary>
-
-卡噗就暫時連不上，畫面會顯示「連不上，正在重新連線」。電腦醒來後會自動恢復。
-
-</details>
-
-<details>
-<summary><b>卡噗知道最新的事嗎？</b></summary>
-
-知道。它本身的知識只到某個時間點，但需要最新資訊時（新聞、價格、營業時間），會自己上網搜尋，並告訴你資料來源。
-
-</details>
-
-<details>
-<summary><b>Windows 或 Linux 可以用嗎？</b></summary>
+### Windows 或 Linux 可以用嗎？
 
 目前只在 Mac 上測試過。Linux 也許能跑，但「把卡噗關起來」的設定和縮圖功能都是照 Mac 寫的。
 
-</details>
-
-<details>
-<summary><b>升級 Codex 或 Claude Code 之後要做什麼？</b></summary>
+### 升級 Codex 或 Claude Code 之後要做什麼？
 
 再跑一次 `python3 server.py check-sandbox`（用 Claude 時前面加 `AGENT=claude`），確認還是全部 `PASS`。
 
-</details>
-
-
-### 🤖 改用 Claude
-
-<details>
-<summary><b>可以改用 Claude 嗎？</b></summary>
+### 可以改用 Claude 嗎？
 
 可以，要用 [Claude Code](https://code.claude.com/) 和 Claude 付費方案：
 
 ```sh
-python3 server.py init                       # 建立 claude-home/
+python3 server.py init
 CLAUDE_CONFIG_DIR="$PWD/claude-home" claude auth login
 echo "AGENT=claude" >> .env
-AGENT=claude python3 server.py check-sandbox # 要全部 PASS；會真的跑一小段對話
+AGENT=claude python3 server.py check-sandbox   # 要全部 PASS
 ```
 
-然後重新啟動卡噗。要換回 Codex，把 `AGENT=claude` 那行刪掉就好。
+然後重新啟動卡噗。跟 Codex 的差別：
 
-</details>
+- **不會生圖**：改用程式畫，卡片、海報、圖表沒問題，像照片或插畫的做不出來
+- **比較吃額度**：Claude Code 每次都要先讀一大段內建說明
+- 特別功能可以直接沿用；總閘門改看 Claude 自己的用量百分比
 
-<details>
-<summary><b>改用 Claude 有什麼不同？</b></summary>
-
-| | Codex | Claude |
-| --- | --- | --- |
-| 生圖 | ✅ 內建 | ❌ 改用程式畫：卡片、海報、圖表沒問題，像照片或插畫的做不出來，卡噗會老實說 |
-| 特別功能 | ✅ | ✅ 格式一樣，直接沿用 |
-| 每次用量 | 較少 | 較多：Claude Code 每次都要先讀一大段內建說明 |
-| 總閘門 | Codex 的百分比 | Claude 的 5 小時和每週百分比 |
-
-在一邊開始的對話，換到另一邊後接不下去，會從頭開始。`CLAUDE_MODEL` 可以指定模型。
-
-</details>
-
+要換回 Codex，刪掉 `AGENT=claude` 那行就好。換過去之後，原本的對話會從頭開始。
 
 ## 給技術人員
 
