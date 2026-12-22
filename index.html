@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">  <!-- the page is already in their language: no translate bar -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1582,7 +1583,7 @@
     showPicked();
     input.focus();
   }
-  const quotable = n => (n?.nodeType === 1 ? n : n?.parentElement)?.closest('.row.bot .bubble');
+  const quotable = n => (n?.nodeType === 1 ? n : n?.parentElement)?.closest('.row .bubble');  // theirs and the helper's
   let fabTimer;
   document.addEventListener('selectionchange', () => {
     clearTimeout(fabTimer);
