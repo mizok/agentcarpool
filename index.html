@@ -109,6 +109,38 @@
   .me .bubble::selection, .me .bubble *::selection { background: rgb(255 255 255 / .3); color: #fff; }
   .bot .bubble { background: var(--surface); box-shadow: var(--shadow); border-bottom-left-radius: 6px; }
   .bubble:empty { display: none; }
+  /* rendered Markdown in the helper's replies */
+  .bubble.md { white-space: normal; min-width: 0; max-width: 100%; }
+  .md > :first-child { margin-top: 0; }
+  .md > :last-child { margin-bottom: 0; }
+  .md p, .md ul, .md ol, .md blockquote, .md hr, .md-code, .md-table { margin: 0 0 .65em; }
+  .md ul, .md ol { padding-left: 1.4em; }
+  .md li + li { margin-top: .2em; }
+  .md li > ul, .md li > ol { margin: .2em 0 0; }
+  .md-h { font-weight: 700; line-height: 1.4; }
+  .md-h1 { font-size: 1.15em; }
+  .md-h2 { font-size: 1.07em; }
+  .md blockquote { padding-left: .8em; border-left: 3px solid var(--line); color: var(--muted); }
+  .md hr { border: 0; border-top: 1px solid var(--line); }
+  .md a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; }
+  .md code { font: .86em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: .1em .35em; border-radius: 6px; background: var(--bg); overflow-wrap: anywhere; }
+  .md-code { border-radius: 12px; background: var(--bg); overflow: hidden; }
+  .md-code__head { display: flex; align-items: center; justify-content: space-between; padding-left: 12px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .md-code pre { margin: 0; padding: 10px 12px; overflow-x: auto; }
+  .md-code pre code { padding: 0; background: none; white-space: pre; overflow-wrap: normal; font-size: 13.5px; }
+  .md-table { overflow-x: auto; }
+  .md table { border-collapse: collapse; font-size: .92em; }
+  .md th, .md td { padding: 6px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .md th { background: var(--bg); font-weight: 600; }
+  .tk-k { color: #7c3aed; }
+  .tk-s { color: #0f7b3e; }
+  .tk-n { color: #b5530f; }
+  .tk-c { color: var(--muted); font-style: italic; }
+  @media (prefers-color-scheme: dark) {
+    .tk-k { color: #c4a2ff; }
+    .tk-s { color: #8fd19e; }
+    .tk-n { color: #f3b27a; }
+  }
 
   .tools { display: flex; gap: 2px; margin-top: 2px; }
   .tool {
@@ -613,7 +645,7 @@
       skills: 'Special tools', attach: 'Attach files or photos', message: 'Message',
       input_ph: 'What do you need?', input_ph_desk: 'What do you need? (Enter to send, Shift + Enter for a new line)',
       send: 'Send', uploading: 'Uploading…', sending: 'Sending…',
-      yesterday: 'Yesterday', open_photo: n => `Open photo ${n}`, tap_open: 'Tap to open', copy: 'Copy', copied: 'Copied', choices: 'Quick replies',
+      yesterday: 'Yesterday', open_photo: n => `Open photo ${n}`, tap_open: 'Tap to open', copy: 'Copy', copied: 'Copied', code: 'Code', choices: 'Quick replies',
       skill_remove: t => `Don't use “${t}”`, file_remove: n => `Remove ${n}`,
       too_large: 'That file is too big (100 MB max). Try a smaller one.',
       send_failed: "Didn't send. The connection seems shaky. Your text is still here; just press Send again.",
@@ -671,7 +703,7 @@
       skills: '特別功能', attach: '附加檔案或照片', message: '訊息',
       input_ph: '想請我做什麼？', input_ph_desk: '想請我做什麼？（Enter 送出，Shift + Enter 換行）',
       send: '送出', uploading: '上傳中…', sending: '送出中…',
-      yesterday: '昨天', open_photo: n => `打開照片 ${n}`, tap_open: '點一下打開', copy: '複製', copied: '已複製', choices: '可以直接點的回覆',
+      yesterday: '昨天', open_photo: n => `打開照片 ${n}`, tap_open: '點一下打開', copy: '複製', copied: '已複製', code: '程式碼', choices: '可以直接點的回覆',
       skill_remove: t => `不用「${t}」`, file_remove: n => `移除 ${n}`,
       too_large: '檔案太大了（上限 100MB），換小一點的檔案再試一次。',
       send_failed: '沒送出去，網路好像不太穩。你打的字還在，再按一次「送出」就好。',
@@ -788,6 +820,145 @@
     return a;
   }
 
+  // ---------- Markdown ----------
+  // A small renderer for what the helper actually writes. It builds DOM nodes (never innerHTML), so a reply can't inject markup.
+  // ponytail: no nested blocks inside list items and no reference links; swap in a library if replies need them.
+  const LIST_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  const TABLE_ROW = /^\s*\|.*\|\s*$/;
+  const indentOf = l => l.match(/^\s*/)[0].replace(/\t/g, '  ').length;
+  const blockStart = l => /^\s*(```|~~~|#{1,6}\s|>)/.test(l) || LIST_ITEM.test(l) || TABLE_ROW.test(l) || /^\s*((\*\s*){3,}|(-\s*){3,}|(_\s*){3,})$/.test(l);
+  function md(src) {
+    const out = document.createDocumentFragment();
+    const lines = src.replace(/\r\n?/g, '\n').split('\n');
+    let i = 0, m;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (!line.trim()) { i++; continue; }
+      if ((m = line.match(/^\s*(```|~~~)\s*([\w+#.-]*)/))) {
+        const code = [];
+        for (i++; i < lines.length && !lines[i].trim().startsWith(m[1]); i++) code.push(lines[i]);
+        i++;
+        out.append(codeBlock(code.join('\n'), m[2]));
+      } else if ((m = line.match(/^\s*(#{1,6})\s+(.*?)\s*#*\s*$/))) {
+        const h = el('p', 'md-h md-h' + Math.min(m[1].length, 3));
+        inline(h, m[2]); out.append(h); i++;
+      } else if (/^\s*((\*\s*){3,}|(-\s*){3,}|(_\s*){3,})$/.test(line)) {
+        out.append(el('hr')); i++;
+      } else if (/^\s*>/.test(line)) {
+        const q = [];
+        while (i < lines.length && /^\s*>/.test(lines[i])) q.push(lines[i++].replace(/^\s*>\s?/, ''));
+        const b = el('blockquote'); b.append(md(q.join('\n'))); out.append(b);
+      } else if (TABLE_ROW.test(line) && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1] || '')) {
+        const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+        const t = el('table'), head = el('tr');
+        cells(line).forEach(c => { const th = el('th'); inline(th, c); head.append(th); });
+        t.append(head);
+        for (i += 2; i < lines.length && TABLE_ROW.test(lines[i]); i++) {
+          const tr = el('tr');
+          cells(lines[i]).forEach(c => { const td = el('td'); inline(td, c); tr.append(td); });
+          t.append(tr);
+        }
+        const wrap = el('div', 'md-table'); wrap.append(t); out.append(wrap);
+      } else if (LIST_ITEM.test(line)) {
+        let node; [node, i] = list(lines, i); out.append(node);
+      } else {
+        const p = el('p');
+        let first = true;
+        while (i < lines.length && lines[i].trim() && (first || !blockStart(lines[i]))) {
+          if (!first) p.append(el('br'));
+          inline(p, lines[i++].trim()); first = false;
+        }
+        out.append(p);
+      }
+    }
+    return out;
+  }
+  function list(lines, i) {
+    const base = indentOf(lines[i]), ordered = /^\s*\d/.test(lines[i]);
+    const L = el(ordered ? 'ol' : 'ul');
+    if (ordered && parseInt(lines[i], 10) > 1) L.start = parseInt(lines[i], 10);
+    let li = null;
+    while (i < lines.length) {
+      const l = lines[i], m = l.match(LIST_ITEM), ind = indentOf(l);
+      if (!l.trim()) {
+        const next = lines[i + 1] || '';
+        if (LIST_ITEM.test(next) && indentOf(next) >= base) { i++; continue; }
+        break;
+      }
+      if (m && ind < base + 2) {
+        if (ind < base || /\d/.test(m[2]) !== ordered) break;
+        li = el('li'); inline(li, m[3]); L.append(li); i++;
+      } else if (li && m) {
+        let sub; [sub, i] = list(lines, i); li.append(sub);
+      } else if (li && ind >= base + 2) {
+        li.append(el('br')); inline(li, l.trim()); i++;
+      } else break;
+    }
+    return [L, i];
+  }
+  const INLINE = /(`+)([^`][\s\S]*?)\1|\*\*(?=\S)(.+?)(?<=\S)\*\*|(?<!\w)__(?=\S)(.+?)(?<=\S)__(?!\w)|~~(.+?)~~|(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])|(?<!\w)_(?=[^\s_])(.+?)(?<=[^\s_])_(?!\w)|\[([^\]]+)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)|(https?:\/\/[^\s<>]*[^\s<>.,;:!?'")\]，。！？、）」』])/g;
+  function inline(parent, text) {
+    let last = 0;
+    for (const m of text.matchAll(INLINE)) {
+      if (m.index > last) parent.append(text.slice(last, m.index));
+      let n;
+      if (m[2] !== undefined) n = el('code', null, m[2]);
+      else if (m[3] || m[4]) { n = el('strong'); inline(n, m[3] || m[4]); }
+      else if (m[5]) { n = el('del'); inline(n, m[5]); }
+      else if (m[6] || m[7]) { n = el('em'); inline(n, m[6] || m[7]); }
+      else n = link(m[8] || m[10], m[9] || m[10]);
+      parent.append(n);
+      last = m.index + m[0].length;
+    }
+    parent.append(text.slice(last));
+  }
+  // web links open in a new tab; links to the helper's own files open that file; anything else stays plain text
+  function link(label, href) {
+    const f = href.match(/(?:^|\/)files\/([^/?#]+)$/);
+    let url = null;
+    if (/^(https?:|mailto:)/i.test(href)) url = href;
+    else if (f) { try { url = fileUrl(decodeURIComponent(f[1])); } catch {} }
+    if (!url) { const s = el('span'); inline(s, label); return s; }
+    const a = el('a');
+    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    inline(a, label);
+    return a;
+  }
+  function codeBlock(code, lang) {
+    const wrap = el('div', 'md-code'), head = el('div', 'md-code__head');
+    head.append(el('span', null, lang || T('code')), copyButton(code));
+    const pre = el('pre'), c = el('code');
+    highlight(c, code, lang.toLowerCase());
+    pre.append(c); wrap.append(head, pre);
+    return wrap;
+  }
+  // ponytail: one generic highlighter (comments, strings, numbers, keywords) instead of a grammar per language
+  const KEYWORDS = new Set(('if else elif for while do return function def class import from export const let var new try catch except finally raise throw ' +
+    'with as in of not and or is None null undefined nil true false True False this self async await yield break continue switch case default ' +
+    'public private protected static void int float double string bool boolean char long fn pub struct enum impl match use mod type interface extends implements ' +
+    'lambda pass global del echo then fi done esac local select insert update delete where create table into values join on group by order limit set').split(' '));
+  function highlight(node, code, lang) {
+    if (!lang || /^(text|txt|plain|plaintext|md|markdown)$/.test(lang)) { node.textContent = code; return; }
+    const hash = /^(py|python|sh|bash|shell|zsh|console|rb|ruby|ya?ml|toml|r|perl|pl|ini|conf|dockerfile|makefile|ps1|powershell)$/.test(lang);
+    const dash = /^(sql|lua|hs|haskell)$/.test(lang);
+    const markup = /^(html|xml|svg|vue)$/.test(lang);
+    const comments = [hash && /#[^\n]*/.source, dash && /--[^\n]*/.source, !hash && !dash && !markup && /\/\/[^\n]*/.source,
+      !hash && !markup && /\/\*[\s\S]*?\*\//.source, markup && /<!--[\s\S]*?-->/.source].filter(Boolean).join('|');
+    const re = new RegExp(`(${comments})|("(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'|\`(?:\\\\.|[^\`\\\\])*\`)|\\b(0x[\\da-fA-F]+|\\d[\\d_]*(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\b|([A-Za-z_$][\\w$]*)`, 'g');
+    let last = 0;
+    for (const m of code.matchAll(re)) {
+      const cls = m[1] ? 'tk-c' : m[2] ? 'tk-s' : m[3] ? 'tk-n' : (KEYWORDS.has(m[4]) || (lang === 'sql' && KEYWORDS.has(m[4].toLowerCase()))) ? 'tk-k' : null;
+      if (!cls) continue;
+      if (m.index > last) node.append(code.slice(last, m.index));
+      node.append(el('span', cls, m[0]));
+      last = m.index + m[0].length;
+    }
+    node.append(code.slice(last));
+  }
+  // what "Copy" puts on the clipboard: the reply without Markdown marks, ready to paste into a chat app
+  const plainText = t => t.replace(/^\s*(```|~~~).*$/gm, '').replace(/^\s*#{1,6}\s+/gm, '').replace(/\*\*|__|~~|`/g, '').replace(/(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])/g, '$1')
+    .replace(/\[([^\]]+)\]\(\s*<?([^)\s>]+)>?\s*\)/g, (_, a, h) => /^https?:/.test(h) ? `${a} ${h}` : a).replace(/\n{3,}/g, '\n\n').trim();
+
   // The helper ends a reply with a line like [[Blue|Add a photo|Landscape]] when it offers choices (see AGENTS.*.md)
   function splitChoices(text) {
     const m = text.match(/\n?\[\[([^\[\]\n]+)\]\]\s*$/);
@@ -846,7 +1017,8 @@
     }
     let text = m.text, choices = [];
     if (m.role === 'bot' && text) [text, choices] = splitChoices(text);
-    if (text) row.append(el('div', 'bubble', text));
+    if (text && m.role === 'bot') { const b = el('div', 'bubble md'); b.append(md(text)); row.append(b); }
+    else if (text) row.append(el('div', 'bubble', text));
     if (m.files && m.files.length) {
       const box = el('div', 'attachments');
       m.files.forEach(n => box.append(attachment(n)));
@@ -865,7 +1037,7 @@
     }
     if (m.role === 'bot' && text) {
       const tools = el('div', 'tools');
-      tools.append(copyButton(text));
+      tools.append(copyButton(plainText(text)));
       row.append(tools);
     }
     nodes.push(row);
