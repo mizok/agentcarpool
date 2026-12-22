@@ -113,8 +113,8 @@ python3 server.py install-service
 python3 server.py invite mom 媽媽 --lang zh-TW
 ```
 
-- `mom` 是帳號代號（只能用英文和數字）
-- `媽媽` 是畫面上顯示的名字
+- `mom` 是**帳號代號**：只有你下指令時會用到，家人看不到。只能用英文小寫開頭，後面可以接小寫英文、數字、`_`、`-`
+- `媽媽` 是**畫面上顯示的名字**：可以用中文，家人選人時看到的就是它
 - `--lang zh-TW` 讓小幫手用繁體中文回覆，英文就用 `--lang en`
 
 畫面會印出一條連結，**傳給那個人**（LINE、簡訊都可以）。這條連結只能用一次，用來設定他自己的密碼。
@@ -122,6 +122,18 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 > ⚠️ 不要自己先點開別人的連結：誰先點開，誰就能設定那個帳號的密碼。
 
 完成！之後家人只要打開你的小幫手網址就能使用。
+
+## 常用指令
+
+都在 `~/agentcarpool` 資料夾裡執行。
+
+| 想做什麼 | 指令 |
+| --- | --- |
+| 邀請新的人 | `python3 server.py invite grandma 阿嬤 --lang zh-TW` |
+| 有人忘記密碼 | 對他再跑一次 `invite`，名字和語言不用再寫：`python3 server.py invite grandma` |
+| 重新啟動小幫手 | `launchctl kickstart -k gui/$(id -u)/local.agentcarpool` |
+| 檢查小幫手有沒有被關好 | `python3 server.py check-sandbox` |
+| 看執行紀錄 | `tail -f agentcarpool.log` |
 
 ## 常見問題
 

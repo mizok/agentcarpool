@@ -111,8 +111,8 @@ python3 server.py install-service
 python3 server.py invite mom Mom --lang en
 ```
 
-- `mom` is the account ID (letters and numbers only)
-- `Mom` is the name shown on screen
+- `mom` is the **account ID**: only you use it, in commands; your family never sees it. Lowercase letters, then lowercase letters, digits, `_` or `-`
+- `Mom` is the **name shown on screen**: any language is fine (`奶奶`, `Mamá`…); it's what your family taps when they sign in
 - `--lang en` makes the Helper reply in English (`--lang zh-TW` for Traditional Chinese)
 
 It prints a link. **Send it to that person** by text or any chat app. The link works once, to set their own PIN.
@@ -120,6 +120,18 @@ It prints a link. **Send it to that person** by text or any chat app. The link w
 > ⚠️ Don't open someone else's link yourself: whoever opens it first sets that account's PIN.
 
 Done! From now on your family just opens your Helper's address.
+
+## Handy commands
+
+Run these from the `~/agentcarpool` folder.
+
+| To… | Run |
+| --- | --- |
+| Invite someone new | `python3 server.py invite grandma Grandma --lang en` |
+| Reset a forgotten PIN | run `invite` for them again; name and language are kept: `python3 server.py invite grandma` |
+| Restart the Helper | `launchctl kickstart -k gui/$(id -u)/local.agentcarpool` |
+| Check the Helper is fenced in | `python3 server.py check-sandbox` |
+| Watch the log | `tail -f agentcarpool.log` |
 
 ## Common questions
 
