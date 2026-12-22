@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Helper" id="appTitle">
+<meta name="apple-mobile-web-app-title" content="Agentcarpool" id="appTitle">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14181b" media="(prefers-color-scheme: dark)">
@@ -14,7 +14,7 @@
 <meta property="og:title" content="{{og_title}}">
 <meta property="og:description" content="{{og_desc}}">
 <meta property="og:image" content="{{origin}}/apple-touch-icon.png?v=2"> <!-- bump v when the logo changes: chat apps cache previews by image URL -->
-<title>Helper</title>
+<title>Agentcarpool</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -78,7 +78,12 @@
   }
   .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .who { flex: 1; min-width: 0; }
-  .who h1 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 600; }
+  .who h1 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* "Agentcarpool" needs the room on a phone: the new-chat button keeps its icon, its label stays for screen readers */
+  @media (max-width: 420px) {
+    html:lang(en) #newBtn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    html:lang(en) #newBtn { width: 44px; padding: 0; justify-content: center; }
+  }
   .status { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .status::before { content: ""; display: inline-block; vertical-align: 1px; margin-right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #3aa37f; }
   .status[data-state="busy"]::before { background: #d89b2b; }
@@ -255,7 +260,8 @@
   #gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: var(--bg); overflow-y: auto; }
   .gate__box { width: 100%; max-width: 340px; text-align: center; }
   .gate__icon { width: 76px; height: 76px; border-radius: 20px; display: block; margin: 0 auto 16px; }
-  #gate h1 { margin: 0 0 6px; font-size: 24px; font-weight: 600; }
+  #gate h1 { margin: 0 0 2px; font-size: 24px; font-weight: 600; }
+  .gate__tag { margin: 0 0 14px; font-size: 13px; letter-spacing: .02em; color: var(--accent-ink); }
   #gateHint { margin: 0 0 22px; color: var(--muted); font-size: 15px; text-wrap: pretty; }
   #gateForm { display: flex; flex-direction: column; gap: 10px; }
   #gateForm input {
@@ -510,6 +516,7 @@
   <div class="gate__box">
     <img class="gate__icon" src="/icon.png" alt="">
     <h1 id="gateTitle" data-i18n="app"></h1>
+    <p class="gate__tag" data-i18n="tagline"></p>
     <p id="gateHint"></p>
     <div id="people" hidden></div>
     <form id="gateForm">
@@ -615,7 +622,7 @@
   const LANG = /^zh/i.test(navigator.language || '') ? 'zh-TW' : 'en';
   const I18N = {
     en: {
-      app: 'Helper',
+      app: 'Agentcarpool', doc_title: 'Agentcarpool', tagline: 'Your family\'s AI, along for the ride',
       status_idle: 'Ready', status_busy: 'Working on it…', status_offline: 'Reconnecting…',
       account: 'Account and settings', convs: 'Conversations', new_topic: 'New chat',
       hi_anon: 'Hi! What can I do for you?', hi: n => `Hi ${n}, what can I do for you today?`,
@@ -673,7 +680,7 @@
       old_pin_wrong: 'Your current PIN is wrong.',
     },
     'zh-TW': {
-      app: '小幫手',
+      app: '卡噗', doc_title: '卡噗 Agentcarpool', tagline: 'Agentcarpool · 順路，幫你一把',
       status_idle: '隨時可以交代我', status_busy: '正在處理你交代的事…', status_offline: '連不上，正在重新連線…',
       account: '帳號與設定', convs: '對話清單', new_topic: '新話題',
       hi_anon: '嗨，今天想請我做什麼？', hi: n => `嗨 ${n}，今天想請我做什麼？`,
@@ -686,11 +693,11 @@
       pin_label: '密碼', pin_again_label: '再輸入一次密碼', pin_ph: '6 位數密碼', pin_again_ph: '再輸入一次',
       pin_set_ph: '設定 6 位數密碼', enter: '進入', finish_setup: '完成設定', switch: '不是你？換人',
       who: '你是誰？', pin_for: n => `${n}，輸入你的 6 位數密碼`,
-      setup_hint: '第一次使用：請設定一組 6 位數密碼。之後打開小幫手，選你的名字、輸入這組密碼就能進來。',
+      setup_hint: '第一次使用：請設定一組 6 位數密碼。之後打開卡噗，選你的名字、輸入這組密碼就能進來。',
       no_people: '還沒有人設定好密碼。請用邀請連結開始。',
       my_account: '我的帳號', account_of: n => `${n} 的帳號`,
-      my_prompt: '請小幫手記住的事', save: '儲存',
-      prompt_sub: '小幫手每次做事前都會先讀這裡。其他家人看不到。',
+      my_prompt: '請卡噗記住的事', save: '儲存',
+      prompt_sub: '卡噗每次做事前都會先讀這裡。其他家人看不到。',
       prompt_ph: '例如：回答簡短一點。我女兒叫小米，6 歲。我用 Excel，不用 Google 試算表。',
       prompt_count: (n, l) => `${n} / ${l}`, too_long: '太長了，請刪短一點。',
       mine: '我的', skill_delete: t => `刪除「${t}」`,
@@ -709,8 +716,8 @@
       send_failed: '沒送出去，網路好像不太穩。你打的字還在，再按一次「送出」就好。',
       new_confirm: '要開始新話題嗎？目前這段會留在「對話清單」裡，之後還可以點回來接著聊。',
       full_alert: '對話清單已經存滿了。請先勾選幾段不要的刪掉，再開新話題。',
-      busy_new: '小幫手還在處理事情，等它做完再開新話題。',
-      busy_switch: '小幫手還在處理事情，等它做完再切換。',
+      busy_new: '卡噗還在處理事情，等它做完再開新話題。',
+      busy_switch: '卡噗還在處理事情，等它做完再切換。',
       new_failed: '沒成功，請再按一次「新話題」。', failed_retry: '沒成功，請再試一次。',
       loading: '讀取中…', load_failed: '讀不到，請稍後再試。',
       quota: (n, l) => `已存 ${n} / ${l} 段`,
@@ -719,12 +726,12 @@
       conv_meta: (w, c) => `${w} · ${c} 則`, current: '目前',
       delete_confirm: n => `要刪掉這 ${n} 段對話嗎？刪掉就救不回來了。（做好的檔案不會被刪掉）`,
       delete_failed: '沒刪成功，請再試一次。',
-      offline: '連不上小幫手，請稍後再試。',
+      offline: '連不上卡噗，請稍後再試。',
       pin_mismatch: '兩次輸入的密碼不一樣，請再確認一次。',
-      logout_confirm: '要登出嗎？下次打開小幫手要重新輸入密碼。',
+      logout_confirm: '要登出嗎？下次打開卡噗要重新輸入密碼。',
       pin_old_6: '請輸入目前的 6 位數密碼。', pin_new_6: '新密碼要是 6 位數字。',
       pin_new_mismatch: '兩次輸入的新密碼不一樣。',
-      pin_changed: '密碼改好了。其他手機或電腦上的小幫手已經登出，要用新密碼重新登入。',
+      pin_changed: '密碼改好了。其他手機或電腦上的卡噗已經登出，要用新密碼重新登入。',
       pin_format: '密碼要是 6 位數字。', invite_invalid: '這個邀請連結已經用過或失效了，請跟管理者要一個新的。',
       wrong_pin: '密碼不對，請再試一次。', locked: '密碼錯太多次，請 15 分鐘後再試。',
       old_pin_wrong: '目前的密碼不對。',
@@ -735,7 +742,7 @@
     return typeof v === 'function' ? v(...a) : v;
   };
   document.documentElement.lang = LANG === 'zh-TW' ? 'zh-Hant' : 'en';
-  document.title = T('app');
+  document.title = T('doc_title');
   $('appTitle').content = T('app');
   document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = T(e.dataset.i18n); });
   document.querySelectorAll('[data-i18n-html]').forEach(e => { e.innerHTML = T(e.dataset.i18nHtml); }); // our own strings only

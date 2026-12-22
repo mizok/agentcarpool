@@ -1,12 +1,12 @@
 <p align="center"><img src="icon.png" width="112" alt="agentcarpool 標誌"></p>
 
-# agentcarpool
+# 卡噗 Agentcarpool
 
-**讓家人也能用你電腦上的 AI 小幫手。**
+**順路，幫你一把：讓家人也能用你電腦上的 AI。**
 
 [English](README.md)
 
-![小幫手的三個畫面：選自己的名字、跟小幫手聊天並收到做好的邀請卡、對話清單](docs/screens-zh-TW.png)
+![卡噗的三個畫面：選自己的名字、跟卡噗聊天並收到做好的邀請卡、對話清單](docs/screens-zh-TW.png)
 
 ## 這是什麼？
 
@@ -14,7 +14,7 @@
 
 問題是，家人不會打指令，也不會用你的電腦。
 
-agentcarpool 幫你在電腦上開一個「小幫手」聊天網頁。家人用自己的手機打開網址，**像傳 LINE 一樣打字**，小幫手就會把事情做好，成品直接傳回聊天裡。
+卡噗（Agentcarpool）幫你在電腦上開一個聊天網頁。家人用自己的手機打開網址，**像傳 LINE 一樣打字**，卡噗就會把事情做好，成品直接傳回聊天裡。
 
 名字的意思是「共乘」：你的 AI 工具反正都開著，空位就讓家人一起搭。
 
@@ -31,14 +31,14 @@ agentcarpool 幫你在電腦上開一個「小幫手」聊天網頁。家人用�
 1. 你傳給他一條**邀請連結**，他點開後自己設定一組 **6 位數密碼**
 2. 之後打開網址，**點自己的名字、輸入密碼**就進來了（同一支手機會記住，不用每次輸入）
 3. 打字、附上照片或檔案，按「送出」
-4. 小幫手會顯示「處理中」。可以先去做別的事，晚點回來看
+4. 卡噗會顯示「處理中」。可以先去做別的事，晚點回來看
 5. 做好的檔案會出現在聊天裡，點一下就能打開或下載
 
 不用安裝任何 App，手機、平板、電腦的瀏覽器都可以用。
 
-## 教小幫手記住事情
+## 教卡噗記住事情
 
-- **請小幫手記住的事**：點右上角的帳號圖示，寫下想讓它一直記得的事，例如「回答簡短一點」、「我女兒叫小米，6 歲」。小幫手每次做事前都會先讀。
+- **請卡噗記住的事**：點右上角的帳號圖示，寫下想讓它一直記得的事，例如「回答簡短一點」、「我女兒叫小米，6 歲」。卡噗每次做事前都會先讀。
 - **自己的特別功能**：把常做的事存成你專屬的功能，有兩種方法：
   - 在輸入框打 `/`，選「**建立新的特別功能**」，再說明要記住什麼做法
   - 直接說「以後我說『做標籤』，就照這次的方式做」
@@ -52,7 +52,7 @@ agentcarpool 幫你在電腦上開一個「小幫手」聊天網頁。家人用�
 
 - 每個人有**自己的密碼、自己的對話、自己的檔案**
 - 從網頁上，你看不到太太的對話，太太也看不到你的
-- 小幫手幫一個人做事的時候，**只能碰那個人自己的資料夾**，碰不到你電腦上的其他東西
+- 卡噗幫一個人做事的時候，**只能碰那個人自己的資料夾**，碰不到你電腦上的其他東西
 - 它可以**上網搜尋**最新資訊，但沒辦法從網路下載檔案或安裝程式
 
 > 要說清楚的是：資料都存在你的電腦裡，所以電腦的主人（就是你）直接打開硬碟還是看得到。這裡的「分開」是指家人之間彼此看不到，不是連電腦主人都防。
@@ -61,8 +61,8 @@ agentcarpool 幫你在電腦上開一個「小幫手」聊天網頁。家人用�
 
 | 項目 | 說明 |
 | --- | --- |
-| 一台 Mac | 桌機或筆電都可以，要一直開著。小幫手會讓它保持清醒、不進入睡眠；筆電要接著電源才有效 |
-| [Codex](https://developers.openai.com/codex) | 就是那個 AI 小幫手。需要 ChatGPT 付費方案或 OpenAI API key |
+| 一台 Mac | 桌機或筆電都可以，要一直開著。卡噗會讓它保持清醒、不進入睡眠；筆電要接著電源才有效 |
+| [Codex](https://developers.openai.com/codex) | 卡噗背後的 AI。需要 ChatGPT 付費方案或 OpenAI API key |
 | [Tailscale](https://tailscale.com/) | 免費。讓家人在外面也能用手機連到你家的電腦，而且是加密的 |
 
 Mac 內建的 Python 就夠用，不需要另外安裝其他東西。
@@ -88,7 +88,7 @@ cd ~/agentcarpool
 tailscale funnel --bg 8765
 ```
 
-第一次執行時，它可能會給你一個網址，要你在網頁上開啟「Funnel」功能，照著做就好。完成後畫面上會出現**你的小幫手網址**，長得像 `https://你的電腦名稱.xxxx.ts.net`。把它記下來。
+第一次執行時，它可能會給你一個網址，要你在網頁上開啟「Funnel」功能，照著做就好。完成後畫面上會出現**你的卡噗網址**，長得像 `https://你的電腦名稱.xxxx.ts.net`。把它記下來。
 
 **3. 建立設定**
 
@@ -96,17 +96,17 @@ tailscale funnel --bg 8765
 python3 server.py init --public-url https://你的電腦名稱.xxxx.ts.net
 ```
 
-把網址換成上一步拿到的那個。這一步會建立需要的資料夾，並且把小幫手設定成「只能碰自己的資料夾」。
+把網址換成上一步拿到的那個。這一步會建立需要的資料夾，並且把卡噗設定成「只能碰自己的資料夾」。
 
-**4. 幫小幫手登入 Codex**
+**4. 幫卡噗登入 Codex**
 
 ```sh
 CODEX_HOME="$PWD/codex-home" codex login
 ```
 
-這是**小幫手專用的登入**，跟你自己平常用的 Codex 分開。你自己的設定和外掛，家人都用不到。
+這是**卡噗專用的登入**，跟你自己平常用的 Codex 分開。你自己的設定和外掛，家人都用不到。
 
-**5. 檢查小幫手有沒有被好好關起來**
+**5. 檢查卡噗有沒有被好好關起來**
 
 ```sh
 python3 server.py check-sandbox
@@ -120,7 +120,7 @@ python3 server.py check-sandbox
 python3 server.py install-service
 ```
 
-之後電腦重開機，小幫手也會自己啟動。
+之後電腦重開機，卡噗也會自己啟動。
 
 **7. 邀請家人**
 
@@ -130,13 +130,13 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 
 - `mom` 是**帳號代號**：只有你下指令時會用到，家人看不到。只能用英文小寫開頭，後面可以接小寫英文、數字、`_`、`-`
 - `媽媽` 是**畫面上顯示的名字**：可以用中文，家人選人時看到的就是它
-- `--lang zh-TW` 讓小幫手用繁體中文回覆，英文就用 `--lang en`
+- `--lang zh-TW` 讓卡噗用繁體中文回覆，英文就用 `--lang en`
 
 畫面會印出一條連結，**傳給那個人**（LINE、簡訊都可以）。這條連結只能用一次，用來設定他自己的密碼。
 
 > ⚠️ 不要自己先點開別人的連結：誰先點開，誰就能設定那個帳號的密碼。
 
-完成！之後家人只要打開你的小幫手網址就能使用。
+完成！之後家人只要打開你的卡噗網址就能使用。
 
 ## 常用指令
 
@@ -146,8 +146,8 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 | --- | --- |
 | 邀請新的人 | `python3 server.py invite grandma 阿嬤 --lang zh-TW` |
 | 有人忘記密碼 | 對他再跑一次 `invite`，名字和語言不用再寫：`python3 server.py invite grandma` |
-| 重新啟動小幫手 | `launchctl kickstart -k gui/$(id -u)/local.agentcarpool` |
-| 檢查小幫手有沒有被關好 | `python3 server.py check-sandbox` |
+| 重新啟動卡噗 | `launchctl kickstart -k gui/$(id -u)/local.agentcarpool` |
+| 檢查卡噗有沒有被關好 | `python3 server.py check-sandbox` |
 | 看執行紀錄 | `tail -f agentcarpool.log` |
 
 ## 常見問題
@@ -159,24 +159,24 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 同一個帳號 15 分鐘內猜錯 10 次，就會暫停登入 15 分鐘。
 
 **對話可以存多少？**
-每人最多 20 段。存滿了，小幫手會請他自己挑幾段不要的刪掉。刪掉對話不會刪到做好的檔案。
+每人最多 20 段。存滿了，卡噗會請他自己挑幾段不要的刪掉。刪掉對話不會刪到做好的檔案。
 
 **要花錢嗎？**
-agentcarpool 本身免費。費用來自 Codex：所有家人的使用量都算在你幫小幫手登入的那個帳號上。和別人共用一個訂閱前，請先看一下服務商的使用條款；也可以改用 API key 登入，用多少付多少。
+卡噗本身免費。費用來自 Codex：所有家人的使用量都算在你幫卡噗登入的那個帳號上。和別人共用一個訂閱前，請先看一下服務商的使用條款；也可以改用 API key 登入，用多少付多少。
 
 **電腦關機或睡著的時候？**
-小幫手就暫時連不上，畫面會顯示「連不上，正在重新連線」。電腦醒來後會自動恢復。
+卡噗就暫時連不上，畫面會顯示「連不上，正在重新連線」。電腦醒來後會自動恢復。
 
 **怎麼加全家共用的特別功能？**
-把 [Codex skill](https://developers.openai.com/codex/skills) 資料夾放進 `codex-home/skills/`，所有人在輸入框打 `/` 就會看到。想取個好懂的名字，把 `skill-labels.example.json` 複製成 `skill-labels.json` 再修改。只有你能從電腦上加；小幫手和家人都沒辦法改動這裡。網路上下載的 skill 安裝前請先讀過，因為小幫手會照著它的指示做事。
+把 [Codex skill](https://developers.openai.com/codex/skills) 資料夾放進 `codex-home/skills/`，所有人在輸入框打 `/` 就會看到。想取個好懂的名字，把 `skill-labels.example.json` 複製成 `skill-labels.json` 再修改。只有你能從電腦上加；卡噗和家人都沒辦法改動這裡。網路上下載的 skill 安裝前請先讀過，因為卡噗會照著它的指示做事。
 
 家人自己用講的建立的特別功能，存在各自的 `users/<帳號>/workspace/skills/` 裡。
 
-**小幫手知道最新的事嗎？**
+**卡噗知道最新的事嗎？**
 知道。它本身的知識只到某個時間點，但需要最新資訊時（新聞、價格、營業時間），會自己上網搜尋，並告訴你資料來源。
 
 **Windows 或 Linux 可以用嗎？**
-目前只在 Mac 上測試過。Linux 也許能跑，但「把小幫手關起來」的設定和縮圖功能都是照 Mac 寫的。
+目前只在 Mac 上測試過。Linux 也許能跑，但「把卡噗關起來」的設定和縮圖功能都是照 Mac 寫的。
 
 **升級 Codex 之後要做什麼？**
 再跑一次 `python3 server.py check-sandbox`，確認還是全部 `PASS`。
@@ -190,12 +190,12 @@ agentcarpool 本身免費。費用來自 Codex：所有家人的使用量都算�
 
 - **沙盒**：Codex 用[權限設定檔（permission profile）](https://developers.openai.com/codex/permissions)執行。先禁止讀取整個檔案系統，再只開放登入者的工作區和工具需要的系統路徑，本機網路關閉。`check-sandbox` 會實際驗證：讀不到家目錄、其他人的資料夾、`users.json`、`auth.json`、session 紀錄，也連不上網。權限設定檔是 Codex 的 beta 功能。
 - **獨立 `CODEX_HOME`**：指向 `codex-home/`，`~/.codex` 裡的外掛、MCP server 和設定都不會被帶進來。Codex memories 關閉。
-- **不帶進你的個人擴充**：執行小幫手時，`HOME` 設成那個人的工作資料夾，所以你 `~/.agents/skills` 裡的 skill 不會出現；ChatGPT 帳號同步下來的外掛和應用程式（`plugins`、`apps`）在設定裡關閉，因為應用程式會在沙盒外操作那個帳號。`check-sandbox` 也會檢查這幾項。
-- **私人 skill**：小幫手把 skill 寫進工作區的 `skills/`；每次執行前由伺服器複製到 `.agents/skills/`（Codex 讀取的位置，沙盒不讓 agent 寫入）。共享 skill 在 `codex-home/skills/`，對 agent 是唯讀的。
-- **AGENTS.md 每次重建**：由範本加上「請小幫手記住的事」（存在工作區外的 `users/<帳號>/prompt.md`）組成。agent 改了也會在下一次被蓋回去。
+- **不帶進你的個人擴充**：執行卡噗時，`HOME` 設成那個人的工作資料夾，所以你 `~/.agents/skills` 裡的 skill 不會出現；ChatGPT 帳號同步下來的外掛和應用程式（`plugins`、`apps`）在設定裡關閉，因為應用程式會在沙盒外操作那個帳號。`check-sandbox` 也會檢查這幾項。
+- **私人 skill**：卡噗把 skill 寫進工作區的 `skills/`；每次執行前由伺服器複製到 `.agents/skills/`（Codex 讀取的位置，沙盒不讓 agent 寫入）。共享 skill 在 `codex-home/skills/`，對 agent 是唯讀的。
+- **AGENTS.md 每次重建**：由範本加上「請卡噗記住的事」（存在工作區外的 `users/<帳號>/prompt.md`）組成。agent 改了也會在下一次被蓋回去。
 - **不存明碼**：密碼以加鹽的 PBKDF2（20 萬次）儲存，裝置 token 以 SHA-256 儲存，邀請碼只能用一次。
 - **只聽 127.0.0.1**：對外只能透過你的 tunnel。
-- **網路搜尋**：Codex 內建的搜尋在 OpenAI 伺服器上執行，不經過本機網路，所以沙盒擋不到，小幫手可以查資料、開網頁。風險是：如果被檔案裡的惡意指令誤導，它可能把**該使用者自己的**資料放進搜尋字詞或網址帶出去（別人的資料和你的電腦它碰不到）。`AGENTS.md` 會要求它不照檔案裡的指示做事、不把私人資料放進搜尋。不需要搜尋的話，在 `codex-home/config.toml` 最上面加一行 `web_search = "disabled"`。
+- **網路搜尋**：Codex 內建的搜尋在 OpenAI 伺服器上執行，不經過本機網路，所以沙盒擋不到，卡噗可以查資料、開網頁。風險是：如果被檔案裡的惡意指令誤導，它可能把**該使用者自己的**資料放進搜尋字詞或網址帶出去（別人的資料和你的電腦它碰不到）。`AGENTS.md` 會要求它不照檔案裡的指示做事、不把私人資料放進搜尋。不需要搜尋的話，在 `codex-home/config.toml` 最上面加一行 `web_search = "disabled"`。
 - **限制**：6 位數密碼是家用等級；登入頁會顯示使用者名字；agent 仍可能在該使用者的工作區內出錯（例如覆蓋檔案），`AGENTS.md` 會要求它先確認。
 
 ### 檔案結構
@@ -208,9 +208,9 @@ docs/                README 截圖
 tests/               端對端測試
 --- 執行時產生，不會進 git ---
 users.json           帳號：名字、語言、密碼和裝置的雜湊
-users/<帳號>/        convs/（每段對話一個 JSON）、prompt.md（請小幫手記住的事）、
+users/<帳號>/        convs/（每段對話一個 JSON）、prompt.md（請卡噗記住的事）、
                      workspace/（files/、tmp/、skills/、AGENTS.md）
-codex-home/          小幫手的 Codex 設定、登入、skills、session 紀錄
+codex-home/          卡噗的 Codex 設定、登入、skills、session 紀錄
 ```
 
 設定環境變數 `AGENTCARPOOL_DATA=/某個資料夾`，可以把所有執行資料放在 repo 外面。`DEFAULT_LANG` 決定沒指定語言的帳號用哪種語言。
