@@ -467,15 +467,20 @@ class Handler(BaseHTTPRequestHandler):
         for k, v in extra:
             self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def do_HEAD(self):  # link-preview crawlers often check with HEAD before fetching
+        self.do_GET()
 
     def body(self):
         return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
 
     def do_GET(self):
         path, q = self.parse()
-        if path in ("/icon.png", "/apple-touch-icon.png"):  # not secret; iOS fetches it without a token
-            return self.send(200, (ROOT / path[1:]).read_bytes(), "image/png")
+        if path in ("/icon.png", "/apple-touch-icon.png", "/favicon.ico"):  # not secret; iOS and link previews fetch it without a token
+            f = "icon.png" if path == "/favicon.ico" else path[1:]
+            return self.send(200, (ROOT / f).read_bytes(), "image/png", (("Cache-Control", "public, max-age=86400"),))
         if path == "/":  # the page holds no data; everything behind it needs a signed-in device
             # link previews (LINE, iMessage…) read these tags without running any script, and want an absolute image URL
             host = self.headers.get("Host", "localhost")
