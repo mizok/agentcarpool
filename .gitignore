@@ -1,0 +1,14 @@
+# Runtime data: accounts, conversations, files, the agent's login. Never commit these.
+users/
+users.json
+codex-home/
+thumbs/
+.env
+skill-labels.json
+*.log
+*.tmp
+*.plist
+__pycache__/
+.playwright*/
+.DS_Store
+.impeccable/

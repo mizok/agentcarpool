@@ -1,0 +1,730 @@
+#!/usr/bin/env python3
+"""agentcarpool: share the coding agent on your computer with your family.
+
+They chat from a phone or browser; each person signs in with their own PIN and gets
+their own conversations, files and agent workspace. Python standard library only.
+
+    python3 server.py init [--public-url URL]     create config and folders
+    python3 server.py invite <id> [name] [--lang en|zh-TW]
+                                                  one-time invite link (resets that person's PIN)
+    python3 server.py                             run the server (127.0.0.1:8765)
+    python3 server.py install-service             start on login (macOS launchd)
+    python3 server.py check-sandbox               verify the agent cannot read outside its workspace
+"""
+import argparse
+import hashlib
+import hmac
+import json
+import mimetypes
+import os
+import plistlib
+import queue
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent                            # code: this repo
+DATA = Path(os.environ.get("AGENTCARPOOL_DATA", ROOT)).resolve()  # data: accounts, chats, agent login
+for line in (DATA / ".env").read_text().splitlines() if (DATA / ".env").exists() else []:
+    if "=" in line and not line.lstrip().startswith("#"):
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip())
+
+USERS_DIR = DATA / "users"      # users/<id>/: convs/ (one file per conversation), current, workspace/
+USERS_FILE = DATA / "users.json"  # PIN and device-token hashes only, never the secrets themselves
+CODEX_HOME = DATA / "codex-home"  # isolated from ~/.codex: no personal plugins, MCP servers or network
+SKILLS = CODEX_HOME / "skills"
+GENERATED = CODEX_HOME / "generated_images"  # image tool output, shared by everyone: moved out after each job
+LABELS = DATA / "skill-labels.json"           # friendly skill names, see skill-labels.example.json
+THUMBS = DATA / "thumbs"                       # chat thumbnails, outside every workspace
+TEMPLATES = ROOT / "templates"
+PORT = int(os.environ.get("PORT", "8765"))
+CODEX = os.environ.get("CODEX_BIN", "codex")
+PUBLIC_URL = os.environ.get("PUBLIC_URL", f"http://127.0.0.1:{PORT}").rstrip("/")
+LANGS = ("en", "zh-TW")
+DEFAULT_LANG = os.environ.get("DEFAULT_LANG", "en")
+CODEX_TIMEOUT = 30 * 60
+KEEP_CONVERSATIONS = 20
+MAX_UPLOAD = 100 * 1024 * 1024
+MAX_FAILS, LOCK_SECONDS = 10, 15 * 60  # 10 wrong PINs within 15 min locks that account's PIN login for 15 min
+MAX_DEVICES = 10
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+os.environ["CODEX_HOME"] = str(CODEX_HOME)
+
+# Text the server itself writes into a chat or a prompt, in the account's language.
+TEXT = {
+    "en": {
+        "timeout": "This took too long (over 30 minutes), so I stopped. Could you split it into smaller steps?",
+        "failed": "Sorry, something went wrong and I couldn't finish. Please try again, or try later.",
+        "error": "Sorry, something went wrong on my end.",
+        "done": "Done.",
+        "files_only": "(Only files were sent, with no request. Ask what they would like done.)",
+        "files_note": "[Files just sent: {}]",
+        "skill": "Please use the ${} skill for the following request.",
+        "sent_files": "(sent files)",
+        "empty": "(empty)",
+    },
+    "zh-TW": {
+        "timeout": "這件事做太久了（超過 30 分鐘），我先停下來。可以把它拆小一點再交給我嗎？",
+        "failed": "抱歉，我這邊出了點問題，沒做完。可以再說一次，或晚點再試。",
+        "error": "抱歉，我這邊出了點問題。",
+        "done": "做完了。",
+        "files_only": "（只傳了檔案沒說要做什麼，請先問一下要做什麼）",
+        "files_note": "[剛傳來的檔案：{}]",
+        "skill": "請使用 ${} 這個 skill 來完成以下需求。",
+        "sent_files": "（傳了檔案）",
+        "empty": "（沒有內容）",
+    },
+}
+
+lock = threading.RLock()
+jobs = queue.Queue()  # ponytail: one worker for everyone, one job at a time; per-user workers if a household outgrows it
+users = {}            # id -> runtime state
+fails = {}            # id -> recent failed PIN attempts
+
+
+def log(*a):
+    print(time.strftime("%F %T"), *a, file=sys.stderr, flush=True)
+
+
+def sha(s):
+    return hashlib.sha256(s.encode()).hexdigest()
+
+
+def write_json(path, data):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False))
+    tmp.replace(path)
+
+
+def load_cfg():
+    return json.loads(USERS_FILE.read_text()) if USERS_FILE.exists() else {}
+
+
+def lang_of(uid):
+    lang = load_cfg().get(uid, {}).get("lang") or DEFAULT_LANG
+    return lang if lang in LANGS else "en"
+
+
+def tr(uid, key):
+    return TEXT[lang_of(uid)][key]
+
+
+# ---------- PINs and devices ----------
+
+def pin_hash(pin, salt):
+    return hashlib.pbkdf2_hmac("sha256", pin.encode(), bytes.fromhex(salt), 200_000).hex()
+
+
+def set_pin(c, pin):
+    salt = secrets.token_hex(16)
+    c["pin"] = {"salt": salt, "hash": pin_hash(pin, salt)}
+
+
+def pin_ok(c, pin):
+    p = c.get("pin")
+    return bool(p and re.fullmatch(r"\d{6}", pin) and hmac.compare_digest(pin_hash(pin, p["salt"]), p["hash"]))
+
+
+def new_device(cfg, uid):
+    """Sign-in succeeded: issue a device token and store only its hash."""
+    token = secrets.token_urlsafe(32)
+    c = cfg[uid]
+    c["devices"] = (c.get("devices") or [])[-(MAX_DEVICES - 1):] + [sha(token)]
+    write_json(USERS_FILE, cfg)
+    return token
+
+
+def locked_out(uid, now):
+    f = fails[uid] = [t for t in fails.get(uid, []) if now - t < LOCK_SECONDS]
+    return len(f) >= MAX_FAILS
+
+
+# ---------- conversations ----------
+
+def new_conv():
+    return {"id": str(time.time_ns()), "thread": None, "messages": []}
+
+
+def read_conv(path):
+    return json.loads(path.read_text())
+
+
+def user_state(uid):
+    """Runtime state for one person, creating their folders on first use."""
+    with lock:
+        if uid in users:
+            return users[uid]
+        d = USERS_DIR / uid
+        ws = d / "workspace"
+        for p in (d / "convs", ws / "files", ws / "tmp"):
+            p.mkdir(parents=True, exist_ok=True)
+        tpl = TEMPLATES / f"AGENTS.{lang_of(uid)}.md"
+        if not (ws / "AGENTS.md").exists() and tpl.exists():
+            name = load_cfg().get(uid, {}).get("name", uid)
+            (ws / "AGENTS.md").write_text(tpl.read_text().replace("{name}", name))
+        cur = d / "current"
+        p = conv_path(d, cur.read_text().strip()) if cur.exists() else None
+        u = {"id": uid, "dir": d, "ws": ws, "files": ws / "files",
+             "conv": read_conv(p) if p else new_conv(), "pending": 0, "step": "", "started": 0}
+        users[uid] = u
+        return u
+
+
+def conv_path(d, cid):
+    if not re.fullmatch(r"[\w-]+", cid or ""):
+        return None
+    p = d / "convs" / f"{cid}.json"
+    return p if p.is_file() else None
+
+
+def save(u):
+    """A blank new conversation is not stored until its first message."""
+    c = u["conv"]
+    if c["messages"]:
+        write_json(u["dir"] / "convs" / f"{c['id']}.json", c)
+    (u["dir"] / "current").write_text(c["id"])
+
+
+def add(u, role, text, files=(), skill=None):
+    with lock:
+        msgs = u["conv"]["messages"]
+        m = {"id": len(msgs), "role": role, "text": text, "files": list(files), "ts": int(time.time())}
+        if skill:
+            m["skill"] = skill
+        msgs.append(m)
+        save(u)
+
+
+def conv_count(u):
+    return sum(1 for _ in (u["dir"] / "convs").glob("*.json"))
+
+
+def delete_conv(u, cid):
+    """Delete a conversation and the agent's session log for it. Files it made stay; the open one can't be deleted."""
+    p = conv_path(u["dir"], cid)
+    if not p or cid == u["conv"]["id"]:
+        return
+    thread = read_conv(p).get("thread")
+    p.unlink()
+    if thread and re.fullmatch(r"[\w-]+", thread):
+        for f in (CODEX_HOME / "sessions").rglob(f"*-{thread}.jsonl"):
+            f.unlink()
+
+
+def list_convs(u):
+    out = []
+    for p in (u["dir"] / "convs").glob("*.json"):
+        c = read_conv(p)
+        msgs = c["messages"]
+        if not msgs:
+            continue
+        first = next((m for m in msgs if m["role"] == "me"), None)
+        title = (first["text"] or tr(u["id"], "sent_files")) if first else tr(u["id"], "empty")
+        out.append({"id": c["id"], "title": title[:40], "ts": msgs[-1]["ts"], "current": c["id"] == u["conv"]["id"],
+                    "count": sum(1 for m in msgs if m["role"] in ("me", "bot"))})
+    return sorted(out, key=lambda c: (c["ts"], c["id"]), reverse=True)  # most recently active first; ties: newest
+
+
+def list_skills(lang):
+    labels = json.loads(LABELS.read_text()) if LABELS.exists() else {}
+    pick = lambda v: (v.get(lang) or v.get("en") or next(iter(v.values()), "")) if isinstance(v, dict) else (v or "")
+    dirs = sorted(SKILLS.iterdir()) if SKILLS.exists() else []
+    return [{"name": d.name, "title": pick(labels.get(d.name, {}).get("title")) or d.name,
+             "hint": pick(labels.get(d.name, {}).get("hint"))}
+            for d in dirs if not d.name.startswith(".") and (d / "SKILL.md").is_file()]
+
+
+# ---------- running the agent ----------
+
+def snapshot(files):  # hidden files and folders are the agent's scratch work, not results
+    return {p: p.stat().st_mtime_ns for p in files.rglob("*")
+            if p.is_file() and not any(x.startswith(".") for x in p.relative_to(files).parts)}
+
+
+def thumb(f):
+    """720px JPEG thumbnail via macOS sips; falls back to the original elsewhere."""
+    t = THUMBS / (hashlib.sha1(str(f).encode()).hexdigest() + ".jpg")
+    if not t.exists() or t.stat().st_mtime < f.stat().st_mtime:
+        THUMBS.mkdir(exist_ok=True)
+        try:
+            subprocess.run(["/usr/bin/sips", "-Z", "720", "-s", "format", "jpeg", "-s", "formatOptions", "75",
+                            str(f), "--out", str(t)], capture_output=True, timeout=60)
+        except OSError:
+            pass
+    return t if t.exists() else f
+
+
+def run_codex(u, prompt, images):
+    out = Path(tempfile.mkstemp(suffix=".txt")[1])
+    imgs = [a for p in images for a in ("-i", str(p))]
+    thread = u["conv"]["thread"]
+    sub = ["exec", "resume", thread] if thread else ["exec"]  # each conversation is its own agent thread
+    # the prompt goes through stdin so -i can't swallow it and a leading "-" isn't read as a flag
+    cmd = [CODEX, *sub, "--skip-git-repo-check", "--json", "-o", str(out), *imgs]
+    err = tempfile.TemporaryFile(mode="w+")  # a file, not a PIPE, so a chatty stderr can't deadlock us
+    t0 = time.time()
+    tmp = str(u["ws"] / "tmp")  # own temp dir: the sandbox denies the shared ones
+    env = {**os.environ, "TMPDIR": tmp, "xcrun_db": tmp + "/.xcrun_db"}  # xcrun_db: macOS /usr/bin/python3 cache
+    p = subprocess.Popen(cmd, cwd=u["ws"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True, env=env)
+    timed_out = []
+    timer = threading.Timer(CODEX_TIMEOUT, lambda: (timed_out.append(1), p.kill()))
+    timer.start()
+    new_thread = None
+    try:
+        p.stdin.write(prompt)
+        p.stdin.close()
+        for line in p.stdout:  # --json: one event per line, used for live progress
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if e.get("type") == "thread.started":
+                new_thread = e.get("thread_id")
+            if e.get("type") == "turn.started":
+                log(f"[{u['id']}] agent started in {time.time() - t0:.1f}s ({'resume' if thread else 'new'})")
+            item = e.get("item") or {}
+            if e.get("type") == "item.completed" and item.get("type") == "agent_message" and item.get("text"):
+                u["step"] = item["text"].strip().splitlines()[0][:80]
+        p.wait()
+        log(f"[{u['id']}] agent finished in {time.time() - t0:.0f}s, exit={p.returncode}")
+        if timed_out:
+            return tr(u["id"], "timeout")
+        reply = out.read_text().strip()
+        if p.returncode != 0:
+            err.seek(0)
+            log(f"[{u['id']}] agent failed", p.returncode, err.read()[-2000:])
+            return reply or tr(u["id"], "failed")
+        if new_thread and not thread:
+            with lock:
+                u["conv"]["thread"] = new_thread
+                save(u)
+        return reply or tr(u["id"], "done")
+    finally:
+        timer.cancel()
+        err.close()
+        out.unlink(missing_ok=True)
+
+
+def stash_generated(u):
+    """Move this job's generated images into the person's own tmp/generated/.
+    Only one job runs at a time, so the shared folder only ever holds the current person's images."""
+    dest = u["ws"] / "tmp" / "generated"
+    for d in GENERATED.iterdir() if GENERATED.exists() else []:
+        dest.mkdir(parents=True, exist_ok=True)
+        target = dest / d.name
+        if target.exists():
+            for f in d.iterdir():
+                f.replace(target / f.name)
+            d.rmdir()
+        else:
+            d.replace(target)
+
+
+def worker():
+    while True:
+        uid, text, names, skill = jobs.get()
+        u = user_state(uid)
+        u.update(step="", started=time.time())
+        try:
+            prompt = text or tr(uid, "files_only")
+            if names:
+                prompt += "\n\n" + tr(uid, "files_note").format(", ".join(f"files/{n}" for n in names))
+            if skill:
+                prompt = tr(uid, "skill").format(skill) + "\n\n" + prompt
+            images = [u["files"] / n for n in names if Path(n).suffix.lower() in IMAGE_EXT]
+            before = snapshot(u["files"])
+            try:
+                reply = run_codex(u, prompt, images)
+            finally:
+                stash_generated(u)
+            # ponytail: a file uploaded while the job runs also counts as a result; exclude it if that ever bites
+            changed = [str(p.relative_to(u["files"])) for p, m in snapshot(u["files"]).items() if before.get(p) != m]
+            add(u, "bot", reply, changed)
+        except Exception:
+            log(traceback.format_exc())
+            add(u, "bot", tr(uid, "error"))
+        finally:
+            with lock:
+                u["pending"] -= 1
+                u["step"] = ""
+
+
+# ---------- HTTP ----------
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):  # the default access log would record tokens in URLs
+        pass
+
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):  # client hung up first (usually a scanner)
+            pass
+
+    def parse(self):
+        u = urllib.parse.urlsplit(self.path)
+        return u.path, urllib.parse.parse_qs(u.query)
+
+    def token(self, q):
+        return self.headers.get("X-Key") or q.get("k", [""])[0]
+
+    def who(self, q):
+        """Find the account for this device token by its hash."""
+        token = self.token(q)
+        if not token:
+            return None
+        h = sha(token)
+        for uid, c in load_cfg().items():
+            if any(hmac.compare_digest(h, d) for d in c.get("devices") or []):
+                return user_state(uid)
+        return None
+
+    def send(self, code, body=b"", ctype="application/json; charset=utf-8", extra=()):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False).encode()
+        elif isinstance(body, str):
+            body = body.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        if not any(k == "Cache-Control" for k, _ in extra):
+            self.send_header("Cache-Control", "no-store")
+        for k, v in extra:
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def body(self):
+        return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+
+    def do_GET(self):
+        path, q = self.parse()
+        if path == "/icon.png":  # not secret; iOS fetches it without a token when adding to the home screen
+            return self.send(200, (ROOT / "icon.png").read_bytes(), "image/png")
+        if path == "/":  # the page holds no data; everything behind it needs a signed-in device
+            return self.send(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if path == "/api/people":  # who the sign-in screen offers (only people who have set a PIN)
+            return self.send(200, {"people": [{"id": k, "name": c.get("name", k)} for k, c in load_cfg().items() if c.get("pin")]})
+        if path == "/join":  # the invite code moves behind '#', so it never reaches server or tunnel logs again
+            return self.send(302, "", "text/plain", [("Location", "/#setup=" + q.get("t", [""])[0])])
+        u = self.who(q)
+        if not u:
+            return self.send(403, {"error": "signed_out"})
+        if path == "/api/me":
+            return self.send(200, {"name": load_cfg()[u["id"]].get("name", u["id"])})
+        if path == "/api/messages":
+            after = int(q.get("after", ["-1"])[0])
+            with lock:
+                conv = u["conv"]
+                new = conv["messages"][after + 1:]
+                busy = u["pending"] > 0
+            progress = {"elapsed": int(time.time() - u["started"]), "step": u["step"]} if busy and u["started"] else None
+            return self.send(200, {"messages": new, "epoch": conv["id"], "busy": busy, "progress": progress})
+        if path == "/api/conversations":
+            return self.send(200, {"conversations": list_convs(u), "limit": KEEP_CONVERSATIONS})
+        if path == "/api/skills":
+            return self.send(200, {"skills": list_skills(q.get("lang", [lang_of(u["id"])])[0])})
+        if path.startswith("/files/"):
+            return self.file(u, path, q)
+        self.send(404, {"error": "not_found"})
+
+    def api_setup(self):
+        """Set your own PIN with a one-time invite code."""
+        b = self.body()
+        t, pin = str(b.get("invite", "")), str(b.get("pin", ""))
+        if not re.fullmatch(r"\d{6}", pin):
+            return self.send(400, {"error": "pin_format"})
+        with lock:
+            cfg = load_cfg()
+            uid = next((k for k, c in cfg.items() if t and c.get("invite") and hmac.compare_digest(sha(t), c["invite"])), None)
+            if not uid:
+                return self.send(403, {"error": "invite_invalid"})
+            set_pin(cfg[uid], pin)
+            cfg[uid].update(invite=None, devices=[])
+            token = new_device(cfg, uid)
+        log(f"[{uid}] set a PIN with an invite link")
+        self.send(200, {"token": token, "user": uid})
+
+    def api_login(self):
+        b = self.body()
+        uid, pin = str(b.get("user", "")), str(b.get("pin", ""))
+        with lock:
+            cfg = load_cfg()
+            if uid not in cfg:
+                return self.send(401, {"error": "wrong_pin"})
+            if locked_out(uid, time.time()):
+                return self.send(429, {"error": "locked"})
+            if not pin_ok(cfg[uid], pin):
+                fails[uid].append(time.time())
+                log(f"[{uid}] wrong PIN ({len(fails[uid])} in 15 min)")
+                return self.send(401, {"error": "wrong_pin"})
+            token = new_device(cfg, uid)
+        log(f"[{uid}] signed in")
+        self.send(200, {"token": token, "user": uid})
+
+    def api_pin(self, u):
+        """Change PIN: needs the current one; signs out every other device."""
+        b = self.body()
+        old, new = str(b.get("old", "")), str(b.get("new", ""))
+        if not re.fullmatch(r"\d{6}", new):
+            return self.send(400, {"error": "pin_format"})
+        with lock:
+            cfg = load_cfg()
+            c = cfg[u["id"]]
+            if locked_out(u["id"], time.time()):
+                return self.send(429, {"error": "locked"})
+            if not pin_ok(c, old):
+                fails[u["id"]].append(time.time())
+                return self.send(400, {"error": "old_pin_wrong"})
+            set_pin(c, new)
+            c["devices"] = []
+            token = new_device(cfg, u["id"])
+        log(f"[{u['id']}] changed PIN, other devices signed out")
+        self.send(200, {"token": token})
+
+    def file(self, u, path, q):
+        files = u["files"].resolve()
+        f = (files / urllib.parse.unquote(path[len("/files/"):])).resolve()
+        if files not in f.parents or not f.is_file():  # no ../ out of your own files/
+            return self.send(404, {"error": "not_found"})
+        name = f.name
+        if q.get("thumb") and f.suffix.lower() in IMAGE_EXT:
+            f = thumb(f)
+        st = f.stat()
+        etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        cache = [("ETag", etag), ("Cache-Control", "private, no-cache")]  # revalidate every time, re-send only on change
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            for k, v in cache:
+                self.send_header(k, v)
+            return self.end_headers()
+        ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+        disp = "inline; filename*=UTF-8''" + urllib.parse.quote(name)
+        self.send(200, f.read_bytes(), ctype, [("Content-Disposition", disp), *cache])
+
+    def do_POST(self):
+        path, q = self.parse()
+        if path == "/api/setup":
+            return self.api_setup()
+        if path == "/api/login":
+            return self.api_login()
+        u = self.who(q)
+        if not u:
+            return self.send(403, {"error": "signed_out"})
+        if path == "/api/pin":
+            return self.api_pin(u)
+        if path == "/api/logout":  # this device only
+            with lock:
+                cfg = load_cfg()
+                h = sha(self.token(q))
+                cfg[u["id"]]["devices"] = [d for d in cfg[u["id"]].get("devices") or [] if d != h]
+                write_json(USERS_FILE, cfg)
+            return self.send(200, {"ok": True})
+        if path == "/api/send":
+            body = self.body()
+            text = str(body.get("text", "")).strip()
+            names = [n for n in body.get("files", []) if (u["files"] / Path(n).name).is_file()]
+            if not text and not names:
+                return self.send(400, {"error": "empty"})
+            sk = next((x for x in list_skills(body.get("lang") or lang_of(u["id"])) if x["name"] == body.get("skill")), None)
+            add(u, "me", text, names, sk and sk["title"])
+            with lock:
+                u["pending"] += 1
+            jobs.put((u["id"], text, names, sk and sk["name"]))
+            return self.send(200, {"ok": True})
+        if path == "/api/new":
+            with lock:
+                if u["pending"]:
+                    return self.send(409, {"error": "busy"})
+                if u["conv"]["messages"]:  # already blank: nothing to start
+                    if conv_count(u) >= KEEP_CONVERSATIONS:
+                        return self.send(409, {"error": "full"})
+                    u["conv"] = new_conv()
+                    save(u)
+            return self.send(200, {"ok": True})
+        if path == "/api/conversations/delete":
+            ids = self.body().get("ids") or []
+            with lock:
+                for cid in ids if isinstance(ids, list) else []:
+                    delete_conv(u, str(cid))
+            log(f"[{u['id']}] deleted {len(ids)} conversation(s)")
+            return self.send(200, {"ok": True})
+        m = re.fullmatch(r"/api/conversations/([\w-]+)/open", path)
+        if m:  # switch to another conversation
+            with lock:
+                if u["pending"]:
+                    return self.send(409, {"error": "busy"})
+                p = conv_path(u["dir"], m.group(1))
+                if not p:
+                    return self.send(404, {"error": "not_found"})
+                u["conv"] = read_conv(p)
+                save(u)
+            return self.send(200, {"ok": True})
+        self.send(404, {"error": "not_found"})
+
+    def do_PUT(self):
+        path, q = self.parse()
+        u = self.who(q)
+        if not u:
+            return self.send(403, {"error": "signed_out"})
+        if path != "/api/upload":
+            return self.send(404, {"error": "not_found"})
+        size = int(self.headers.get("Content-Length", 0))
+        if size > MAX_UPLOAD:
+            return self.send(413, {"error": "too_large"})
+        name = Path(q.get("name", ["file"])[0]).name or "file"
+        if name.startswith("."):  # no "..", no hidden files
+            name = "_" + name
+        dest = u["files"] / name
+        if dest.exists():
+            dest = u["files"] / f"{time.strftime('%Y%m%d-%H%M%S')}_{name}"
+        left = size
+        with open(dest, "wb") as f:
+            while left > 0:
+                chunk = self.rfile.read(min(1 << 16, left))
+                if not chunk:
+                    break
+                f.write(chunk)
+                left -= len(chunk)
+        self.send(200, {"name": dest.name})
+
+
+# ---------- command line ----------
+
+def cmd_init(public_url):
+    for d in (DATA, USERS_DIR, CODEX_HOME):
+        d.mkdir(parents=True, exist_ok=True)
+    env = DATA / ".env"
+    if public_url:
+        lines = [l for l in (env.read_text().splitlines() if env.exists() else []) if not l.startswith("PUBLIC_URL=")]
+        env.write_text("\n".join(lines + [f"PUBLIC_URL={public_url.rstrip('/')}"]) + "\n")
+        env.chmod(0o600)
+    cfg = CODEX_HOME / "config.toml"
+    if not cfg.exists():
+        cfg.write_text((TEMPLATES / "codex-config.toml").read_text().replace("{codex_home}", str(CODEX_HOME)))
+        print(f"Wrote {cfg}")
+    print(f"""Next:
+  1. Sign the agent in (separate from your own ~/.codex):
+       CODEX_HOME="{CODEX_HOME}" codex login
+  2. Check the sandbox:       python3 server.py check-sandbox
+  3. Invite someone:          python3 server.py invite mom Mom --lang en
+  4. Run it:                  python3 server.py      (or: python3 server.py install-service)
+  5. Expose port {PORT} over HTTPS, e.g.  tailscale funnel --bg {PORT}""")
+
+
+def cmd_invite(uid, name, lang):
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", uid):
+        sys.exit("id: lowercase letters, digits, - and _, starting with a letter")
+    cfg = load_cfg()
+    t = secrets.token_urlsafe(24)
+    c = cfg.setdefault(uid, {})
+    c.update(name=name or c.get("name") or uid, lang=lang or c.get("lang") or DEFAULT_LANG,
+             invite=sha(t), pin=None, devices=[])  # re-inviting resets the PIN and signs out every device
+    USERS_DIR.mkdir(parents=True, exist_ok=True)
+    write_json(USERS_FILE, cfg)
+    user_state(uid)  # create folders and AGENTS.md now
+    print(f"One-time invite link for {c['name']} (sets their PIN, then stops working):\n{PUBLIC_URL}/join?t={t}")
+
+
+def cmd_install_service():
+    if sys.platform != "darwin":
+        sys.exit("install-service supports macOS (launchd) only. Elsewhere, run `python3 server.py` with your init system.")
+    codex = shutil.which(CODEX) or sys.exit(f"'{CODEX}' not found. Install Codex or set CODEX_BIN.")
+    label = "local.agentcarpool"
+    plist = Path.home() / "Library" / "LaunchAgents" / f"{label}.plist"
+    path = os.pathsep.join(dict.fromkeys([str(Path(codex).parent), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]))
+    env = {"PATH": path, "CODEX_BIN": codex}
+    if DATA != ROOT:
+        env["AGENTCARPOOL_DATA"] = str(DATA)
+    logfile = str(DATA / "agentcarpool.log")
+    spec = {
+        "Label": label,
+        # caffeinate -s: keep serving with the lid closed while on power
+        "ProgramArguments": ["/usr/bin/caffeinate", "-s", sys.executable, "-u", str(ROOT / "server.py")],
+        "EnvironmentVariables": env,
+        "RunAtLoad": True,
+        "KeepAlive": True,
+        "ProcessType": "Interactive",  # launchd's default throttling made each agent start take 20s+
+        "StandardOutPath": logfile,
+        "StandardErrorPath": logfile,
+    }
+    plist.parent.mkdir(parents=True, exist_ok=True)
+    domain = f"gui/{os.getuid()}"
+    subprocess.run(["launchctl", "bootout", f"{domain}/{label}"], capture_output=True)
+    with open(plist, "wb") as f:
+        plistlib.dump(spec, f)
+    subprocess.run(["launchctl", "bootstrap", domain, str(plist)], check=True)
+    print(f"Installed {plist}\nLogs: {logfile}\nRestart: launchctl kickstart -k {domain}/{label}")
+
+
+def cmd_check_sandbox():
+    """Run probes inside the agent's sandbox: private paths must be denied, tools must work."""
+    ws = Path(tempfile.mkdtemp(prefix="sandbox-check-", dir=USERS_DIR if USERS_DIR.exists() else DATA))
+    (ws / "tmp").mkdir()
+    env = {**os.environ, "TMPDIR": str(ws / "tmp"), "xcrun_db": str(ws / "tmp" / ".xcrun_db")}
+    other = next((p for p in USERS_DIR.iterdir() if p.is_dir() and p != ws), USERS_DIR) if USERS_DIR.exists() else DATA
+    deny = [("your home folder", ["/bin/ls", str(Path.home())]),
+            ("another person's folder", ["/bin/ls", str(other)]),
+            ("accounts file", ["/bin/cat", str(USERS_FILE)]),
+            ("agent login", ["/bin/cat", str(CODEX_HOME / "auth.json")]),
+            ("agent session logs", ["/bin/ls", str(CODEX_HOME / "sessions")]),
+            ("network", ["/usr/bin/curl", "-sS", "-m", "5", "-o", "/dev/null", "https://example.com"])]
+    allow = [("write own workspace", ["/usr/bin/touch", "probe"]),
+             ("python3", [sys.executable if sys.platform != "darwin" else "/usr/bin/python3", "-c", "import tempfile; tempfile.TemporaryFile()"]),
+             ] + ([("read skills", ["/bin/ls", str(SKILLS)])] if SKILLS.exists() else [])
+    ok = True
+    try:
+        for want, probes in (("denied", deny), ("works", allow)):
+            for label, argv in probes:
+                if want == "denied" and argv[0] != "/usr/bin/curl" and not Path(argv[-1]).exists():
+                    print(f"SKIP  {label}: {argv[-1]} does not exist yet")
+                    continue
+                r = subprocess.run([CODEX, "sandbox", "-P", "helper", "-C", str(ws), "--", *argv], cwd=ws, env=env,
+                                   capture_output=True, text=True, timeout=60)
+                good = (r.returncode != 0) == (want == "denied")
+                ok &= good
+                print(f"{'PASS' if good else 'FAIL'}  {label}: {'denied' if r.returncode else 'allowed'} (expected {want})")
+    finally:
+        shutil.rmtree(ws, ignore_errors=True)
+    sys.exit(0 if ok else 1)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Share the coding agent on your computer with your family.")
+    sub = ap.add_subparsers(dest="cmd")
+    sub.add_parser("serve", help="run the server (default)")
+    i = sub.add_parser("init", help="create config and folders")
+    i.add_argument("--public-url", help="the HTTPS address people will open, used in invite links")
+    v = sub.add_parser("invite", help="one-time invite link; resets that person's PIN")
+    v.add_argument("id")
+    v.add_argument("name", nargs="?")
+    v.add_argument("--lang", choices=LANGS, help="language the agent replies in")
+    sub.add_parser("install-service", help="start on login (macOS)")
+    sub.add_parser("check-sandbox", help="verify the agent cannot read outside its workspace")
+    a = ap.parse_args()
+    if a.cmd == "init":
+        return cmd_init(a.public_url)
+    if a.cmd == "invite":
+        return cmd_invite(a.id, a.name, a.lang)
+    if a.cmd == "install-service":
+        return cmd_install_service()
+    if a.cmd == "check-sandbox":
+        return cmd_check_sandbox()
+    USERS_DIR.mkdir(parents=True, exist_ok=True)
+    threading.Thread(target=worker, daemon=True).start()
+    log(f"agentcarpool on {PUBLIC_URL} ({len(load_cfg())} account(s), data in {DATA})")
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()  # localhost only; a tunnel does the outside
+
+
+if __name__ == "__main__":
+    main()

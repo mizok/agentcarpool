@@ -1,0 +1,29 @@
+# Codex settings for agentcarpool. CODEX_HOME points here, so nothing from your own ~/.codex
+# (plugins, MCP servers, hooks, network access) leaks into what your family can use.
+model_reasoning_effort = "medium"
+approval_policy = "never"          # nobody is there to click "allow"; the permissions below decide
+default_permissions = "helper"     # do NOT also set sandbox_mode: it switches Codex back to the legacy sandbox
+
+[features]
+memories = false                   # one CODEX_HOME is shared by everyone: never carry one person's details to another
+
+# Each person can read and write only their own workspace (the agent's working directory).
+# Everything else is denied, except system paths that tools need.
+# Docs: https://developers.openai.com/codex/permissions   Verify with: python3 server.py check-sandbox
+[permissions.helper]
+extends = ":workspace"
+
+[permissions.helper.filesystem]
+":root" = "deny"                   # deny everything first: your home folder, other people's folders, secrets
+":minimal" = "read"                # give back the platform paths common tools need
+":slash_tmp" = "deny"              # /tmp is shared; the server points TMPDIR at each person's workspace/tmp
+"/System" = "read"
+"/Library" = "read"                # system fonts, Command Line Tools python
+"/opt/homebrew" = "read"
+"~/Library/Python" = "read"        # pip --user packages (e.g. Pillow)
+"~/Library/Fonts" = "read"
+"{codex_home}/skills" = "read"
+"{codex_home}/generated_images" = "read"  # image tool output; the server moves it out after every job
+
+[permissions.helper.network]
+enabled = false

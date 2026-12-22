@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Helper" id="appTitle">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14181b" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
+<title>Helper</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #eef1f4;
+    --surface: #ffffff;
+    --line: #dde2e8;
+    --accent: #2e6b5a;
+    --accent-press: #245746;
+    --accent-ink: #2e6b5a;      /* green text on light backgrounds */
+    --accent-soft: #dcebe5;
+    --text: #1d2226;
+    --muted: #5b636e;
+    --danger: #a8322a;
+    --danger-soft: #fbe9e7;
+    --shadow: 0 1px 2px rgb(16 24 32 / .06), 0 2px 8px rgb(16 24 32 / .04);
+    --radius: 20px;
+    --ease-out: cubic-bezier(.16, 1, .3, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181b;
+      --surface: #1f2428;
+      --line: #2b3237;
+      --accent-ink: #84c9b2;
+      --accent-soft: #1d3a32;
+      --text: #e7eaed;
+      --muted: #9aa4ae;
+      --danger: #ff9b8f;
+      --danger-soft: #3a1f1c;
+      --shadow: 0 1px 2px rgb(0 0 0 / .4);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; flex-direction: column; height: 100dvh;
+    background: var(--bg); color: var(--text);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; /* ≥16px: iOS won't zoom into inputs */
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    caret-color: var(--accent);
+  }
+  ::selection { background: var(--accent-soft); color: var(--text); }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, #e8b04a); outline-offset: 2px; }
+  svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .wrap { width: 100%; max-width: 720px; margin: 0 auto; }
+
+  /* ---------- header ---------- */
+  header {
+    flex: none; background: var(--bg);
+    padding-top: env(safe-area-inset-top);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar-top { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; }
+  .avatar {
+    width: 40px; height: 40px; border-radius: 50%; flex: none; overflow: hidden;
+    background: var(--accent); color: #fff; display: grid; place-items: center;
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .who { flex: 1; min-width: 0; }
+  .who h1 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 600; }
+  .status { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status::before { content: ""; display: inline-block; vertical-align: 1px; margin-right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #3aa37f; }
+  .status[data-state="busy"]::before { background: #d89b2b; }
+  .status[data-state="offline"]::before { background: var(--danger); }
+  .status[data-state="offline"] { color: var(--danger); }
+  .ghost {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px;
+    border: 0; border-radius: 22px; background: none; color: var(--accent-ink);
+    font: inherit; font-size: 15px; font-weight: 500; cursor: pointer;
+  }
+  .ghost:active { background: var(--accent-soft); }
+  .ghost:disabled { opacity: .4; pointer-events: none; }
+  @media (hover: hover) { .ghost:hover { background: var(--accent-soft); } }
+
+  /* ---------- chat ---------- */
+  #log { flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  #thread { display: flex; flex-direction: column; padding: 16px 14px 24px; }
+  .row { display: flex; flex-direction: column; max-width: 84%; margin-top: 4px; }
+  .row.me { align-self: flex-end; align-items: flex-end; }
+  .row.bot { align-self: flex-start; align-items: flex-start; }
+  .row.me + .row.bot, .row.bot + .row.me, .divider + .row { margin-top: 14px; }
+  .bubble {
+    padding: 10px 15px; border-radius: var(--radius);
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    -webkit-user-select: text; user-select: text;
+  }
+  .me .bubble { background: var(--accent); color: #fff; border-bottom-right-radius: 6px; }
+  .me .bubble::selection, .me .bubble *::selection { background: rgb(255 255 255 / .3); color: #fff; }
+  .bot .bubble { background: var(--surface); box-shadow: var(--shadow); border-bottom-left-radius: 6px; }
+  .bubble:empty { display: none; }
+
+  .tools { display: flex; gap: 2px; margin-top: 2px; }
+  .tool {
+    display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 10px;
+    border: 0; border-radius: 18px; background: none; color: var(--muted);
+    font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .tool svg.i { width: 16px; height: 16px; }
+  .tool:active { background: var(--line); }
+  .tool[data-done] { color: var(--accent-ink); }
+
+  .divider {
+    align-self: center; margin: 22px 0 6px; font-size: 13px; color: var(--muted);
+    display: flex; align-items: center; gap: 10px; width: 100%;
+  }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .divider.time { margin: 18px 0 4px; }
+  .divider.time::before, .divider.time::after { display: none; }
+  .divider.time { justify-content: center; }
+
+  /* attachments */
+  .attachments { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; width: 100%; }
+  .row.me .attachments { align-items: flex-end; }
+  .file {
+    display: flex; align-items: center; gap: 12px; width: min(280px, 100%);
+    padding: 10px 14px 10px 10px; border-radius: 16px; text-decoration: none; color: inherit;
+    background: var(--surface); box-shadow: var(--shadow);
+  }
+  .me .file { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); box-shadow: none; }
+  .file:active { transform: scale(.98); }
+  .file__icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent-ink); }
+  .file__text { min-width: 0; display: flex; flex-direction: column; }
+  .file__name { font-size: 15px; line-height: 1.35; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file__meta { font-size: 13px; line-height: 1.35; color: var(--muted); }
+  .photo {
+    display: block; width: min(260px, 100%); aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden;
+    background: var(--line); box-shadow: var(--shadow);
+  }
+  .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo:active { transform: scale(.98); }
+  .file, .photo { transition: transform .2s var(--ease-out); }
+
+  /* working */
+  #busy { align-self: flex-start; margin-top: 14px; }
+  #busy .bubble { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 15px; }
+  .busy__text { display: flex; flex-direction: column; min-width: 0; }
+  #busyTitle { color: var(--text); font-variant-numeric: tabular-nums; }
+  .busy__step { font-size: 13px; line-height: 1.45; color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .dots { display: inline-flex; gap: 4px; flex: none; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); opacity: .3; animation: dot 1.2s ease-in-out infinite; }
+  .dots i:nth-child(2) { animation-delay: .15s; }
+  .dots i:nth-child(3) { animation-delay: .3s; }
+
+  /* empty state */
+  #empty { padding: 12vh 8px 0; text-align: center; }
+  #empty .avatar { width: 72px; height: 72px; margin: 0 auto 16px; }
+  #empty h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.35; font-weight: 600; text-wrap: balance; }
+  #empty p { margin: 0 auto 22px; max-width: 26em; color: var(--muted); font-size: 15px; text-wrap: pretty; }
+  .ideas { display: flex; flex-direction: column; gap: 8px; max-width: 340px; margin: 0 auto; }
+  .idea {
+    display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px;
+    border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
+    color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer;
+  }
+  .idea svg.i { color: var(--accent-ink); width: 20px; height: 20px; }
+  .idea:active { background: var(--accent-soft); border-color: transparent; }
+
+  /* new messages: already visible, they just float up a little */
+  .is-new { animation: rise .45s var(--ease-out) both; }
+  @keyframes rise { from { opacity: .35; transform: translateY(10px); } }
+  @keyframes dot { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { animation: none !important; transition: none !important; }
+    .dots i { opacity: .7; }
+  }
+
+  /* sign in / set PIN */
+  #gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: var(--bg); overflow-y: auto; }
+  .gate__box { width: 100%; max-width: 340px; text-align: center; }
+  .gate__icon { width: 76px; height: 76px; border-radius: 20px; display: block; margin: 0 auto 16px; }
+  #gate h1 { margin: 0 0 6px; font-size: 24px; font-weight: 600; }
+  #gateHint { margin: 0 0 22px; color: var(--muted); font-size: 15px; text-wrap: pretty; }
+  #gateForm { display: flex; flex-direction: column; gap: 10px; }
+  #gateForm input {
+    height: 56px; padding: 0 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
+    color: var(--text); font: inherit; font-size: 24px; letter-spacing: .4em; text-align: center;
+  }
+  #gateForm input::placeholder { font-size: 16px; letter-spacing: normal; color: var(--muted); }
+  #gateForm input:focus { outline: none; border-color: var(--accent); }
+  #gateError { margin: 0; color: var(--danger); font-size: 14px; }
+  #gateBtn {
+    height: 52px; margin-top: 4px; border: 0; border-radius: 26px; background: var(--accent); color: #fff;
+    font: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
+  }
+  #gateBtn:active { background: var(--accent-press); }
+  #gateBtn:disabled, #pinSave:disabled { opacity: .5; }
+  #people { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+  .person {
+    display: flex; flex-direction: column; align-items: center; gap: 10px; width: 132px; padding: 18px 8px 14px;
+    border: 0; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow);
+    color: var(--text); font: inherit; font-size: 17px; font-weight: 500; cursor: pointer;
+  }
+  .person:active { background: var(--accent-soft); }
+  .person__face {
+    display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%;
+    background: var(--face); color: #fff; font-size: 32px; font-weight: 600; line-height: 1;
+  }
+  .person__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .link-btn { align-self: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; cursor: pointer; }
+
+  /* change PIN */
+  #pinDlg { width: min(340px, calc(100% - 32px)); padding: 22px 20px 16px; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgb(0 0 0 / .25); }
+  #pinDlg::backdrop { background: rgb(0 0 0 / .35); }
+  #pinDlg h2 { margin: 0 0 14px; font-size: 19px; font-weight: 600; text-align: center; }
+  #pinDlg form { display: flex; flex-direction: column; gap: 10px; }
+  #pinDlg input {
+    height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+    color: var(--text); font: inherit; font-size: 20px; letter-spacing: .3em; text-align: center;
+  }
+  #pinDlg input::placeholder { font-size: 15px; letter-spacing: normal; color: var(--muted); }
+  #pinDlg input:focus { outline: none; border-color: var(--accent); }
+  #pinError { margin: 0; color: var(--danger); font-size: 14px; text-align: center; }
+  #pinDlg .dlg-actions { display: flex; gap: 10px; margin-top: 6px; }
+  #pinDlg .dlg-actions button { flex: 1; height: 48px; border-radius: 24px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+  #pinDlg .dlg-sub { margin: -8px 0 14px; font-size: 13px; color: var(--muted); text-align: center; text-wrap: pretty; }
+  .dlg-logout { display: flex; justify-content: center; margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--line); }
+  #logoutBtn { color: var(--danger); }
+  #pinCancel { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+  #pinSave { border: 0; background: var(--accent); color: #fff; }
+
+  /* conversation list */
+  #past { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--bg); }
+  #past .bar-top { gap: 4px; padding-left: 4px; }
+  #past h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; }
+  #pastBody { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+  #pastList { display: flex; flex-direction: column; gap: 8px; padding: 14px; }
+  .conv {
+    display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 12px 16px; min-height: 60px;
+    border: 0; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow);
+    color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  }
+  .conv:active { background: var(--accent-soft); }
+  .conv__title { font-size: 16px; font-weight: 500; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .conv__meta { font-size: 13px; color: var(--muted); }
+  .conv__badge { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+  .conv.is-current { box-shadow: 0 0 0 2px var(--accent) inset, var(--shadow); }
+  .selecting .conv.is-current { opacity: .45; }
+  .selecting .conv.is-current::before { display: none; }
+  .selecting .conv { position: relative; padding-left: 54px; }
+  .selecting .conv::before {
+    content: ""; position: absolute; left: 18px; top: 50%; width: 22px; height: 22px; margin-top: -11px;
+    border: 2px solid var(--line); border-radius: 50%; box-sizing: border-box;
+  }
+  .selecting .conv[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--danger) inset; }
+  .selecting .conv[aria-pressed="true"]::before {
+    border-color: var(--danger); background: var(--danger)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 14px no-repeat;
+  }
+  #pastQuota { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px 6px; font-size: 14px; color: var(--muted); }
+  #pastQuota.is-full { color: var(--danger); font-weight: 500; }
+  .meter { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .meter > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+  #pastQuota.is-full .meter > span { background: var(--danger); }
+  #pastEdit { margin-left: auto; }
+  #delBtn {
+    width: 100%; max-width: 420px; height: 48px; border: 0; border-radius: 24px;
+    background: var(--danger); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+  }
+  #delBtn:disabled { opacity: .4; }
+  .past-empty { padding: 18vh 24px 0; text-align: center; color: var(--muted); font-size: 15px; text-wrap: pretty; }
+  #delFoot { flex: none; padding: 10px 14px calc(env(safe-area-inset-bottom) + 10px); background: var(--surface); border-top: 1px solid var(--line); text-align: center; }
+  #delFoot p { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+  .icon-btn { width: 44px; padding: 0; justify-content: center; }
+
+  /* skills */
+  .tag { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 4px; font-size: 13px; color: var(--accent-ink); }
+  .tag svg.i { width: 14px; height: 14px; }
+  #skillMenu {
+    margin: 10px 12px 0; padding: 6px; max-height: 40vh; overflow-y: auto;
+    background: var(--surface); border-radius: 16px;
+    box-shadow: 0 6px 24px rgb(16 24 32 / .14), 0 1px 3px rgb(16 24 32 / .08);
+  }
+  #skillMenu h3 { margin: 4px 10px 6px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .skill {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 10px;
+    border: 0; border-radius: 12px; background: none; color: var(--text);
+    font: inherit; text-align: left; cursor: pointer;
+  }
+  .skill[aria-selected="true"], .skill:active { background: var(--accent-soft); }
+  .skill__icon { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent-ink); }
+  .skill[aria-selected="true"] .skill__icon { background: var(--surface); }
+  .skill__icon svg.i { width: 20px; height: 20px; }
+  .skill__text { min-width: 0; display: flex; flex-direction: column; }
+  .skill__title { font-size: 15px; line-height: 1.4; font-weight: 500; }
+  .skill__hint { font-size: 13px; line-height: 1.4; color: var(--muted); }
+  .chip svg.i.lead { width: 15px; height: 15px; margin-left: -4px; }
+  button.attach { border: 0; background: none; padding: 0; font: inherit; }
+  button.attach[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+
+  /* ---------- composer ---------- */
+  footer { flex: none; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  #notice {
+    margin: 10px 12px 0; padding: 10px 14px; border-radius: 14px;
+    background: var(--danger-soft); color: var(--danger); font-size: 14px; line-height: 1.5;
+  }
+  #picked { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+    padding: 4px 4px 4px 12px; border-radius: 18px; background: var(--accent-soft); color: var(--accent-ink); font-size: 14px;
+  }
+  .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: inherit; display: grid; place-items: center; cursor: pointer; flex: none; }
+  .chip button svg.i { width: 16px; height: 16px; }
+  #form { display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px; }
+  .attach {
+    width: 44px; height: 44px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    color: var(--muted); cursor: pointer;
+  }
+  .attach:active { background: var(--bg); color: var(--accent-ink); }
+  button.attach:focus-visible { outline-offset: 0; }
+  .attach:focus-within { outline: 3px solid color-mix(in srgb, var(--accent) 55%, #e8b04a); outline-offset: 2px; }
+  textarea {
+    flex: 1; min-width: 0; resize: none; font: inherit; line-height: 1.45; color: inherit;
+    min-height: 44px; max-height: 40vh; padding: 10px 16px;
+    border: 1px solid var(--line); border-radius: 22px; background: var(--bg);
+    transition: border-color .2s, background-color .2s;
+  }
+  textarea::placeholder { color: var(--muted); opacity: 1; }
+  textarea:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+  #sendBtn {
+    height: 44px; min-width: 44px; padding: 0 18px; flex: none;
+    border: 0; border-radius: 22px; background: var(--accent); color: #fff;
+    font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: background-color .2s, opacity .2s, transform .15s var(--ease-out);
+  }
+  #sendBtn:active:not(:disabled) { background: var(--accent-press); transform: scale(.96); }
+  #sendBtn:disabled { opacity: .4; cursor: default; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-new" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v6M9 10h6"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M11 6h10M11 12h10M11 18h10M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3M5 6v4M19 14v4M10 2v2M7 8H3M21 16h-4M11 3H9"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+</svg>
+
+<header>
+  <div class="bar-top wrap">
+    <div class="avatar" aria-hidden="true"><img src="/icon.png" alt=""></div>
+    <div class="who">
+      <h1 data-i18n="app"></h1>
+      <p class="status" id="status" data-state="idle" aria-live="polite" data-i18n="status_idle"></p>
+    </div>
+    <button class="ghost icon-btn" id="pinBtn" type="button" data-i18n-aria="account"><svg class="i"><use href="#i-user"/></svg></button>
+    <button class="ghost icon-btn" id="pastBtn" type="button" data-i18n-aria="convs"><svg class="i"><use href="#i-history"/></svg></button>
+    <button class="ghost" id="newBtn" type="button"><svg class="i"><use href="#i-new"/></svg><span data-i18n="new_topic"></span></button>
+  </div>
+</header>
+
+<main id="log">
+  <div id="thread" class="wrap" aria-live="polite">
+    <section id="empty">
+      <div class="avatar" aria-hidden="true"><img src="/icon.png" alt=""></div>
+      <h2 id="hi" data-i18n="hi_anon"></h2>
+      <p data-i18n-html="empty_sub"></p>
+      <div class="ideas">
+        <button class="idea" type="button" data-text-key="idea_letter_text"><svg class="i"><use href="#i-pen"/></svg><span data-i18n="idea_letter"></span></button>
+        <button class="idea" type="button" data-text-key="idea_list_text"><svg class="i"><use href="#i-list"/></svg><span data-i18n="idea_list"></span></button>
+        <button class="idea" type="button" data-text-key="idea_photo_text" data-attach><svg class="i"><use href="#i-image"/></svg><span data-i18n="idea_photo"></span></button>
+      </div>
+    </section>
+    <div id="busy" class="row bot" hidden>
+      <div class="bubble"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="busy__text"><span id="busyTitle" data-i18n="working"></span><span id="busyStep" class="busy__step" data-i18n="step_default"></span></span></div>
+    </div>
+  </div>
+</main>
+
+<section id="gate" hidden aria-labelledby="gateTitle">
+  <div class="gate__box">
+    <img class="gate__icon" src="/icon.png" alt="">
+    <h1 id="gateTitle" data-i18n="app"></h1>
+    <p id="gateHint"></p>
+    <div id="people" hidden></div>
+    <form id="gateForm">
+      <label for="pin" class="sr-only" data-i18n="pin_label"></label>
+      <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password">
+      <label for="pin2" class="sr-only" data-i18n="pin_again_label"></label>
+      <input id="pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" data-i18n-ph="pin_again_ph" hidden>
+      <p id="gateError" role="alert" hidden></p>
+      <button id="gateBtn" type="submit"></button>
+      <button id="switchBtn" class="link-btn" type="button" hidden data-i18n="switch"></button>
+    </form>
+  </div>
+</section>
+
+<dialog id="pinDlg" aria-labelledby="pinDlgTitle">
+  <h2 id="pinDlgTitle" data-i18n="my_account"></h2>
+  <p class="dlg-sub" data-i18n="pin_change_sub"></p>
+  <form id="pinForm">
+    <label for="pinOld" class="sr-only" data-i18n="pin_old"></label>
+    <input id="pinOld" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" data-i18n-ph="pin_old">
+    <label for="pinNew" class="sr-only" data-i18n="pin_new_label"></label>
+    <input id="pinNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" data-i18n-ph="pin_new_ph">
+    <label for="pinNew2" class="sr-only" data-i18n="pin_new2"></label>
+    <input id="pinNew2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" data-i18n-ph="pin_new2">
+    <p id="pinError" role="alert" hidden></p>
+    <div class="dlg-actions">
+      <button id="pinCancel" type="button" data-i18n="cancel"></button>
+      <button id="pinSave" type="submit" data-i18n="change_pin"></button>
+    </div>
+  </form>
+  <div class="dlg-logout">
+    <button id="logoutBtn" class="link-btn" type="button" data-i18n="logout"></button>
+  </div>
+</dialog>
+
+<section id="past" hidden aria-labelledby="pastTitle">
+  <header>
+    <div class="bar-top wrap">
+      <button class="ghost icon-btn" id="pastBack" type="button" data-i18n-aria="back"><svg class="i"><use href="#i-back"/></svg></button>
+      <h2 id="pastTitle" data-i18n="convs"></h2>
+      <button class="ghost" id="pastEdit" type="button" hidden data-i18n="select"></button>
+    </div>
+  </header>
+  <div id="pastBody">
+    <div id="pastList" class="wrap"></div>
+  </div>
+  <div id="delFoot" hidden>
+    <button id="delBtn" type="button" disabled data-i18n="delete"></button>
+    <p data-i18n="delete_note"></p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div id="notice" role="alert" hidden></div>
+    <div id="skillMenu" hidden><h3 id="skillMenuTitle" data-i18n="skills"></h3><div role="listbox" id="skillList" aria-labelledby="skillMenuTitle"></div></div>
+    <div id="picked" hidden></div>
+    <form id="form">
+      <label class="attach" data-i18n-title="attach">
+        <svg class="i"><use href="#i-clip"/></svg><span class="sr-only" data-i18n="attach"></span>
+        <input id="fileInput" type="file" multiple class="sr-only">
+      </label>
+      <button class="attach" id="skillBtn" type="button" hidden aria-haspopup="listbox" aria-expanded="false" aria-controls="skillMenu" data-i18n-title="skills">
+        <svg class="i"><use href="#i-wand"/></svg><span class="sr-only" data-i18n="skills"></span>
+      </button>
+      <label for="input" class="sr-only" data-i18n="message"></label>
+      <textarea id="input" rows="1" enterkeyhint="enter"></textarea>
+      <button id="sendBtn" type="submit" disabled data-i18n="send"></button>
+    </form>
+  </div>
+</footer>
+
+<script>
+  let KEY = localStorage.getItem('helperToken') || ''; // device token from sign-in; stays on this device
+  const $ = id => document.getElementById(id);
+
+  // ---------- language: English, or Traditional Chinese when the browser prefers Chinese ----------
+  const LANG = /^zh/i.test(navigator.language || '') ? 'zh-TW' : 'en';
+  const I18N = {
+    en: {
+      app: 'Helper',
+      status_idle: 'Ready', status_busy: 'Working on it…', status_offline: 'Reconnecting…',
+      account: 'Account: change PIN, sign out', convs: 'Conversations', new_topic: 'New chat',
+      hi_anon: 'Hi! What can I do for you?', hi: n => `Hi ${n}, what can I do for you today?`,
+      empty_sub: 'Just type, like texting a friend.<br>You can attach files or photos too.',
+      idea_letter: 'Write a letter for me', idea_letter_text: 'Write a letter to ',
+      idea_list: 'Make a list for me', idea_list_text: 'Make a list of: ',
+      idea_photo: 'Help with a photo', idea_photo_text: 'Can you help me with this photo: ',
+      working: 'Working', working_for: (m, s) => 'Working · ' + (m ? `${m} min ${s} s` : `${s} s`),
+      step_default: 'You can leave and check back later',
+      pin_label: 'PIN', pin_again_label: 'Enter the PIN again', pin_ph: '6-digit PIN', pin_again_ph: 'Enter it again',
+      pin_set_ph: 'Choose a 6-digit PIN', enter: 'Sign in', finish_setup: 'Done', switch: 'Not you? Switch',
+      who: 'Who are you?', pin_for: n => `${n}, enter your 6-digit PIN`,
+      setup_hint: 'First time here: choose a 6-digit PIN. Next time, pick your name and enter this PIN.',
+      no_people: 'Nobody has set a PIN yet. Start with an invite link.',
+      my_account: 'My account', account_of: n => `${n}'s account`,
+      pin_change_sub: 'Change PIN: other phones and computers will need the new PIN to sign in again',
+      pin_old: 'Current PIN', pin_new_label: 'New PIN', pin_new_ph: 'New 6-digit PIN', pin_new2: 'New PIN again',
+      cancel: 'Cancel', change_pin: 'Change PIN', logout: 'Sign out of this device', back: 'Back',
+      select: 'Select', delete: 'Delete', delete_n: n => `Delete ${n}`, delete_pick: 'Select chats to delete',
+      delete_note: "Deleted chats can't be recovered. Files they made are kept.",
+      skills: 'Special tools', attach: 'Attach files or photos', message: 'Message',
+      input_ph: 'What can I do for you?', input_ph_desk: 'What can I do for you? (Enter to send, Shift + Enter for a new line)',
+      send: 'Send', uploading: 'Uploading…', sending: 'Sending…',
+      yesterday: 'Yesterday', open_photo: n => `Open photo ${n}`, tap_open: 'Tap to open', copy: 'Copy', copied: 'Copied',
+      skill_remove: t => `Don't use “${t}”`, file_remove: n => `Remove ${n}`,
+      too_large: 'That file is too big (100 MB max). Try a smaller one.',
+      send_failed: "Didn't send. The connection seems shaky. Your text is still here; just press Send again.",
+      new_confirm: 'Start a new chat? This one stays in Conversations, and you can come back to it anytime.',
+      full_alert: "Your conversation list is full. Select a few you don't need and delete them, then start a new chat.",
+      busy_new: "Still working on something. Start a new chat when it's done.",
+      busy_switch: "Still working on something. Switch when it's done.",
+      new_failed: "That didn't work. Press “New chat” again.", failed_retry: "That didn't work. Please try again.",
+      loading: 'Loading…', load_failed: "Couldn't load. Please try again later.",
+      quota: (n, l) => `${n} / ${l} saved`,
+      quota_full: (n, l) => `Full (${n} / ${l}). Delete some to start a new chat. The current one can't be deleted.`,
+      no_convs: l => `No conversations yet. Once you start chatting, each one is listed here (up to ${l}).`,
+      conv_meta: (w, c) => `${w} · ${c} messages`, current: 'Current',
+      delete_confirm: n => `Delete ${n} chat(s)? This can't be undone. (Files they made are kept.)`,
+      delete_failed: "Couldn't delete. Please try again.",
+      offline: "Can't reach the helper. Please try again later.",
+      pin_mismatch: "The two PINs don't match. Please check again.",
+      logout_confirm: "Sign out? You'll need your PIN next time.",
+      pin_old_6: 'Enter your current 6-digit PIN.', pin_new_6: 'The new PIN must be 6 digits.',
+      pin_new_mismatch: "The two new PINs don't match.",
+      pin_changed: 'PIN changed. Other phones and computers have been signed out and need the new PIN.',
+      // error codes from the server
+      pin_format: 'The PIN must be 6 digits.', invite_invalid: 'This invite link was already used or has expired. Ask for a new one.',
+      wrong_pin: 'Wrong PIN. Please try again.', locked: 'Too many wrong PINs. Try again in 15 minutes.',
+      old_pin_wrong: 'Your current PIN is wrong.',
+    },
+    'zh-TW': {
+      app: '小幫手',
+      status_idle: '隨時可以交代我', status_busy: '正在處理你交代的事…', status_offline: '連不上，正在重新連線…',
+      account: '帳號：改密碼、登出', convs: '對話清單', new_topic: '新話題',
+      hi_anon: '嗨，今天想請我做什麼？', hi: n => `嗨 ${n}，今天想請我做什麼？`,
+      empty_sub: '像傳訊息給朋友一樣打字就好，<br>也可以附上檔案或照片給我。',
+      idea_letter: '幫我寫一封信', idea_letter_text: '幫我寫一封信給',
+      idea_list: '幫我整理一份清單', idea_list_text: '幫我整理一份清單：',
+      idea_photo: '幫我處理一張照片', idea_photo_text: '這張照片可以幫我',
+      working: '處理中', working_for: (m, s) => '處理中 · ' + (m ? `${m} 分 ${s} 秒` : `${s} 秒`),
+      step_default: '可以先離開，晚點回來看',
+      pin_label: '密碼', pin_again_label: '再輸入一次密碼', pin_ph: '6 位數密碼', pin_again_ph: '再輸入一次',
+      pin_set_ph: '設定 6 位數密碼', enter: '進入', finish_setup: '完成設定', switch: '不是你？換人',
+      who: '你是誰？', pin_for: n => `${n}，輸入你的 6 位數密碼`,
+      setup_hint: '第一次使用：請設定一組 6 位數密碼。之後打開小幫手，選你的名字、輸入這組密碼就能進來。',
+      no_people: '還沒有人設定好密碼。請用邀請連結開始。',
+      my_account: '我的帳號', account_of: n => `${n} 的帳號`,
+      pin_change_sub: '改密碼：改好之後，其他手機或電腦要用新密碼重新登入',
+      pin_old: '目前的密碼', pin_new_label: '新密碼', pin_new_ph: '新的 6 位數密碼', pin_new2: '再輸入一次新密碼',
+      cancel: '取消', change_pin: '改密碼', logout: '登出這台裝置', back: '返回',
+      select: '選取', delete: '刪除', delete_n: n => `刪除 ${n} 段`, delete_pick: '請勾選要刪除的對話',
+      delete_note: '刪掉的對話救不回來；做好的檔案不會被刪掉',
+      skills: '特別功能', attach: '附加檔案或照片', message: '訊息',
+      input_ph: '想請我做什麼？', input_ph_desk: '想請我做什麼？（Enter 送出，Shift + Enter 換行）',
+      send: '送出', uploading: '上傳中…', sending: '送出中…',
+      yesterday: '昨天', open_photo: n => `打開照片 ${n}`, tap_open: '點一下打開', copy: '複製', copied: '已複製',
+      skill_remove: t => `不用「${t}」`, file_remove: n => `移除 ${n}`,
+      too_large: '檔案太大了（上限 100MB），換小一點的檔案再試一次。',
+      send_failed: '沒送出去，網路好像不太穩。你打的字還在，再按一次「送出」就好。',
+      new_confirm: '要開始新話題嗎？目前這段會留在「對話清單」裡，之後還可以點回來接著聊。',
+      full_alert: '對話清單已經存滿了。請先勾選幾段不要的刪掉，再開新話題。',
+      busy_new: '小幫手還在處理事情，等它做完再開新話題。',
+      busy_switch: '小幫手還在處理事情，等它做完再切換。',
+      new_failed: '沒成功，請再按一次「新話題」。', failed_retry: '沒成功，請再試一次。',
+      loading: '讀取中…', load_failed: '讀不到，請稍後再試。',
+      quota: (n, l) => `已存 ${n} / ${l} 段`,
+      quota_full: (n, l) => `已經存滿 ${n} / ${l} 段：刪掉一些，才能開新話題（目前這段不能刪）`,
+      no_convs: l => `還沒有對話。開始聊天之後，每一段對話都會列在這裡（最多 ${l} 段）。`,
+      conv_meta: (w, c) => `${w} · ${c} 則`, current: '目前',
+      delete_confirm: n => `要刪掉這 ${n} 段對話嗎？刪掉就救不回來了。（做好的檔案不會被刪掉）`,
+      delete_failed: '沒刪成功，請再試一次。',
+      offline: '連不上小幫手，請稍後再試。',
+      pin_mismatch: '兩次輸入的密碼不一樣，請再確認一次。',
+      logout_confirm: '要登出嗎？下次打開小幫手要重新輸入密碼。',
+      pin_old_6: '請輸入目前的 6 位數密碼。', pin_new_6: '新密碼要是 6 位數字。',
+      pin_new_mismatch: '兩次輸入的新密碼不一樣。',
+      pin_changed: '密碼改好了。其他手機或電腦上的小幫手已經登出，要用新密碼重新登入。',
+      pin_format: '密碼要是 6 位數字。', invite_invalid: '這個邀請連結已經用過或失效了，請跟管理者要一個新的。',
+      wrong_pin: '密碼不對，請再試一次。', locked: '密碼錯太多次，請 15 分鐘後再試。',
+      old_pin_wrong: '目前的密碼不對。',
+    },
+  };
+  const T = (k, ...a) => {
+    const v = I18N[LANG][k] ?? I18N.en[k];
+    return typeof v === 'function' ? v(...a) : v;
+  };
+  document.documentElement.lang = LANG === 'zh-TW' ? 'zh-Hant' : 'en';
+  document.title = T('app');
+  $('appTitle').content = T('app');
+  document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = T(e.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-html]').forEach(e => { e.innerHTML = T(e.dataset.i18nHtml); }); // our own strings only
+  document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = T(e.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-title]').forEach(e => { e.title = T(e.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(e => { e.setAttribute('aria-label', T(e.dataset.i18nAria)); e.title = T(e.dataset.i18nAria); });
+  const log = $('log'), thread = $('thread'), busy = $('busy'), input = $('input'),
+        fileInput = $('fileInput'), sendBtn = $('sendBtn'), status = $('status'), notice = $('notice');
+  let last = -1, epoch = null, booted = false, fails = 0, picked = [];
+  let skills = [], skill = null, menuItems = [], menuIndex = 0;
+
+  const icon = id => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
+
+  async function api(url, opts = {}) {
+    const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), 'X-Key': KEY } });
+    if (r.status === 403) logout();
+    if (!r.ok) {
+      const e = new Error(r.status);
+      e.body = await r.json().catch(() => ({}));
+      throw e;
+    }
+    return r.json();
+  }
+
+  function fileUrl(name) {
+    return '/files/' + name.split('/').map(encodeURIComponent).join('/') + '?k=' + encodeURIComponent(KEY);
+  }
+
+  function when(ts) {
+    const d = new Date(ts * 1000), now = new Date();
+    const t = d.toLocaleTimeString(LANG, { hour: 'numeric', minute: '2-digit' });
+    if (d.toDateString() === now.toDateString()) return t;
+    const y = new Date(now); y.setDate(now.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return T('yesterday') + ' ' + t;
+    return d.toLocaleDateString(LANG, { month: 'numeric', day: 'numeric' }) + ' ' + t;
+  }
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text; // textContent: never parsed as HTML
+    return e;
+  }
+
+  function attachment(name) {
+    const ext = (name.split('.').pop() || '').toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
+      const a = el('a', 'photo');
+      a.href = fileUrl(name); a.target = '_blank'; a.setAttribute('aria-label', T('open_photo', name));
+      const img = new Image(); img.src = a.href + '&thumb=1'; img.alt = ''; img.loading = 'lazy'; // thumbnails in the chat; the original opens on tap
+      a.append(img);
+      return a;
+    }
+    const a = el('a', 'file');
+    a.href = fileUrl(name); a.target = '_blank';
+    a.innerHTML = `<span class="file__icon">${icon('i-file')}</span>`;
+    const txt = el('span', 'file__text');
+    txt.append(el('span', 'file__name', name.split('/').pop()), el('span', 'file__meta', (ext ? ext.toUpperCase() + ' · ' : '') + T('tap_open')));
+    a.append(txt);
+    return a;
+  }
+
+  function copyButton(text) {
+    const b = el('button', 'tool');
+    b.type = 'button';
+    const idle = icon('i-copy') + T('copy');
+    b.innerHTML = idle;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(text); } catch { return; }
+      b.innerHTML = icon('i-check') + T('copied'); b.dataset.done = '';
+      setTimeout(() => { b.innerHTML = idle; delete b.dataset.done; }, 1600);
+    });
+    return b;
+  }
+
+  // build the nodes for one message; ctx remembers the previous time (for time dividers)
+  function build(m, ctx, fresh) {
+    if (m.role === 'note') {
+      const d = el('div', 'divider', T('new_topic'));
+      if (fresh) d.classList.add('is-new');
+      return [d];
+    }
+    const nodes = [];
+    if (m.ts - ctx.lastTs > 15 * 60) nodes.push(el('div', 'divider time', when(m.ts)));
+    ctx.lastTs = m.ts;
+    const row = el('div', 'row ' + m.role);
+    if (fresh) row.classList.add('is-new');
+    if (m.skill) {
+      const t = el('div', 'tag');
+      t.innerHTML = icon('i-wand');
+      t.append(el('span', null, m.skill));
+      row.append(t);
+    }
+    if (m.text) row.append(el('div', 'bubble', m.text));
+    if (m.files && m.files.length) {
+      const box = el('div', 'attachments');
+      m.files.forEach(n => box.append(attachment(n)));
+      row.append(box);
+    }
+    if (m.role === 'bot' && m.text) {
+      const tools = el('div', 'tools');
+      tools.append(copyButton(m.text));
+      row.append(tools);
+    }
+    nodes.push(row);
+    return nodes;
+  }
+
+  const mainCtx = { lastTs: 0 };
+  function render(m) {
+    build(m, mainCtx, booted).forEach(n => thread.insertBefore(n, busy));
+  }
+
+  function setStatus(state) {
+    status.dataset.state = state;
+    status.textContent = T('status_' + state);
+  }
+
+  async function poll() {
+    try {
+      const j = await api('/api/messages?after=' + last);
+      fails = 0;
+      if (epoch !== null && j.epoch !== epoch) { // switched conversation (maybe on another device): redraw everything
+        epoch = j.epoch;
+        thread.querySelectorAll('.row:not(#busy), .divider').forEach(n => n.remove());
+        last = -1; mainCtx.lastTs = 0; booted = false;
+        return poll();
+      }
+      epoch = j.epoch;
+      const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
+      // a poll and the post-send fetch can return the same batch: skip ids already drawn
+      for (const m of j.messages) { if (m.id <= last) continue; render(m); last = m.id; }
+      $('empty').hidden = last >= 0;
+      $('newBtn').disabled = last < 0; // nothing said yet: it's already a new chat
+      const changed = busy.hidden === j.busy;
+      busy.hidden = !j.busy;
+      if (changed && j.busy) busy.classList.add('is-new');
+      setStatus(j.busy ? 'busy' : 'idle');
+      if (j.progress) {
+        const t = j.progress.elapsed, m = Math.floor(t / 60), sec = t % 60;
+        $('busyTitle').textContent = T('working_for', m, sec);
+        $('busyStep').textContent = j.progress.step || T('step_default');
+      }
+      if (!booted || ((j.messages.length || changed) && nearBottom)) log.scrollTop = log.scrollHeight;
+      booted = true;
+    } catch (e) {
+      if (++fails >= 2) setStatus('offline');
+    }
+  }
+
+  function updateSend() {
+    sendBtn.disabled = !input.value.trim() && !picked.length;
+  }
+
+  function showPicked() {
+    const box = $('picked');
+    box.replaceChildren();
+    if (skill) {
+      const c = el('span', 'chip');
+      c.innerHTML = icon('i-wand').replace('class="i"', 'class="i lead"');
+      c.append(el('span', null, skill.title));
+      const x = el('button');
+      x.type = 'button'; x.innerHTML = icon('i-x'); x.setAttribute('aria-label', T('skill_remove', skill.title));
+      x.addEventListener('click', () => { skill = null; showPicked(); });
+      c.append(x);
+      box.append(c);
+    }
+    picked.forEach((f, i) => {
+      const c = el('span', 'chip');
+      c.append(el('span', null, f.name));
+      const x = el('button');
+      x.type = 'button'; x.innerHTML = icon('i-x'); x.setAttribute('aria-label', T('file_remove', f.name));
+      x.addEventListener('click', () => { picked.splice(i, 1); showPicked(); });
+      c.append(x);
+      box.append(c);
+    });
+    box.hidden = !picked.length && !skill;
+    updateSend();
+  }
+
+  function showNotice(text) {
+    notice.textContent = text;
+    notice.hidden = !text;
+  }
+
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = input.scrollHeight + 'px';
+    updateSend();
+    const slash = input.value.match(/^\/(\S*)$/);
+    if (slash && skills.length) openMenu(slash[1]); else if (input.value) closeMenu();
+  });
+  const desktop = matchMedia('(hover: hover) and (pointer: fine)');
+  const hint = () => { // keyboard hint only on desktop and only when it fits
+    input.placeholder = T(desktop.matches && input.clientWidth > 420 ? 'input_ph_desk' : 'input_ph');
+  };
+  hint(); addEventListener('resize', hint);
+  input.addEventListener('keydown', e => {
+    if (!$('skillMenu').hidden && menuItems.length) {
+      const q = (input.value.match(/^\/(\S*)$/) || [, ''])[1];
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        menuIndex = (menuIndex + (e.key === 'ArrowDown' ? 1 : -1) + menuItems.length) % menuItems.length;
+        return openMenu(q);
+      }
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); return chooseSkill(menuItems[menuIndex]); }
+      if (e.key === 'Escape') { e.preventDefault(); return closeMenu(); }
+    }
+    // desktop (mouse): Enter sends, Shift+Enter is a new line; phones: Enter is a new line, tap Send.
+    // never send on the Enter that confirms an IME candidate (keyCode 229 is Safari's composition end)
+    if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+    if (e.metaKey || e.ctrlKey || (desktop.matches && !e.shiftKey)) { e.preventDefault(); $('form').requestSubmit(); }
+  });
+
+  function openMenu(query) {
+    const q = query.toLowerCase();
+    menuItems = skills.filter(s => !q || (s.title + s.name + s.hint).toLowerCase().includes(q));
+    if (!menuItems.length) return closeMenu();
+    menuIndex = Math.min(menuIndex, menuItems.length - 1);
+    const list = $('skillList');
+    list.replaceChildren();
+    menuItems.forEach((s, i) => {
+      const b = el('button', 'skill');
+      b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(i === menuIndex));
+      b.innerHTML = `<span class="skill__icon">${icon('i-wand')}</span>`;
+      const t = el('span', 'skill__text');
+      t.append(el('span', 'skill__title', s.title));
+      if (s.hint) t.append(el('span', 'skill__hint', s.hint));
+      b.append(t);
+      b.addEventListener('click', () => chooseSkill(s));
+      list.append(b);
+    });
+    $('skillMenu').hidden = false;
+    $('skillBtn').setAttribute('aria-expanded', 'true');
+  }
+
+  function closeMenu() {
+    $('skillMenu').hidden = true;
+    $('skillBtn').setAttribute('aria-expanded', 'false');
+    menuIndex = 0;
+  }
+
+  function chooseSkill(s) {
+    skill = s;
+    if (input.value.startsWith('/')) { input.value = ''; input.style.height = ''; }
+    closeMenu();
+    showPicked();
+    input.focus();
+  }
+
+  $('skillBtn').addEventListener('click', () => $('skillMenu').hidden ? openMenu('') : closeMenu());
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#skillMenu, #skillBtn, #input')) closeMenu();
+  });
+
+  fileInput.addEventListener('change', () => {
+    picked.push(...fileInput.files);
+    fileInput.value = '';
+    showPicked();
+  });
+
+  document.querySelectorAll('.idea').forEach(b => b.addEventListener('click', () => {
+    input.value = T(b.dataset.textKey);
+    input.dispatchEvent(new Event('input'));
+    if ('attach' in b.dataset) fileInput.click();
+    else { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+  }));
+
+  $('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const text = input.value.trim();
+    const files = picked.slice();
+    if (!text && !files.length) return;
+    showNotice('');
+    sendBtn.disabled = true;
+    sendBtn.textContent = T(files.length ? 'uploading' : 'sending');
+    try {
+      const names = [];
+      for (const f of files) {
+        names.push((await api('/api/upload?name=' + encodeURIComponent(f.name), { method: 'PUT', body: f })).name);
+      }
+      await api('/api/send', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, files: names, skill: skill && skill.name, lang: LANG }),
+      });
+      input.value = ''; input.style.height = ''; picked = []; skill = null; showPicked();
+      await poll();
+      log.scrollTop = log.scrollHeight;
+    } catch (err) {
+      showNotice(T(err.message === '413' ? 'too_large' : 'send_failed'));
+    } finally {
+      sendBtn.textContent = T('send');
+      updateSend();
+    }
+  });
+
+  $('newBtn').addEventListener('click', async () => {
+    if (!confirm(T('new_confirm'))) return;
+    try { await api('/api/new', { method: 'POST' }); poll(); }
+    catch (e) {
+      if (e.body && e.body.error === 'full') {
+        alert(T('full_alert'));
+        return openPast(true);
+      }
+      showNotice(T(e.message === '409' ? 'busy_new' : 'new_failed'));
+    }
+  });
+
+  // ---------- conversation list ----------
+  let selecting = false, pastFull = false;
+  const picked2 = new Set(); // ids checked in select mode
+
+  function setSelecting(on) {
+    selecting = on;
+    picked2.clear();
+    $('pastList').classList.toggle('selecting', on);
+    $('pastList').querySelectorAll('.conv').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    $('pastEdit').textContent = T(on ? 'cancel' : 'select');
+    $('delFoot').hidden = !on;
+    updateDel();
+  }
+  function updateDel() {
+    $('delBtn').disabled = !picked2.size;
+    $('delBtn').textContent = picked2.size ? T('delete_n', picked2.size) : T('delete_pick');
+  }
+
+  async function openPast(selectMode = false) {
+    $('past').hidden = false;
+    const list = $('pastList');
+    list.replaceChildren(el('p', 'past-empty', T('loading')));
+    try {
+      const { conversations, limit } = await api('/api/conversations');
+      pastFull = conversations.length >= limit;
+      list.replaceChildren();
+      const q = el('div');
+      q.id = 'pastQuota';
+      q.classList.toggle('is-full', pastFull);
+      const meter = el('div', 'meter'), bar = el('span');
+      bar.style.width = Math.min(100, conversations.length / limit * 100) + '%';
+      meter.append(bar);
+      q.append(el('span', null, pastFull
+        ? T('quota_full', conversations.length, limit)
+        : T('quota', conversations.length, limit)), meter);
+      list.append(q);
+      if (!conversations.length) {
+        list.append(el('p', 'past-empty', T('no_convs', limit)));
+      }
+      conversations.forEach(c => {
+        const b = el('button', 'conv');
+        b.type = 'button';
+        b.dataset.id = c.id;
+        const meta = el('span', 'conv__meta', T('conv_meta', when(c.ts), c.count));
+        if (c.current) {
+          b.classList.add('is-current');
+          meta.prepend(el('span', 'conv__badge', T('current')));
+        }
+        b.append(el('span', 'conv__title', c.title), meta);
+        b.addEventListener('click', () => {
+          if (!selecting) return openConv(c);
+          if (c.current) return;
+          const on = !picked2.has(c.id);
+          on ? picked2.add(c.id) : picked2.delete(c.id);
+          b.setAttribute('aria-pressed', String(on));
+          updateDel();
+        });
+        list.append(b);
+      });
+      $('pastEdit').hidden = !conversations.length;
+      setSelecting(selectMode && conversations.length > 0);
+      const cur = list.querySelector('.conv.is-current');
+      if (cur) cur.scrollIntoView({ block: 'center' });
+    } catch { list.replaceChildren(el('p', 'past-empty', T('load_failed'))); }
+    $('pastBack').focus();
+  }
+
+  $('pastEdit').addEventListener('click', () => setSelecting(!selecting));
+  $('delBtn').addEventListener('click', async () => {
+    const n = picked2.size;
+    if (!n || !confirm(T('delete_confirm', n))) return;
+    $('delBtn').disabled = true;
+    try {
+      await api('/api/conversations/delete', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [...picked2] }),
+      });
+    } catch { alert(T('delete_failed')); }
+    openPast();
+  });
+
+  async function openConv(c) {
+    if (c.current) { $('past').hidden = true; return; }
+    try {
+      await api(`/api/conversations/${encodeURIComponent(c.id)}/open`, { method: 'POST' });
+      $('past').hidden = true;
+      await poll();
+      log.scrollTop = log.scrollHeight;
+    } catch (e) {
+      alert(T(e.message === '409' ? 'busy_switch' : 'failed_retry'));
+    }
+  }
+
+  $('pastBtn').addEventListener('click', () => openPast());
+  $('pastBack').addEventListener('click', () => {
+    if (selecting) setSelecting(false);
+    else { $('past').hidden = true; $('pastBtn').focus(); }
+  });
+
+  // ---------- sign in / set PIN ----------
+  const setupCode = (location.hash.match(/^#setup=([\w-]+)$/) || [])[1];
+  let person = null; // who was picked on the sign-in screen {id, name}
+  async function showGate(mode) {
+    const setup = mode === 'setup';
+    $('gate').hidden = false;
+    $('gateError').hidden = true;
+    if (!setup && !person) return choosePerson();
+    $('people').hidden = true; $('gateForm').hidden = false;
+    $('switchBtn').hidden = setup;
+    $('gateHint').textContent = setup
+      ? T('setup_hint')
+      : T('pin_for', person.name);
+    $('pin').autocomplete = setup ? 'new-password' : 'current-password';
+    $('pin').placeholder = T(setup ? 'pin_set_ph' : 'pin_ph');
+    $('pin2').hidden = !setup;
+    $('gateBtn').textContent = T(setup ? 'finish_setup' : 'enter');
+    $('pin').focus();
+  }
+  async function choosePerson() {
+    $('gateForm').hidden = true;
+    $('gateHint').textContent = T('who');
+    const box = $('people');
+    box.replaceChildren(); box.hidden = false;
+    try {
+      const { people } = await (await fetch('/api/people')).json();
+      const saved = localStorage.getItem('helperUser');
+      const pick = p => { person = p; localStorage.setItem('helperUser', p.id); showGate('login'); };
+      const remembered = people.find(p => p.id === saved);
+      if (remembered || people.length === 1) return pick(remembered || people[0]);
+      if (!people.length) { $('gateHint').textContent = T('no_people'); return; }
+      const faces = ['#2e6b5a', '#b0553a', '#3d6a9e', '#7a5a9c', '#a07a1f', '#46808a'];
+      people.forEach(p => {
+        const b = el('button', 'person');
+        b.type = 'button';
+        const face = el('span', 'person__face', [...p.name.trim()][0]?.toUpperCase() || '?');
+        face.setAttribute('aria-hidden', 'true');
+        // a stable colour per account
+        face.style.setProperty('--face', faces[[...p.id].reduce((h, ch) => h * 31 + ch.charCodeAt(0) >>> 0, 7) % faces.length]);
+        b.append(face, el('span', 'person__name', p.name));
+        b.addEventListener('click', () => pick(p));
+        box.append(b);
+      });
+    } catch { $('gateHint').textContent = T('offline'); }
+  }
+  $('switchBtn').addEventListener('click', () => {
+    person = null; localStorage.removeItem('helperUser'); $('pin').value = ''; showGate('login');
+  });
+  function logout() {
+    KEY = '';
+    localStorage.removeItem('helperToken');
+    showGate('login');
+  }
+  $('gateForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const setup = !$('pin2').hidden, pin = $('pin').value.trim();
+    const fail = msg => { $('gateError').textContent = msg; $('gateError').hidden = false; };
+    if (!/^\d{6}$/.test(pin)) return fail(T('pin_format'));
+    if (setup && pin !== $('pin2').value.trim()) return fail(T('pin_mismatch'));
+    $('gateBtn').disabled = true;
+    try {
+      const r = await fetch(setup ? '/api/setup' : '/api/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(setup ? { invite: setupCode, pin } : { user: person.id, pin }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        if (setup && r.status === 403) { history.replaceState(null, '', '/'); }
+        return fail(T(j.error) || T('failed_retry'));
+      }
+      KEY = j.token;
+      localStorage.setItem('helperToken', KEY);
+      if (j.user) localStorage.setItem('helperUser', j.user);
+      history.replaceState(null, '', '/');
+      $('pin').value = ''; $('pin2').value = '';
+      $('gate').hidden = true;
+      startApp();
+    } catch { fail(T('offline')); }
+    finally { $('gateBtn').disabled = false; }
+  });
+
+  // ---------- change PIN ----------
+  const pinFail = msg => { $('pinError').textContent = msg; $('pinError').hidden = false; };
+  $('pinBtn').addEventListener('click', () => {
+    ['pinOld', 'pinNew', 'pinNew2'].forEach(id => { $(id).value = ''; });
+    $('pinError').hidden = true;
+    $('pinDlg').showModal();
+  });
+  $('pinCancel').addEventListener('click', () => $('pinDlg').close());
+  $('logoutBtn').addEventListener('click', async () => {
+    if (!confirm(T('logout_confirm'))) return;
+    try { await api('/api/logout', { method: 'POST' }); } catch {}
+    localStorage.removeItem('helperToken');
+    location.reload(); // reload so nothing from this chat stays on screen
+  });
+  $('pinForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const old = $('pinOld').value.trim(), nw = $('pinNew').value.trim();
+    if (!/^\d{6}$/.test(old)) return pinFail(T('pin_old_6'));
+    if (!/^\d{6}$/.test(nw)) return pinFail(T('pin_new_6'));
+    if (nw !== $('pinNew2').value.trim()) return pinFail(T('pin_new_mismatch'));
+    $('pinSave').disabled = true;
+    try {
+      const r = await fetch('/api/pin', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Key': KEY },
+        body: JSON.stringify({ old, new: nw }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return pinFail(T(j.error) || T('failed_retry'));
+      KEY = j.token;
+      localStorage.setItem('helperToken', KEY);
+      $('pinDlg').close();
+      alert(T('pin_changed'));
+    } catch { pinFail(T('offline')); }
+    finally { $('pinSave').disabled = false; }
+  });
+
+  function startApp() {
+    api('/api/me').then(j => {
+      $('hi').textContent = T('hi', j.name);
+      $('pinDlgTitle').textContent = T('account_of', j.name);
+    }).catch(() => {});
+    api('/api/skills?lang=' + LANG).then(j => { skills = j.skills; $('skillBtn').hidden = !skills.length; }).catch(() => {});
+    poll();
+  }
+
+  // ponytail: poll every 3 s; no push notifications, add Web Push if needed
+  setInterval(() => { if (KEY && !document.hidden) poll(); }, 3000);
+  document.addEventListener('visibilitychange', () => { if (KEY && !document.hidden) poll(); });
+  if (setupCode) showGate('setup');
+  else if (!KEY) showGate('login');
+  else startApp();
+</script>
+</body>
+</html>

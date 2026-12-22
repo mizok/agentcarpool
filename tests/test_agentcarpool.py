@@ -1,0 +1,193 @@
+"""End-to-end tests: a real server process with a fake agent. Run: python3 -m unittest -v"""
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+FAKE = Path(__file__).resolve().parent / "fake_codex.py"
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class AgentCarpoolTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.data = Path(cls.tmp.name)
+        cls.log = cls.data / "codex-calls.log"
+        cls.port = free_port()
+        cls.env = {**os.environ, "AGENTCARPOOL_DATA": str(cls.data), "PORT": str(cls.port),
+                   "CODEX_BIN": str(FAKE), "FAKE_CODEX_LOG": str(cls.log), "PUBLIC_URL": "http://x"}
+        FAKE.chmod(0o755)
+        cls.proc = subprocess.Popen([sys.executable, str(REPO / "server.py")], env=cls.env,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{cls.port}/icon.png")
+                break
+            except OSError:
+                time.sleep(0.1)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.proc.terminate()
+        cls.proc.wait()
+        cls.tmp.cleanup()
+
+    # ---------- helpers ----------
+
+    def call(self, method, path, body=None, token=None, raw=None):
+        data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, method=method)
+        req.add_header("Content-Type", "application/json")
+        if token:
+            req.add_header("X-Key", token)
+        try:
+            with urllib.request.urlopen(req) as r:
+                b = r.read()
+                return r.status, (json.loads(b) if r.headers.get_content_type() == "application/json" else b)
+        except urllib.error.HTTPError as e:
+            b = e.read()
+            try:
+                return e.code, json.loads(b)
+            except ValueError:
+                return e.code, b
+
+    def invite(self, uid, name=None, lang="en"):
+        out = subprocess.run([sys.executable, str(REPO / "server.py"), "invite", uid, name or uid.title(), "--lang", lang],
+                             env=self.env, capture_output=True, text=True, check=True).stdout
+        return out.strip().rsplit("t=", 1)[1]
+
+    def join(self, uid, pin="246810", lang="en"):
+        code, j = self.call("POST", "/api/setup", {"invite": self.invite(uid, lang=lang), "pin": pin})
+        self.assertEqual(code, 200, j)
+        return j["token"]
+
+    def say(self, token, text, **extra):
+        self.assertEqual(self.call("POST", "/api/send", {"text": text, **extra}, token)[0], 200)
+        for _ in range(100):
+            j = self.call("GET", "/api/messages?after=-1", token=token)[1]
+            if not j["busy"]:
+                return j
+            time.sleep(0.05)
+        self.fail("agent never finished")
+
+    def texts(self, token):
+        return [m["text"] for m in self.call("GET", "/api/messages?after=-1", token=token)[1]["messages"]]
+
+    # ---------- tests ----------
+
+    def test_invite_setup_and_sign_in(self):
+        t = self.invite("ann", "Ann")
+        self.assertEqual(self.call("POST", "/api/setup", {"invite": t, "pin": "12ab"}), (400, {"error": "pin_format"}))
+        code, j = self.call("POST", "/api/setup", {"invite": t, "pin": "135790"})
+        self.assertEqual(code, 200)
+        self.assertEqual(self.call("GET", "/api/me", token=j["token"])[1], {"name": "Ann"})
+        self.assertEqual(self.call("POST", "/api/setup", {"invite": t, "pin": "111111"}), (403, {"error": "invite_invalid"}))
+        self.assertIn({"id": "ann", "name": "Ann"}, self.call("GET", "/api/people")[1]["people"])
+        self.assertEqual(self.call("POST", "/api/login", {"user": "ann", "pin": "000000"})[0], 401)
+        self.assertEqual(self.call("POST", "/api/login", {"user": "ann", "pin": "135790"})[0], 200)
+        self.assertEqual(self.call("GET", "/api/me", token="nope")[0], 403)
+        cfg = (self.data / "users.json").read_text()
+        self.assertNotIn("135790", cfg)
+        self.assertNotIn(j["token"], cfg)
+
+    def test_lockout_is_per_account(self):
+        self.join("lock1", "222222")
+        self.join("lock2", "222222")  # same PIN as someone else is fine
+        for _ in range(10):
+            self.call("POST", "/api/login", {"user": "lock1", "pin": "000000"})
+        self.assertEqual(self.call("POST", "/api/login", {"user": "lock1", "pin": "222222"}), (429, {"error": "locked"}))
+        self.assertEqual(self.call("POST", "/api/login", {"user": "lock2", "pin": "222222"})[0], 200)
+
+    def test_people_are_isolated(self):
+        a, b = self.join("iso_a"), self.join("iso_b")
+        self.say(a, "secret from a MAKEFILE")
+        self.assertEqual(self.texts(b), [])
+        self.assertEqual(self.call("GET", "/files/made.txt", token=b)[0], 404)
+        self.assertEqual(self.call("GET", "/files/made.txt", token=a)[0], 200)
+        self.assertEqual(self.call("GET", "/files/..%2F..%2F..%2Fusers.json", token=a)[0], 404)
+        self.assertEqual(self.call("GET", "/api/conversations", token=b)[1]["conversations"], [])
+
+    def test_results_scratch_and_generated_images(self):
+        t = self.join("files")
+        j = self.say(t, "please MAKEFILE and MAKEIMG")
+        self.assertEqual(j["messages"][-1]["files"], ["made.txt"])  # hidden scratch work is not a result
+        gen = self.data / "codex-home" / "generated_images"
+        self.assertEqual(list(gen.iterdir()) if gen.exists() else [], [])
+        self.assertTrue(list((self.data / "users/files/workspace/tmp/generated").glob("*/img.png")))
+        code, j = self.call("PUT", "/api/upload?name=.hidden", token=t, raw=b"x")
+        self.assertEqual((code, j["name"]), (200, "_.hidden"))
+
+    def test_each_conversation_is_its_own_agent_thread(self):
+        t = self.join("conv")
+        self.say(t, "first")
+        self.say(t, "second")
+        calls = self.log.read_text().splitlines()
+        self.assertTrue(calls[-1].startswith("exec resume "))
+        first_thread = calls[-1].split()[2]
+        self.assertEqual(self.call("POST", "/api/new", token=t)[0], 200)
+        self.assertEqual(self.texts(t), [])
+        self.assertEqual(self.call("POST", "/api/new", token=t)[0], 200)  # already blank: no-op
+        self.say(t, "other topic")
+        self.assertFalse(self.log.read_text().splitlines()[-1].startswith("exec resume"))
+        convs = self.call("GET", "/api/conversations", token=t)[1]["conversations"]
+        self.assertEqual([c["title"] for c in convs], ["other topic", "first"])
+        self.assertEqual(self.call("POST", f"/api/conversations/{convs[1]['id']}/open", token=t)[0], 200)
+        self.say(t, "back again")
+        self.assertIn(f"exec resume {first_thread} ", self.log.read_text().splitlines()[-1] + " ")
+
+    def test_delete_and_quota(self):
+        t = self.join("quota")
+        self.say(t, "keep me")
+        current = self.call("GET", "/api/conversations", token=t)[1]["conversations"][0]["id"]
+        self.call("POST", "/api/conversations/delete", {"ids": [current]}, t)
+        self.assertEqual(len(self.call("GET", "/api/conversations", token=t)[1]["conversations"]), 1)  # open one survives
+        for i in range(19):
+            self.assertEqual(self.call("POST", "/api/new", token=t)[0], 200)
+            self.say(t, f"chat {i}")
+        self.assertEqual(self.call("POST", "/api/new", token=t), (409, {"error": "full"}))
+        old = self.call("GET", "/api/conversations", token=t)[1]["conversations"][-1]
+        thread = json.loads((self.data / "users/quota/convs" / f"{old['id']}.json").read_text())["thread"]
+        session = self.data / "codex-home/sessions/2026" / f"rollout-x-{thread}.jsonl"
+        session.parent.mkdir(parents=True, exist_ok=True)
+        session.write_text("{}")
+        self.call("POST", "/api/conversations/delete", {"ids": [old["id"], "../../users"]}, t)
+        self.assertFalse(session.exists())
+        self.assertEqual(self.call("POST", "/api/new", token=t)[0], 200)
+
+    def test_change_pin_and_sign_out(self):
+        t = self.join("pin", "246810")
+        other = self.call("POST", "/api/login", {"user": "pin", "pin": "246810"})[1]["token"]
+        self.assertEqual(self.call("POST", "/api/pin", {"old": "111111", "new": "135790"}, t), (400, {"error": "old_pin_wrong"}))
+        code, j = self.call("POST", "/api/pin", {"old": "246810", "new": "135790"}, t)
+        self.assertEqual(code, 200)
+        self.assertEqual(self.call("GET", "/api/me", token=other)[0], 403)
+        self.assertEqual(self.call("GET", "/api/me", token=t)[0], 403)
+        self.assertEqual(self.call("GET", "/api/me", token=j["token"])[0], 200)
+        self.assertEqual(self.call("POST", "/api/logout", token=j["token"])[0], 200)
+        self.assertEqual(self.call("GET", "/api/me", token=j["token"])[0], 403)
+
+    def test_agent_language_follows_account(self):
+        self.join("zh", lang="zh-TW")
+        agents = (self.data / "users/zh/workspace/AGENTS.md").read_text()
+        self.assertIn("繁體中文", agents)
+        t = self.join("en_user")
+        self.assertIn("personal assistant", (self.data / "users/en_user/workspace/AGENTS.md").read_text())
+        self.assertEqual(self.call("POST", "/api/send", {"text": " "}, t), (400, {"error": "empty"}))
+
+
+if __name__ == "__main__":
+    unittest.main()
