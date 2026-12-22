@@ -344,6 +344,8 @@
     padding: calc(8px + env(safe-area-inset-top)) 8px 8px 12px; background: linear-gradient(rgb(0 0 0 / .55), transparent);
   }
   .lightbox .ghost { color: #fff; text-decoration: none; }
+  #lbOpen { min-height: 40px; padding: 0 14px; border: 1px solid rgb(255 255 255 / .55); border-radius: 20px; background: rgb(0 0 0 / .25); }
+  #lbOpen:active { background: rgb(255 255 255 / .15); }
   /* people (owner only) */
   #membersDlg { width: min(440px, calc(100% - 32px)); max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; }
   #memberList { display: flex; flex-direction: column; gap: 8px; }
@@ -647,7 +649,6 @@
 </dialog>
 
 <dialog tabindex="-1" id="lightbox" class="dlg lightbox">
-  <img id="lbImg" alt="">
   <div class="lightbox__bar">
     <a id="lbOpen" class="ghost" target="_blank" rel="noopener"><svg class="i"><use href="#i-file"/></svg><span data-i18n="open_original"></span></a>
     <button id="lbClose" class="ghost icon-btn" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
@@ -937,8 +938,10 @@
 
   // shows the thumbnail at once, then swaps in the original when it has loaded
   function openLightbox(url, name) {
-    const img = $('lbImg');
-    img.src = url + '&thumb=1'; img.alt = name;
+    const img = new Image();
+    img.id = 'lbImg'; img.src = url + '&thumb=1'; img.alt = name;
+    ($('lbImg') || {}).remove?.();
+    $('lightbox').prepend(img);
     const full = new Image();
     full.onload = () => { if (img.alt === name) img.src = url; };
     full.src = url;
