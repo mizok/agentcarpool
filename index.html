@@ -172,6 +172,35 @@
   .choice[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
   .choice[aria-pressed="true"]::before { opacity: 1; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat; border-color: var(--accent); }
   .choices__send { flex-basis: 100%; display: flex; }
+  /* a form the helper sent (```form block): asks several things at once */
+  .form-card { display: flex; flex-direction: column; gap: 14px; width: min(100%, 420px); margin-top: 8px; padding: 16px;
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 18px; background: var(--surface); }
+  .form-card h4 { margin: 0; font-size: 16px; font-weight: 600; }
+  .form-card__field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .form-card__label { font-size: 14px; font-weight: 500; }
+  .form-card__label small { margin-left: 6px; font-weight: 400; color: var(--muted); }
+  .form-card input:not([type=range]):not([type=color]), .form-card textarea {
+    width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
+    color: var(--text); font: inherit; font-size: 16px; }
+  .form-card textarea { min-height: 84px; resize: vertical; }
+  .form-card input:focus, .form-card textarea:focus { outline: none; border-color: var(--accent); }
+  .form-card__range { display: flex; align-items: center; gap: 12px; }
+  .form-card__range input { flex: 1; accent-color: var(--accent); }
+  .form-card__range output { min-width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .form-card__color { display: flex; align-items: center; gap: 10px; }
+  .form-card__color input { width: 52px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: none; }
+  .form-card__color span { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .form-card .choices { margin-top: 0; }
+  .form-card .choices[data-single] .choice::before { border-radius: 50%; }  /* pick one: round, like a radio button */
+  .form-card__go { height: 46px; border: 0; border-radius: 23px; background: var(--accent); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+  .form-card__go:disabled { opacity: .5; }
+  .form-card__err { margin: -4px 0 0; color: var(--danger); font-size: 14px; }
+  /* picture options ([[files/a.png=Label|...]]) */
+  .choice--img { display: inline-flex; flex-direction: column; align-items: stretch; gap: 6px; width: calc(50% - 4px); padding: 6px 6px 8px;
+    border-radius: 16px; text-align: center; }
+  .choice--img img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 11px; background: var(--line); }
+  .choice--img[aria-pressed]::before { position: absolute; margin: 6px; background-color: var(--surface); }
+  .choice--img { position: relative; }
   .choices__send button { min-height: 40px; padding: 6px 20px; border: 0; border-radius: 20px; background: var(--accent); color: #fff;
     font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
   .choices__send button:disabled { opacity: .4; cursor: default; }
@@ -851,7 +880,7 @@
       member_id_ph: 'e.g. grandma', member_id_hint: 'Lowercase letters, digits, - and _, starting with a letter. Only used behind the scenes.',
       make_invite: 'Make invite link', invite_for: n => `Invite link for ${n}`,
       invite_note: 'Send it to them. It works once: they open it and choose their own PIN.', share: 'Share', done: 'Done',
-      bad_id: 'The account ID can only use lowercase letters, digits, - and _, starting with a letter.', taken: 'That account ID is already taken.', paused: t => `Lots of people are using it right now, so it's taking a break. Try again after ${t}.`, code: 'Code', choices: 'Quick replies', send_choices: 'Send', list_sep: ', ',
+      bad_id: 'The account ID can only use lowercase letters, digits, - and _, starting with a letter.', taken: 'That account ID is already taken.', paused: t => `Lots of people are using it right now, so it's taking a break. Try again after ${t}.`, code: 'Code', choices: 'Quick replies', send_choices: 'Send', list_sep: ', ', optional: 'optional', form_missing: s => `Still to fill in: ${s}`, form_colon: ': ',
       skill_remove: t => `Don't use “${t}”`, file_remove: n => `Remove ${n}`,
       too_large: 'That file is too big. Try a smaller one.',
       send_failed: "Didn't send. The connection seems shaky. Your text is still here; just press Send again.",
@@ -939,7 +968,7 @@
       member_id_ph: '例如：grandma', member_id_hint: '英文小寫開頭，後面可以接小寫英文、數字、- 和 _。只在背後使用，對方看不到。',
       make_invite: '產生邀請連結', invite_for: n => `給 ${n} 的邀請連結`,
       invite_note: '傳給對方就好。這個連結只能用一次，對方打開後自己設定密碼。', share: '分享', done: '完成',
-      bad_id: '帳號代號只能用英文小寫開頭，後面接小寫英文、數字、- 和 _。', taken: '這個帳號代號已經有人用了。', paused: t => `現在大家用得比較多，卡噗先休息一下，${t} 之後再來。`, code: '程式碼', choices: '可以直接點的回覆', send_choices: '送出', list_sep: '、',
+      bad_id: '帳號代號只能用英文小寫開頭，後面接小寫英文、數字、- 和 _。', taken: '這個帳號代號已經有人用了。', paused: t => `現在大家用得比較多，卡噗先休息一下，${t} 之後再來。`, code: '程式碼', choices: '可以直接點的回覆', send_choices: '送出', list_sep: '、', optional: '可不填', form_missing: s => `還沒填：${s}`, form_colon: '：',
       skill_remove: t => `不用「${t}」`, file_remove: n => `移除 ${n}`,
       too_large: '檔案太大了，換小一點的檔案再試一次。',
       send_failed: '沒送出去，網路好像不太穩。你打的字還在，再按一次「送出」就好。',
@@ -1234,15 +1263,104 @@
     const m = text.match(/\n?\[\[(\+?)([^\[\]\n]+)\]\]\s*$/);
     if (!m) return [text, [], false];
     const multi = !!m[1];
-    const opts = m[2].split(/[|｜]/).map(o => o.trim()).filter(o => o && o.length <= 60).slice(0, multi ? 8 : 4);
+    const opts = m[2].split(/[|｜]/).map(o => o.trim()).filter(Boolean).map(o => {
+      const im = o.match(/^files\/([^=]+?\.(?:png|jpe?g|gif|webp))\s*=\s*(.+)$/i);  // a picture option: files/x.png=Label
+      return im ? { label: im[2].trim(), img: im[1].trim() } : { label: o };
+    }).filter(o => o.label.length <= 60).slice(0, multi ? 8 : 4);
     return [text.slice(0, m.index).trimEnd(), opts, multi];
+  }
+  // ```form {"title": .., "fields": [{"label": .., "type": ..}]} ``` — see AGENTS.*.md. Anything unexpected: shown as code.
+  const FIELD_TYPES = new Set(['text', 'textarea', 'number', 'range', 'date', 'time', 'color', 'choice', 'multi']);
+  function splitForm(text) {
+    const m = [...text.matchAll(/(^|\n)\s*```form\s*\n([\s\S]*?)\n\s*```[ \t]*(?=\n|$)/g)].pop();
+    if (!m) return [text, null];
+    let f;
+    try { f = JSON.parse(m[2]); } catch { return [text, null]; }
+    const str = (v, n) => typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : '';
+    const fields = (Array.isArray(f?.fields) ? f.fields : []).slice(0, 12).map(x => ({
+      label: str(x?.label, 40), type: FIELD_TYPES.has(x?.type) ? x.type : 'text', optional: !!x?.optional,
+      placeholder: str(x?.placeholder, 60), unit: str(x?.unit, 8),
+      options: (Array.isArray(x?.options) ? x.options : []).map(o => str(o, 60)).filter(Boolean).slice(0, 8),
+      min: Number.isFinite(x?.min) ? x.min : undefined, max: Number.isFinite(x?.max) ? x.max : undefined,
+      step: Number.isFinite(x?.step) ? x.step : undefined, value: x?.value,
+    })).filter(x => x.label && (!['choice', 'multi'].includes(x.type) || x.options.length));
+    if (!fields.length) return [text, null];
+    return [(text.slice(0, m.index) + text.slice(m.index + m[0].length)).trim(), { title: str(f.title, 60), submit: str(f.submit, 20), fields }];
+  }
+  function formCard(f) {
+    const form = el('form', 'form-card');
+    form.noValidate = true;
+    if (f.title) form.append(el('h4', '', f.title));
+    const read = [];  // per field: () => its answer ('' when blank)
+    f.fields.forEach((x, n) => {
+      const id = `f${Date.now().toString(36)}${n}`;
+      const wrap = el('div', 'form-card__field');
+      const lab = el('label', 'form-card__label', x.label); lab.htmlFor = id;
+      if (x.optional) lab.append(el('small', '', T('optional')));
+      wrap.append(lab);
+      if (x.type === 'choice' || x.type === 'multi') {
+        lab.removeAttribute('for');
+        const box = el('div', 'choices'), picked = new Set();
+        box.setAttribute('role', 'group'); box.setAttribute('aria-label', x.label);
+        if (x.type === 'choice') box.dataset.single = '';
+        x.options.forEach(o => {
+          const b = el('button', 'choice', o);
+          b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+          b.addEventListener('click', () => {
+            if (x.type === 'choice') { picked.clear(); box.querySelectorAll('.choice').forEach(c => c.setAttribute('aria-pressed', 'false')); }
+            picked.has(o) ? picked.delete(o) : picked.add(o);
+            b.setAttribute('aria-pressed', String(picked.has(o)));
+          });
+          box.append(b);
+        });
+        wrap.append(box);
+        read.push(() => x.options.filter(o => picked.has(o)).join(T('list_sep')));
+      } else if (x.type === 'range') {
+        const row = el('div', 'form-card__range'), inp = el('input'), out = el('output');
+        inp.type = 'range'; inp.id = id;
+        inp.min = x.min ?? 0; inp.max = x.max ?? 100; inp.step = x.step ?? 1;
+        inp.value = Number.isFinite(x.value) ? x.value : (Number(inp.min) + Number(inp.max)) / 2;
+        const show = () => { out.textContent = inp.value + (x.unit ? ' ' + x.unit : ''); };
+        inp.addEventListener('input', show); show();
+        row.append(inp, out); wrap.append(row);
+        read.push(() => out.textContent);
+      } else if (x.type === 'color') {
+        const row = el('div', 'form-card__color'), inp = el('input'), hex = el('span');
+        inp.type = 'color'; inp.id = id; inp.value = /^#[0-9a-f]{6}$/i.test(x.value) ? x.value : '#e8a0b4';
+        const show = () => { hex.textContent = inp.value.toUpperCase(); };
+        inp.addEventListener('input', show); show();
+        row.append(inp, hex); wrap.append(row);
+        read.push(() => inp.value.toUpperCase());
+      } else {
+        const inp = el(x.type === 'textarea' ? 'textarea' : 'input');
+        if (x.type !== 'textarea') inp.type = x.type;
+        if (x.type === 'number') { inp.inputMode = 'decimal'; if (x.min != null) inp.min = x.min; if (x.max != null) inp.max = x.max; if (x.step != null) inp.step = x.step; }
+        inp.id = id; inp.placeholder = x.placeholder;
+        if (typeof x.value === 'string' || Number.isFinite(x.value)) inp.value = x.value;
+        wrap.append(inp);
+        read.push(() => inp.value.trim() ? inp.value.trim() + (x.type === 'number' && x.unit ? ' ' + x.unit : '') : '');
+      }
+      form.append(wrap);
+    });
+    const err = el('p', 'form-card__err'); err.setAttribute('role', 'alert'); err.hidden = true;
+    const go = el('button', 'form-card__go', f.submit || T('send_choices')); go.type = 'submit';
+    form.append(err, go);
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const answers = f.fields.map((x, n) => [x, read[n]()]);
+      const missing = answers.filter(([x, v]) => !v && !x.optional).map(([x]) => x.label);
+      err.hidden = !missing.length;
+      if (missing.length) { err.textContent = T('form_missing', missing.join(T('list_sep'))); return; }
+      sendChoice(answers.filter(([, v]) => v).map(([x, v]) => x.label + T('form_colon') + v).join('\n'), form);
+    });
+    return form;
   }
   const sendError = err => err.body?.error === 'paused' ? T('paused', when(err.body.until))
     : err.body?.error === 'space_full' ? T('space_full', err.body.quota_mb)
     : T(err.message === '413' ? 'too_large' : 'send_failed');
   // sends just that line; whatever is being typed in the box stays put
   async function sendChoice(text, box) {
-    const btns = box.querySelectorAll('button');
+    const btns = box.querySelectorAll('button, input, textarea');
     btns.forEach(b => { b.disabled = true; });
     showNotice('');
     try {
@@ -1289,22 +1407,28 @@
       t.append(el('span', null, m.skill));
       row.append(t);
     }
-    let text = m.text, choices = [], multi = false;
+    let text = m.text, choices = [], multi = false, form = null;
     if (m.role === 'bot' && text) [text, choices, multi] = splitChoices(text);
+    if (m.role === 'bot' && text) [text, form] = splitForm(text);
+    const pics = new Set(choices.filter(c => c.img).map(c => c.img));  // shown as options, not again as attachments
     if (text && m.role === 'bot') { const b = el('div', 'bubble md'); b.append(md(text)); row.append(b); }
     else if (text) row.append(el('div', 'bubble', text));
-    if (m.files && m.files.length) {
+    const files = (m.files || []).filter(n => !pics.has(n));
+    if (files.length) {
       const box = el('div', 'attachments');
-      m.files.forEach(n => box.append(attachment(n)));
+      files.forEach(n => box.append(attachment(n)));
       row.append(box);
     }
+    if (form) row.append(formCard(form));
     if (choices.length) {
       const box = el('div', 'choices');
       box.setAttribute('role', 'group'); box.setAttribute('aria-label', T('choices'));
       const chosen = new Set(), go = el('button', '', T('send_choices'));
-      choices.forEach(c => {
-        const b = el('button', 'choice', c);
+      choices.forEach(({ label: c, img }) => {
+        const b = el('button', 'choice' + (img ? ' choice--img' : ''));
         b.type = 'button';
+        if (img) { const i = new Image(); i.src = fileUrl(img) + '&thumb=1'; i.alt = ''; i.loading = 'lazy'; b.append(i); }
+        b.append(el('span', '', c));
         if (multi) {
           b.setAttribute('aria-pressed', 'false');
           b.addEventListener('click', () => {
@@ -1317,7 +1441,7 @@
       });
       if (multi) {  // sent in the order they were offered
         go.type = 'button'; go.disabled = true;
-        go.addEventListener('click', () => sendChoice(choices.filter(c => chosen.has(c)).join(T('list_sep')), box));
+        go.addEventListener('click', () => sendChoice(choices.map(c => c.label).filter(c => chosen.has(c)).join(T('list_sep')), box));
         const wrap = el('div', 'choices__send'); wrap.append(go); box.append(wrap);
       }
       row.append(box);
@@ -1368,7 +1492,7 @@
       for (const m of j.messages) { if (m.id <= last) continue; render(m); last = m.id; }
       // quick replies only make sense under the latest reply
       const lastRow = [...thread.querySelectorAll('.row:not(#busy)')].pop();
-      thread.querySelectorAll('.choices').forEach(c => { if (c.parentElement !== lastRow || j.busy) c.remove(); });
+      thread.querySelectorAll('.row > .choices, .form-card').forEach(c => { if (c.parentElement !== lastRow || j.busy) c.remove(); });
       $('empty').hidden = last >= 0;
       $('newBtn').disabled = last < 0; // nothing said yet: it's already a new chat
       const changed = busy.hidden === j.busy;
