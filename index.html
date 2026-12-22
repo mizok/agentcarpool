@@ -1054,6 +1054,16 @@
     status.textContent = T('status_' + state);
   }
 
+  let busyStart = 0, shownSecs = -1;
+  function showElapsed() {
+    if (busy.hidden || !busyStart) { shownSecs = -1; return; }
+    const t = Math.max(0, Math.floor((Date.now() - busyStart) / 1000));
+    if (t === shownSecs) return;
+    shownSecs = t;
+    $('busyTitle').textContent = T('working_for', Math.floor(t / 60), t % 60);
+  }
+  setInterval(showElapsed, 250); // 4× a second so the count never skips a number
+
   async function poll() {
     try {
       const j = await api('/api/messages?after=' + last);
@@ -1081,8 +1091,8 @@
       if (changed && booted) refreshPast();
       setStatus(j.busy ? 'busy' : 'idle');
       if (j.progress) {
-        const t = j.progress.elapsed, m = Math.floor(t / 60), sec = t % 60;
-        $('busyTitle').textContent = T('working_for', m, sec);
+        busyStart = Date.now() - j.progress.elapsed * 1000; // the server's clock; the page only ticks between polls
+        showElapsed();
         $('busyStep').textContent = j.progress.step || T('step_default');
       }
       if (!booted || ((j.messages.length || changed) && nearBottom)) log.scrollTop = log.scrollHeight;
