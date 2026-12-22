@@ -34,6 +34,8 @@ The name says it: your AI tool is running anyway, so let the people around you r
 4. Agentcarpool shows "Working". They can leave and check back later
 5. Finished files appear in the chat; one tap opens or downloads them
 
+When Agentcarpool needs them to choose, it shows buttons, sample pictures or a short form to tap through. To change a picture, they open it and circle the part with a finger; to reply to one part of an answer, they select it and quote it.
+
 Nothing to install. Any browser works: phone, tablet or computer.
 
 ## Teaching Agentcarpool

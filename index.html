@@ -394,6 +394,15 @@
   .lightbox .ghost { color: #fff; text-decoration: none; }
   #lbOpen { min-height: 40px; padding: 0 14px; border: 1px solid rgb(255 255 255 / .55); border-radius: 20px; background: rgb(0 0 0 / .25); }
   #lbOpen:active { background: rgb(255 255 255 / .15); }
+  .lightbox__bar > div { display: flex; gap: 8px; align-items: center; }
+  .lb-pill { min-height: 40px; padding: 0 14px; border: 1px solid rgb(255 255 255 / .55); border-radius: 20px; background: rgb(0 0 0 / .25);
+    color: #fff; font: inherit; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .lb-pill svg.i { width: 18px; height: 18px; }
+  .lb-pill--go { border-color: #fff; background: #fff; color: #111; font-weight: 600; }
+  .lb-pill:disabled { opacity: .45; }
+  #lbCanvas { position: absolute; touch-action: none; cursor: crosshair; }
+  .lb-hint { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0;
+    padding: 8px 14px; border-radius: 16px; background: rgb(0 0 0 / .6); font-size: 14px; white-space: nowrap; pointer-events: none; }
   /* people (owner only) */
   #membersDlg { width: min(440px, calc(100% - 32px)); max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; }
   #memberList { display: flex; flex-direction: column; gap: 8px; }
@@ -762,10 +771,22 @@
 </dialog>
 
 <dialog tabindex="-1" id="lightbox" class="dlg lightbox">
-  <div class="lightbox__bar">
-    <a id="lbOpen" class="ghost" target="_blank" rel="noopener"><svg class="i"><use href="#i-file"/></svg><span data-i18n="open_original"></span></a>
+  <div class="lightbox__bar" id="lbBar">
+    <div>
+      <a id="lbOpen" class="ghost" target="_blank" rel="noopener"><svg class="i"><use href="#i-file"/></svg><span data-i18n="open_original"></span></a>
+      <button id="lbMark" class="lb-pill" type="button"><svg class="i"><use href="#i-pen"/></svg><span data-i18n="mark"></span></button>
+    </div>
     <button id="lbClose" class="ghost icon-btn" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
   </div>
+  <div class="lightbox__bar" id="lbMarkBar" hidden>
+    <div>
+      <button id="lbMarkCancel" class="lb-pill" type="button" data-i18n="cancel"></button>
+      <button id="lbMarkUndo" class="lb-pill" type="button" data-i18n="mark_undo"></button>
+    </div>
+    <button id="lbMarkDone" class="lb-pill lb-pill--go" type="button" data-i18n="mark_done"></button>
+  </div>
+  <canvas id="lbCanvas" hidden></canvas>
+  <p class="lb-hint" id="lbHint" hidden data-i18n="mark_hint"></p>
 </dialog>
 
 <dialog tabindex="-1" id="promptDlg" class="dlg" aria-labelledby="promptTitle">
@@ -892,7 +913,7 @@
       member_id_ph: 'e.g. grandma', member_id_hint: 'Lowercase letters, digits, - and _, starting with a letter. Only used behind the scenes.',
       make_invite: 'Make invite link', invite_for: n => `Invite link for ${n}`,
       invite_note: 'Send it to them. It works once: they open it and choose their own PIN.', share: 'Share', done: 'Done',
-      bad_id: 'The account ID can only use lowercase letters, digits, - and _, starting with a letter.', taken: 'That account ID is already taken.', paused: t => `Lots of people are using it right now, so it's taking a break. Try again after ${t}.`, code: 'Code', choices: 'Quick replies', send_choices: 'Send', list_sep: ', ', quote: 'Quote', quote_remove: 'Remove quote', optional: 'optional', form_missing: s => `Still to fill in: ${s}`, form_colon: ': ',
+      bad_id: 'The account ID can only use lowercase letters, digits, - and _, starting with a letter.', taken: 'That account ID is already taken.', paused: t => `Lots of people are using it right now, so it's taking a break. Try again after ${t}.`, code: 'Code', choices: 'Quick replies', send_choices: 'Send', list_sep: ', ', mark: 'Mark what to change', mark_undo: 'Undo', mark_done: 'Done', mark_hint: 'Draw around what to change', mark_suffix: '-marked', mark_text: 'Please change the parts I circled: ', quote: 'Quote', quote_remove: 'Remove quote', optional: 'optional', form_missing: s => `Still to fill in: ${s}`, form_colon: ': ',
       skill_remove: t => `Don't use “${t}”`, file_remove: n => `Remove ${n}`,
       too_large: 'That file is too big. Try a smaller one.',
       send_failed: "Didn't send. The connection seems shaky. Your text is still here; just press Send again.",
@@ -980,7 +1001,7 @@
       member_id_ph: '例如：grandma', member_id_hint: '英文小寫開頭，後面可以接小寫英文、數字、- 和 _。只在背後使用，對方看不到。',
       make_invite: '產生邀請連結', invite_for: n => `給 ${n} 的邀請連結`,
       invite_note: '傳給對方就好。這個連結只能用一次，對方打開後自己設定密碼。', share: '分享', done: '完成',
-      bad_id: '帳號代號只能用英文小寫開頭，後面接小寫英文、數字、- 和 _。', taken: '這個帳號代號已經有人用了。', paused: t => `現在大家用得比較多，卡噗先休息一下，${t} 之後再來。`, code: '程式碼', choices: '可以直接點的回覆', send_choices: '送出', list_sep: '、', quote: '引用', quote_remove: '取消引用', optional: '可不填', form_missing: s => `還沒填：${s}`, form_colon: '：',
+      bad_id: '帳號代號只能用英文小寫開頭，後面接小寫英文、數字、- 和 _。', taken: '這個帳號代號已經有人用了。', paused: t => `現在大家用得比較多，卡噗先休息一下，${t} 之後再來。`, code: '程式碼', choices: '可以直接點的回覆', send_choices: '送出', list_sep: '、', mark: '圈出要改的地方', mark_undo: '上一步', mark_done: '完成', mark_hint: '用手指圈出要改的地方', mark_suffix: '-圈選', mark_text: '幫我改圈起來的地方：', quote: '引用', quote_remove: '取消引用', optional: '可不填', form_missing: s => `還沒填：${s}`, form_colon: '：',
       skill_remove: t => `不用「${t}」`, file_remove: n => `移除 ${n}`,
       too_large: '檔案太大了，換小一點的檔案再試一次。',
       send_failed: '沒送出去，網路好像不太穩。你打的字還在，再按一次「送出」就好。',
@@ -1102,6 +1123,8 @@
     const full = new Image();
     full.onload = () => { if (img.alt === name) img.src = url; };
     full.src = url;
+    lbShown = { name, full };
+    endMark();
     $('lbOpen').href = url;
     $('lightbox').setAttribute('aria-label', name);
     openDlg($('lightbox'));
@@ -2117,7 +2140,78 @@
     }
   }
   $('lbClose').addEventListener('click', () => closeDlg($('lightbox')));
-  $('lightbox').addEventListener('click', e => { if (e.target === e.currentTarget) closeDlg(e.currentTarget); }); // the dark area around the photo
+
+  // ---------- marking a photo: draw on it, then the marked copy is attached to the message ----------
+  let lbShown = null, strokes = [];  // strokes: lists of points, 0–1 across the photo
+  const cv = $('lbCanvas');
+  function drawStrokes(ctx, w, h, onPhoto = false) {
+    if (!onPhoto) ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = '#ff2d2d'; ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(4, Math.min(w, h) / 90);
+    for (const st of strokes) {
+      ctx.beginPath();
+      st.forEach(([x, y], i) => (i ? ctx.lineTo(x * w, y * h) : ctx.moveTo(x * w, y * h)));
+      if (st.length === 1) ctx.lineTo(st[0][0] * w + .1, st[0][1] * h);
+      ctx.stroke();
+    }
+  }
+  function placeCanvas() {
+    const r = $('lbImg').getBoundingClientRect(), d = $('lightbox').getBoundingClientRect(), dpr = devicePixelRatio || 1;
+    Object.assign(cv.style, { left: r.left - d.left + 'px', top: r.top - d.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    drawStrokes(cv.getContext('2d'), cv.width, cv.height);
+  }
+  function startMark() {
+    strokes = [];
+    $('lbBar').hidden = true; $('lbMarkBar').hidden = $('lbHint').hidden = cv.hidden = false;
+    $('lbMarkUndo').disabled = $('lbMarkDone').disabled = true;
+    placeCanvas();
+  }
+  function endMark() {
+    $('lbBar').hidden = false; $('lbMarkBar').hidden = $('lbHint').hidden = cv.hidden = true;
+  }
+  addEventListener('resize', () => { if (!cv.hidden) placeCanvas(); });
+  const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId);
+    strokes.push([at(e)]);
+    $('lbHint').hidden = true;
+    drawStrokes(cv.getContext('2d'), cv.width, cv.height);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!cv.hasPointerCapture(e.pointerId)) return;
+    strokes[strokes.length - 1].push(at(e));
+    drawStrokes(cv.getContext('2d'), cv.width, cv.height);
+  });
+  cv.addEventListener('pointerup', () => { $('lbMarkUndo').disabled = $('lbMarkDone').disabled = !strokes.length; });
+  $('lbMark').addEventListener('click', startMark);
+  $('lbMarkCancel').addEventListener('click', endMark);
+  $('lbMarkUndo').addEventListener('click', () => {
+    strokes.pop();
+    drawStrokes(cv.getContext('2d'), cv.width, cv.height);
+    $('lbMarkUndo').disabled = $('lbMarkDone').disabled = !strokes.length;
+  });
+  $('lbMarkDone').addEventListener('click', async () => {
+    const { name, full } = lbShown;
+    $('lbMarkDone').disabled = true;
+    if (!full.complete) await new Promise(r => { full.onload = r; full.onerror = r; });
+    // the original at up to 2048 px, with the marks on top
+    const k = Math.min(1, 2048 / Math.max(full.naturalWidth, full.naturalHeight));
+    const out = document.createElement('canvas');
+    out.width = Math.round(full.naturalWidth * k); out.height = Math.round(full.naturalHeight * k);
+    const ctx = out.getContext('2d');
+    ctx.drawImage(full, 0, 0, out.width, out.height);
+    drawStrokes(ctx, out.width, out.height, true);
+    const blob = await new Promise(r => out.toBlob(r, 'image/jpeg', .9));
+    const base = name.split('/').pop().replace(/\.[^.]+$/, '');
+    addFiles([new File([blob], `${base}${T('mark_suffix')}.jpg`, { type: 'image/jpeg' })]);
+    endMark();
+    closeDlg($('lightbox'));
+    if (!input.value.trim()) { input.value = T('mark_text'); input.dispatchEvent(new Event('input')); }
+    input.focus();
+  });
+
+  $('lightbox').addEventListener('click', e => { if (e.target === e.currentTarget && $('lbCanvas').hidden) closeDlg(e.currentTarget); }); // the dark area around the photo
 
   $('stopBtn').addEventListener('click', async () => {
     const b = $('stopBtn');
