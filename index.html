@@ -329,6 +329,21 @@
   .dlg-menu { display: flex; flex-direction: column; gap: 10px; }
   .dlg-row svg.i { width: 18px; height: 18px; color: var(--muted); }
   #promptDlg { width: min(460px, calc(100% - 32px)); }
+  /* opening a dialog focuses the dialog itself, so no button wears a focus ring a finger never asked for */
+  .dlg:focus, #past:focus { outline: none; }
+  /* photo lightbox */
+  .dlg.lightbox {
+    width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border-radius: 0;
+    display: grid; place-items: center; background: rgb(0 0 0 / .97); box-shadow: none; color: #fff;
+  }
+  .dlg.lightbox:not([open]) { display: none; }
+  .lightbox::backdrop { background: transparent; }
+  #lbImg { max-width: 100%; max-height: calc(100dvh - 72px - env(safe-area-inset-bottom)); object-fit: contain; }
+  .lightbox__bar {
+    position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center;
+    padding: calc(8px + env(safe-area-inset-top)) 8px 8px 12px; background: linear-gradient(rgb(0 0 0 / .55), transparent);
+  }
+  .lightbox .ghost { color: #fff; text-decoration: none; }
   /* people (owner only) */
   #membersDlg { width: min(440px, calc(100% - 32px)); max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; }
   #memberList { display: flex; flex-direction: column; gap: 8px; }
@@ -571,7 +586,7 @@
   </div>
 </section>
 
-<dialog id="accountDlg" class="dlg" aria-labelledby="accountTitle">
+<dialog tabindex="-1" id="accountDlg" class="dlg" aria-labelledby="accountTitle">
   <button id="accountClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
   <h2 id="accountTitle" data-i18n="my_account"></h2>
   <div class="dlg-menu">
@@ -584,7 +599,7 @@
   </div>
 </dialog>
 
-<dialog id="pwDlg" class="dlg" aria-labelledby="pwTitle">
+<dialog tabindex="-1" id="pwDlg" class="dlg" aria-labelledby="pwTitle">
   <h2 id="pwTitle" data-i18n="change_pin"></h2>
   <p class="dlg-sub" id="pwHint" data-i18n="pin_change_sub"></p>
   <form id="pinForm">
@@ -602,7 +617,7 @@
   </form>
 </dialog>
 
-<dialog id="membersDlg" class="dlg" aria-labelledby="membersTitle">
+<dialog tabindex="-1" id="membersDlg" class="dlg" aria-labelledby="membersTitle">
   <button id="membersClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
   <h2 id="membersTitle" data-i18n="members"></h2>
   <p class="dlg-sub" data-i18n="members_sub"></p>
@@ -631,7 +646,15 @@
   </div>
 </dialog>
 
-<dialog id="promptDlg" class="dlg" aria-labelledby="promptTitle">
+<dialog tabindex="-1" id="lightbox" class="dlg lightbox">
+  <img id="lbImg" alt="">
+  <div class="lightbox__bar">
+    <a id="lbOpen" class="ghost" target="_blank" rel="noopener"><svg class="i"><use href="#i-file"/></svg><span data-i18n="open_original"></span></a>
+    <button id="lbClose" class="ghost icon-btn" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
+  </div>
+</dialog>
+
+<dialog tabindex="-1" id="promptDlg" class="dlg" aria-labelledby="promptTitle">
   <h2 id="promptTitle" data-i18n="my_prompt"></h2>
   <p class="dlg-sub" data-i18n="prompt_sub"></p>
   <form id="promptForm">
@@ -647,7 +670,7 @@
 </dialog>
 
 <div id="pastScrim" hidden></div>
-<section id="past" hidden aria-labelledby="pastTitle">
+<section id="past" hidden aria-labelledby="pastTitle" tabindex="-1">
   <header>
     <div class="bar-top wrap">
       <button class="ghost icon-btn" id="pastBack" type="button" data-i18n-aria="back"><svg class="i"><use href="#i-back"/></svg></button>
@@ -722,7 +745,7 @@
       skills: 'Special tools', attach: 'Attach files or photos', message: 'Message',
       input_ph: 'What do you need?', input_ph_desk: 'What do you need? (Enter to send, Shift + Enter for a new line)',
       send: 'Send', uploading: 'Uploading…', sending: 'Sending…',
-      yesterday: 'Yesterday', open_photo: n => `Open photo ${n}`, tap_open: 'Tap to open', copy: 'Copy', copied: 'Copied', stop: 'Stop', stopping: 'Stopping…', drop_here: 'Drop to attach',
+      yesterday: 'Yesterday', open_photo: n => `Open photo ${n}`, tap_open: 'Tap to open', copy: 'Copy', copied: 'Copied', photo: 'Photo', open_original: 'Open original', stop: 'Stop', stopping: 'Stopping…', drop_here: 'Drop to attach',
       members: 'People', members_sub: 'Only the owner sees this.', owner_badge: 'Owner', not_joined: "Hasn't joined yet",
       devices_n: n => n ? `Signed in on ${n} device${n > 1 ? 's' : ''}` : 'Not signed in anywhere',
       rename: 'Rename', rename_prompt: n => `New name for ${n}:`, reinvite: 'New invite link',
@@ -789,7 +812,7 @@
       skills: '特別功能', attach: '附加檔案或照片', message: '訊息',
       input_ph: '想請我做什麼？', input_ph_desk: '想請我做什麼？（Enter 送出，Shift + Enter 換行）',
       send: '送出', uploading: '上傳中…', sending: '送出中…',
-      yesterday: '昨天', open_photo: n => `打開照片 ${n}`, tap_open: '點一下打開', copy: '複製', copied: '已複製', stop: '停止', stopping: '停止中…', drop_here: '放開就會加入檔案',
+      yesterday: '昨天', open_photo: n => `打開照片 ${n}`, tap_open: '點一下打開', copy: '複製', copied: '已複製', photo: '照片', open_original: '打開原圖', stop: '停止', stopping: '停止中…', drop_here: '放開就會加入檔案',
       members: '管理成員', members_sub: '只有站長看得到這裡。', owner_badge: '站長', not_joined: '還沒加入',
       devices_n: n => n ? `已登入 ${n} 台裝置` : '目前沒有登入',
       rename: '改名', rename_prompt: n => `幫 ${n} 取個新名字：`, reinvite: '重新邀請',
@@ -860,7 +883,7 @@
   // One dialog handing over to the next (account menu → change PIN) keeps that entry: the close lands after the open.
   const openDlg = d => {
     d.cancelLeave?.();
-    if (!d.open) d.showModal();
+    if (!d.open) { d.showModal(); d.focus({ preventScroll: true }); }
     if (history.state?.view !== 'dlg') history.pushState({ view: 'dlg' }, '');
   };
   const closeDlg = d => {
@@ -912,6 +935,18 @@
     return e;
   }
 
+  // shows the thumbnail at once, then swaps in the original when it has loaded
+  function openLightbox(url, name) {
+    const img = $('lbImg');
+    img.src = url + '&thumb=1'; img.alt = name;
+    const full = new Image();
+    full.onload = () => { if (img.alt === name) img.src = url; };
+    full.src = url;
+    $('lbOpen').href = url;
+    $('lightbox').setAttribute('aria-label', name);
+    openDlg($('lightbox'));
+  }
+
   function attachment(name) {
     const ext = (name.split('.').pop() || '').toLowerCase();
     if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
@@ -919,6 +954,11 @@
       a.href = fileUrl(name); a.target = '_blank'; a.setAttribute('aria-label', T('open_photo', name));
       const img = new Image(); img.src = a.href + '&thumb=1'; img.alt = ''; img.loading = 'lazy'; // thumbnails in the chat; the original opens on tap
       a.append(img);
+      a.addEventListener('click', e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+        e.preventDefault();
+        openLightbox(a.href, name);
+      });
       return a;
     }
     const a = el('a', 'file');
@@ -1491,7 +1531,7 @@
       const cur = list.querySelector('.conv.is-current');
       if (cur && !quiet) cur.scrollIntoView({ block: 'center' });
     } catch { list.replaceChildren(el('p', 'past-empty', T('load_failed'))); }
-    if (!quiet && !wide.matches) $('pastBack').focus();
+    if (!quiet && !wide.matches) $('past').focus({ preventScroll: true });
   }
 
   $('pastEdit').addEventListener('click', () => setSelecting(!selecting));
@@ -1738,6 +1778,9 @@
       return false;
     }
   }
+  $('lbClose').addEventListener('click', () => closeDlg($('lightbox')));
+  $('lightbox').addEventListener('click', e => { if (e.target === e.currentTarget) closeDlg(e.currentTarget); }); // the dark area around the photo
+
   $('stopBtn').addEventListener('click', async () => {
     const b = $('stopBtn');
     b.disabled = true; b.textContent = T('stopping');
