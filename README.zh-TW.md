@@ -150,6 +150,8 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 | 檢查卡噗有沒有被關好 | `python3 server.py check-sandbox` |
 | 把自己設成站長（額度快用完時不會被暫停） | `python3 server.py user 你的帳號 --owner` |
 | 看誰用了多少 | `python3 server.py usage` |
+
+設成站長之後，帳號選單裡會多一個「**管理成員**」：可以直接在網頁上邀請新的人、幫人改名字、重新產生邀請連結（忘記密碼時用），不用再打指令。
 | 看執行紀錄 | `tail -f agentcarpool.log` |
 
 ## 常見問題

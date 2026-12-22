@@ -322,6 +322,39 @@
   .dlg-menu { display: flex; flex-direction: column; gap: 10px; }
   .dlg-row svg.i { width: 18px; height: 18px; color: var(--muted); }
   #promptDlg { width: min(460px, calc(100% - 32px)); }
+  /* people (owner only) */
+  #membersDlg { width: min(440px, calc(100% - 32px)); max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; }
+  #memberList { display: flex; flex-direction: column; gap: 8px; }
+  .member { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 8px 8px 14px; border-radius: 14px; background: var(--surface); }
+  .member__text { flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; }
+  .member__name { font-size: 16px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .member__meta { font-size: 13px; color: var(--muted); }
+  .member__badge { margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; font-weight: 600; vertical-align: 2px; }
+  .member__actions { display: flex; }
+  #addForm, #inviteBox { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+  #inviteBox { margin-top: 0; padding-top: 0; border-top: 0; }
+  #membersDlg h3 { margin: 0 0 2px; font-size: 16px; font-weight: 600; }
+  #membersDlg label { margin: 4px 4px -4px; font-size: 14px; font-weight: 500; color: var(--muted); }
+  #membersDlg input {
+    height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+    color: var(--text); font: inherit; font-size: 16px;
+  }
+  #membersDlg input::placeholder { color: var(--muted); }
+  #membersDlg input:focus { outline: none; border-color: var(--accent); }
+  #inviteLink { font-size: 14px !important; color: var(--muted) !important; }
+  .field-hint { margin: 0 4px; font-size: 13px; color: var(--muted); text-wrap: pretty; }
+  .dlg-error { margin: 0; color: var(--danger); font-size: 14px; text-align: center; }
+  .btn-primary, .btn-secondary { height: 48px; border-radius: 24px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+  .btn-primary { border: 0; background: var(--accent); color: #fff; }
+  .btn-primary:disabled { opacity: .5; }
+  .btn-secondary { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+  .invite-done { align-self: center; }
+  /* dragging files over the page */
+  body.is-dropping::after {
+    content: attr(data-drop); position: fixed; inset: 10px; z-index: 30; display: grid; place-items: center; pointer-events: none;
+    border: 2px dashed var(--accent); border-radius: 22px; background: color-mix(in srgb, var(--accent-soft) 80%, transparent);
+    color: var(--accent-ink); font-size: 18px; font-weight: 600;
+  }
   #promptText {
     min-height: 180px; max-height: 50vh; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px;
     background: var(--surface); color: var(--text); font: inherit; font-size: 16px; line-height: 1.5; resize: vertical;
@@ -537,6 +570,7 @@
   <div class="dlg-menu">
     <button id="promptBtn" class="dlg-row" type="button"><span data-i18n="my_prompt"></span><svg class="i"><use href="#i-chevron"/></svg></button>
     <button id="pwBtn" class="dlg-row" type="button"><span data-i18n="change_pin"></span><svg class="i"><use href="#i-chevron"/></svg></button>
+    <button id="membersBtn" class="dlg-row" type="button" hidden><span data-i18n="members"></span><svg class="i"><use href="#i-chevron"/></svg></button>
   </div>
   <div class="dlg-logout">
     <button id="logoutBtn" class="link-btn" type="button" data-i18n="logout"></button>
@@ -559,6 +593,35 @@
       <button id="pinSave" type="submit" data-i18n="save"></button>
     </div>
   </form>
+</dialog>
+
+<dialog id="membersDlg" class="dlg" aria-labelledby="membersTitle">
+  <button id="membersClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
+  <h2 id="membersTitle" data-i18n="members"></h2>
+  <p class="dlg-sub" data-i18n="members_sub"></p>
+  <div id="membersMain">
+    <div id="memberList"></div>
+    <form id="addForm">
+      <h3 data-i18n="add_member"></h3>
+      <label for="addName" data-i18n="member_name"></label>
+      <input id="addName" maxlength="40" autocomplete="off" required data-i18n-ph="member_name_ph">
+      <label for="addId" data-i18n="member_id"></label>
+      <input id="addId" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" required data-i18n-ph="member_id_ph" aria-describedby="addIdHint">
+      <p id="addIdHint" class="field-hint" data-i18n="member_id_hint"></p>
+      <p id="addError" class="dlg-error" role="alert" hidden></p>
+      <button id="addBtn" class="btn-primary" type="submit" data-i18n="make_invite"></button>
+    </form>
+  </div>
+  <div id="inviteBox" hidden>
+    <h3 id="inviteFor"></h3>
+    <p class="field-hint" data-i18n="invite_note"></p>
+    <input id="inviteLink" readonly aria-labelledby="inviteFor">
+    <div class="dlg-actions">
+      <button id="inviteCopy" class="btn-secondary" type="button" data-i18n="copy"></button>
+      <button id="inviteShare" class="btn-primary" type="button" data-i18n="share" hidden></button>
+    </div>
+    <button id="inviteDone" class="ghost invite-done" type="button" data-i18n="done"></button>
+  </div>
 </dialog>
 
 <dialog id="promptDlg" class="dlg" aria-labelledby="promptTitle">
@@ -652,7 +715,16 @@
       skills: 'Special tools', attach: 'Attach files or photos', message: 'Message',
       input_ph: 'What do you need?', input_ph_desk: 'What do you need? (Enter to send, Shift + Enter for a new line)',
       send: 'Send', uploading: 'Uploading…', sending: 'Sending…',
-      yesterday: 'Yesterday', open_photo: n => `Open photo ${n}`, tap_open: 'Tap to open', copy: 'Copy', copied: 'Copied', paused: t => `Lots of people are using it right now, so it's taking a break. Try again after ${t}.`, code: 'Code', choices: 'Quick replies',
+      yesterday: 'Yesterday', open_photo: n => `Open photo ${n}`, tap_open: 'Tap to open', copy: 'Copy', copied: 'Copied', drop_here: 'Drop to attach',
+      members: 'People', members_sub: 'Only the owner sees this.', owner_badge: 'Owner', not_joined: "Hasn't joined yet",
+      devices_n: n => n ? `Signed in on ${n} device${n > 1 ? 's' : ''}` : 'Not signed in anywhere',
+      rename: 'Rename', rename_prompt: n => `New name for ${n}:`, reinvite: 'New invite link',
+      reinvite_confirm: n => `Make a new invite link for ${n}? Their PIN stops working and they're signed out everywhere until they use it.`,
+      add_member: 'Invite someone', member_name: 'Name shown on screen', member_name_ph: 'e.g. Grandma', member_id: 'Account ID',
+      member_id_ph: 'e.g. grandma', member_id_hint: 'Lowercase letters, digits, - and _, starting with a letter. Only used behind the scenes.',
+      make_invite: 'Make invite link', invite_for: n => `Invite link for ${n}`,
+      invite_note: 'Send it to them. It works once: they open it and choose their own PIN.', share: 'Share', done: 'Done',
+      bad_id: 'The account ID can only use lowercase letters, digits, - and _, starting with a letter.', taken: 'That account ID is already taken.', paused: t => `Lots of people are using it right now, so it's taking a break. Try again after ${t}.`, code: 'Code', choices: 'Quick replies',
       skill_remove: t => `Don't use “${t}”`, file_remove: n => `Remove ${n}`,
       too_large: 'That file is too big (100 MB max). Try a smaller one.',
       send_failed: "Didn't send. The connection seems shaky. Your text is still here; just press Send again.",
@@ -710,7 +782,16 @@
       skills: '特別功能', attach: '附加檔案或照片', message: '訊息',
       input_ph: '想請我做什麼？', input_ph_desk: '想請我做什麼？（Enter 送出，Shift + Enter 換行）',
       send: '送出', uploading: '上傳中…', sending: '送出中…',
-      yesterday: '昨天', open_photo: n => `打開照片 ${n}`, tap_open: '點一下打開', copy: '複製', copied: '已複製', paused: t => `現在大家用得比較多，卡噗先休息一下，${t} 之後再來。`, code: '程式碼', choices: '可以直接點的回覆',
+      yesterday: '昨天', open_photo: n => `打開照片 ${n}`, tap_open: '點一下打開', copy: '複製', copied: '已複製', drop_here: '放開就會加入檔案',
+      members: '管理成員', members_sub: '只有站長看得到這裡。', owner_badge: '站長', not_joined: '還沒加入',
+      devices_n: n => n ? `已登入 ${n} 台裝置` : '目前沒有登入',
+      rename: '改名', rename_prompt: n => `幫 ${n} 取個新名字：`, reinvite: '重新邀請',
+      reinvite_confirm: n => `要幫 ${n} 產生新的邀請連結嗎？他現在的密碼會失效、所有裝置都會登出，要用新連結重新設定密碼。`,
+      add_member: '邀請新成員', member_name: '畫面上顯示的名字', member_name_ph: '例如：阿嬤', member_id: '帳號代號',
+      member_id_ph: '例如：grandma', member_id_hint: '英文小寫開頭，後面可以接小寫英文、數字、- 和 _。只在背後使用，對方看不到。',
+      make_invite: '產生邀請連結', invite_for: n => `給 ${n} 的邀請連結`,
+      invite_note: '傳給對方就好。這個連結只能用一次，對方打開後自己設定密碼。', share: '分享', done: '完成',
+      bad_id: '帳號代號只能用英文小寫開頭，後面接小寫英文、數字、- 和 _。', taken: '這個帳號代號已經有人用了。', paused: t => `現在大家用得比較多，卡噗先休息一下，${t} 之後再來。`, code: '程式碼', choices: '可以直接點的回覆',
       skill_remove: t => `不用「${t}」`, file_remove: n => `移除 ${n}`,
       too_large: '檔案太大了（上限 100MB），換小一點的檔案再試一次。',
       send_failed: '沒送出去，網路好像不太穩。你打的字還在，再按一次「送出」就好。',
@@ -743,6 +824,7 @@
   };
   document.documentElement.lang = LANG === 'zh-TW' ? 'zh-Hant' : 'en';
   document.title = T('doc_title');
+  document.body.dataset.drop = T('drop_here');
   $('appTitle').content = T('app');
   document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = T(e.dataset.i18n); });
   document.querySelectorAll('[data-i18n-html]').forEach(e => { e.innerHTML = T(e.dataset.i18nHtml); }); // our own strings only
@@ -1251,11 +1333,24 @@
     if (!e.target.closest('#skillMenu, #skillBtn, #input')) closeMenu();
   });
 
-  fileInput.addEventListener('change', () => {
-    picked.push(...fileInput.files);
-    fileInput.value = '';
+  const addFiles = list => {
+    const files = [...list];
+    if (!files.length) return false;
+    picked.push(...files);
     showPicked();
-  });
+    return true;
+  };
+  fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value = ''; });
+  // a screenshot or file pasted into the message box is attached; pasted text stays text
+  input.addEventListener('paste', e => { if (e.clipboardData && addFiles(e.clipboardData.files)) e.preventDefault(); });
+  // files dragged anywhere onto the chat (computers); every drop is caught so the browser never navigates to the file
+  let dragDepth = 0;
+  const canDrop = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files') && KEY && $('gate').hidden;
+  const endDrag = () => { dragDepth = 0; document.body.classList.remove('is-dropping'); };
+  addEventListener('dragenter', e => { if (canDrop(e)) { dragDepth++; document.body.classList.add('is-dropping'); } });
+  addEventListener('dragleave', () => { if (dragDepth && --dragDepth === 0) endDrag(); });
+  addEventListener('dragover', e => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = canDrop(e) ? 'copy' : 'none'; });
+  addEventListener('drop', e => { e.preventDefault(); const ok = canDrop(e); endDrag(); if (ok) addFiles(e.dataTransfer.files); });
 
   document.querySelectorAll('.idea').forEach(b => b.addEventListener('click', () => {
     input.value = T(b.dataset.textKey);
@@ -1574,6 +1669,81 @@
     $('promptCount').classList.toggle('is-over', n > promptLimit);
   };
   $('promptText').addEventListener('input', promptCount);
+  // ---------- people (owner only) ----------
+  async function loadMembers() {
+    const list = $('memberList');
+    try {
+      const { me, people } = await api('/api/admin/people');
+      list.replaceChildren(...people.map(p => {
+        const row = el('div', 'member'), text = el('div', 'member__text'), name = el('span', 'member__name', p.name);
+        if (p.owner) name.append(el('span', 'member__badge', T('owner_badge')));
+        text.append(name, el('span', 'member__meta', `${p.id} · ${p.joined ? T('devices_n', p.devices) : T('not_joined')}`));
+        const acts = el('div', 'member__actions');
+        const rename = el('button', 'tool', T('rename'));
+        rename.type = 'button';
+        rename.addEventListener('click', async () => {
+          const n = (prompt(T('rename_prompt', p.name), p.name) || '').trim();
+          if (!n || n === p.name) return;
+          try { await post('/api/admin/rename', { id: p.id, name: n }); loadMembers(); } catch { alert(T('failed_retry')); }
+        });
+        acts.append(rename);
+        if (p.id !== me) { // re-inviting yourself would sign you out of this very page
+          const again = el('button', 'tool', T('reinvite'));
+          again.type = 'button';
+          again.addEventListener('click', () => { if (confirm(T('reinvite_confirm', p.name))) invite(p.id, p.name, false); });
+          acts.append(again);
+        }
+        row.append(text, acts);
+        return row;
+      }));
+    } catch { list.replaceChildren(el('p', 'field-hint', T('load_failed'))); }
+  }
+  const post = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  async function invite(id, name, isNew) {
+    const fail = msg => { $('addError').textContent = msg; $('addError').hidden = false; };
+    $('addError').hidden = true;
+    try {
+      const { link } = await post('/api/admin/invite', { id, name, new: isNew, lang: LANG });
+      $('inviteFor').textContent = T('invite_for', name);
+      $('inviteLink').value = link;
+      $('membersMain').hidden = true; $('inviteBox').hidden = false;
+      replay($('inviteBox'), 'step-in');
+      $('inviteCopy').focus();
+      return true;
+    } catch (e) {
+      const err = e.body && e.body.error;
+      if (isNew) fail(T(err === 'bad_id' || err === 'taken' ? err : 'failed_retry'));
+      else alert(T('failed_retry'));
+      return false;
+    }
+  }
+  $('membersBtn').addEventListener('click', () => {
+    closeDlg($('accountDlg'));
+    $('membersMain').hidden = false; $('inviteBox').hidden = true; $('addError').hidden = true;
+    openDlg($('membersDlg'));
+    loadMembers();
+  });
+  $('membersClose').addEventListener('click', () => closeDlg($('membersDlg')));
+  $('addForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const id = $('addId').value.trim().toLowerCase(), name = $('addName').value.trim();
+    $('addBtn').disabled = true;
+    if (await invite(id, name, true)) { $('addId').value = ''; $('addName').value = ''; }
+    $('addBtn').disabled = false;
+  });
+  $('inviteShare').hidden = !navigator.share;
+  $('inviteShare').addEventListener('click', () => navigator.share({ text: $('inviteFor').textContent, url: $('inviteLink').value }).catch(() => {}));
+  $('inviteCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('inviteLink').value); } catch { $('inviteLink').select(); return; }
+    $('inviteCopy').textContent = T('copied');
+    setTimeout(() => { $('inviteCopy').textContent = T('copy'); }, 1600);
+  });
+  $('inviteDone').addEventListener('click', () => {
+    $('inviteBox').hidden = true; $('membersMain').hidden = false;
+    replay($('membersMain'), 'step-in');
+    loadMembers();
+  });
+
   $('promptBtn').addEventListener('click', async () => {
     closeDlg($('accountDlg'));
     promptFail(''); $('promptText').value = ''; $('promptCount').textContent = T('loading'); $('promptSave').disabled = true;
@@ -1600,6 +1770,7 @@
     api('/api/me').then(j => {
       $('hi').textContent = T('hi', j.name);
       $('accountTitle').textContent = T('account_of', j.name);
+      $('membersBtn').hidden = !j.owner;
     }).catch(() => {});
     loadSkills();
     poll();

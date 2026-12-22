@@ -148,6 +148,8 @@ Run these from the `~/agentcarpool` folder.
 | Check Agentcarpool is fenced in | `python3 server.py check-sandbox` |
 | Make yourself the owner (never paused when the account runs low) | `python3 server.py user your-id --owner` |
 | See who used how much | `python3 server.py usage` |
+
+Once you're the owner, the account menu also has **People**: invite someone, rename someone, or make a fresh invite link (for a forgotten PIN) right on the page, no commands needed.
 | Watch the log | `tail -f agentcarpool.log` |
 
 ## Common questions

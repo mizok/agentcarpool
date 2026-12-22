@@ -59,6 +59,7 @@ MAX_UPLOAD = 100 * 1024 * 1024
 MAX_FAILS, LOCK_SECONDS = 10, 15 * 60  # 10 wrong PINs within 15 min locks that account's PIN login for 15 min
 MAX_DEVICES = 10
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+ID_RE = r"[a-z][a-z0-9_-]{0,31}"  # account ids: also folder names
 USAGE_LOG = DATA / "usage.jsonl"  # one line per request: who, how long, tokens, account limits; never the message text
 # Pause everyone but the owner when the Codex account itself runs low (percent of its 5-hour / weekly windows)
 GATE = {"primary": float(os.environ.get("GATE_5H", 60)), "secondary": float(os.environ.get("GATE_WEEK", 70))}
@@ -550,7 +551,10 @@ class Handler(BaseHTTPRequestHandler):
         if not u:
             return self.send(403, {"error": "signed_out"})
         if path == "/api/me":
-            return self.send(200, {"name": load_cfg()[u["id"]].get("name", u["id"])})
+            c = load_cfg()[u["id"]]
+            return self.send(200, {"name": c.get("name", u["id"]), "owner": bool(c.get("owner"))})
+        if path.startswith("/api/admin/"):
+            return self.api_admin(u, path[len("/api/admin/"):])
         if path == "/api/messages":
             after = int(q.get("after", ["-1"])[0])
             with lock:
@@ -644,6 +648,39 @@ class Handler(BaseHTTPRequestHandler):
         disp = "inline; filename*=UTF-8''" + urllib.parse.quote(name)
         self.send(200, f.read_bytes(), ctype, [("Content-Disposition", disp), *cache])
 
+    def api_admin(self, u, action):
+        """Managing people, for the owner only: list them, invite (or re-invite) someone, rename someone."""
+        cfg = load_cfg()
+        if not cfg.get(u["id"], {}).get("owner"):
+            return self.send(403, {"error": "not_owner"})
+        if self.command == "GET" and action == "people":
+            return self.send(200, {"me": u["id"], "people": [
+                {"id": k, "name": c.get("name", k), "owner": bool(c.get("owner")), "joined": bool(c.get("pin")),
+                 "devices": len(c.get("devices") or [])} for k, c in cfg.items()]})
+        if self.command != "POST":
+            return self.send(404, {"error": "not_found"})
+        b = self.body()
+        uid, name = str(b.get("id", "")), str(b.get("name", "")).strip()[:40]
+        if action == "invite":
+            if not re.fullmatch(ID_RE, uid):
+                return self.send(400, {"error": "bad_id"})
+            if uid == u["id"]:  # it would sign you out of every device, this one included
+                return self.send(400, {"error": "self"})
+            if b.get("new") and uid in cfg:
+                return self.send(409, {"error": "taken"})
+            link, _ = make_invite(uid, name or None, b.get("lang") if b.get("lang") in LANGS else None)
+            log(f"[{u['id']}] invited {uid}")
+            return self.send(200, {"link": link})
+        if action == "rename":
+            if not name or uid not in cfg:
+                return self.send(400, {"error": "empty"})
+            with lock:
+                cfg = load_cfg()
+                cfg[uid]["name"] = name
+                write_json(USERS_FILE, cfg)
+            return self.send(200, {"ok": True})
+        return self.send(404, {"error": "not_found"})
+
     def do_POST(self):
         path, q = self.parse()
         if path == "/api/setup":
@@ -655,6 +692,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, {"error": "signed_out"})
         if path == "/api/pin":
             return self.api_pin(u)
+        if path.startswith("/api/admin/"):
+            return self.api_admin(u, path[len("/api/admin/"):])
         if path == "/api/logout":  # this device only
             with lock:
                 cfg = load_cfg()
@@ -773,18 +812,25 @@ def cmd_init(public_url):
   5. Expose port {PORT} over HTTPS, e.g.  tailscale funnel --bg {PORT}""")
 
 
-def cmd_invite(uid, name, lang):
-    if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", uid):
-        sys.exit("id: lowercase letters, digits, - and _, starting with a letter")
-    cfg = load_cfg()
-    t = secrets.token_urlsafe(24)
-    c = cfg.setdefault(uid, {})
-    c.update(name=name or c.get("name") or uid, lang=lang or c.get("lang") or DEFAULT_LANG,
-             invite=sha(t), pin=None, devices=[])  # re-inviting resets the PIN and signs out every device
-    USERS_DIR.mkdir(parents=True, exist_ok=True)
-    write_json(USERS_FILE, cfg)
+def make_invite(uid, name=None, lang=None):
+    """A one-time invite link. Re-inviting someone resets their PIN and signs out every device."""
+    with lock:
+        cfg = load_cfg()
+        t = secrets.token_urlsafe(24)
+        c = cfg.setdefault(uid, {})
+        c.update(name=name or c.get("name") or uid, lang=lang or c.get("lang") or DEFAULT_LANG,
+                 invite=sha(t), pin=None, devices=[])
+        USERS_DIR.mkdir(parents=True, exist_ok=True)
+        write_json(USERS_FILE, cfg)
     user_state(uid)  # create folders and AGENTS.md now
-    print(f"One-time invite link for {c['name']} (sets their PIN, then stops working):\n{PUBLIC_URL}/join?t={t}")
+    return f"{PUBLIC_URL}/join?t={t}", c["name"]
+
+
+def cmd_invite(uid, name, lang):
+    if not re.fullmatch(ID_RE, uid):
+        sys.exit("id: lowercase letters, digits, - and _, starting with a letter")
+    link, name = make_invite(uid, name, lang)
+    print(f"One-time invite link for {name} (sets their PIN, then stops working):\n{link}")
 
 
 def cmd_user(uid, owner, not_owner):

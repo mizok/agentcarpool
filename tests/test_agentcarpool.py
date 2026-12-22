@@ -95,7 +95,7 @@ class AgentCarpoolTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/setup", {"invite": t, "pin": "12ab"}), (400, {"error": "pin_format"}))
         code, j = self.call("POST", "/api/setup", {"invite": t, "pin": "135790"})
         self.assertEqual(code, 200)
-        self.assertEqual(self.call("GET", "/api/me", token=j["token"])[1], {"name": "Ann"})
+        self.assertEqual(self.call("GET", "/api/me", token=j["token"])[1], {"name": "Ann", "owner": False})
         self.assertEqual(self.call("POST", "/api/setup", {"invite": t, "pin": "111111"}), (403, {"error": "invite_invalid"}))
         self.assertIn({"id": "ann", "name": "Ann"}, self.call("GET", "/api/people")[1]["people"])
         self.assertEqual(self.call("POST", "/api/login", {"user": "ann", "pin": "000000"})[0], 401)
@@ -275,6 +275,25 @@ class AgentCarpoolTest(unittest.TestCase):
             limits.write_text(json.dumps({"primary": 5, "secondary": 5}))
             self.say(boss, "reset")  # the next report reopens the gate for the other tests
         self.say(t, "open again")
+
+    def test_owner_manages_people(self):
+        boss, other = self.join("boss1"), self.join("plain1")
+        self.assertEqual(self.call("GET", "/api/admin/people", token=other)[0], 403)  # owners only
+        self.assertEqual(self.call("POST", "/api/admin/invite", {"id": "x1", "new": True}, other)[0], 403)
+        subprocess.run([sys.executable, str(REPO / "server.py"), "user", "boss1", "--owner"], env=self.env, check=True, capture_output=True)
+        people = {p["id"]: p for p in self.call("GET", "/api/admin/people", token=boss)[1]["people"]}
+        self.assertTrue(people["boss1"]["owner"] and people["boss1"]["joined"])  # the owner is in the list too
+        self.assertEqual(self.call("POST", "/api/admin/invite", {"id": "Bad Id", "new": True}, boss), (400, {"error": "bad_id"}))
+        self.assertEqual(self.call("POST", "/api/admin/invite", {"id": "boss1"}, boss), (400, {"error": "self"}))
+        self.assertEqual(self.call("POST", "/api/admin/invite", {"id": "plain1", "new": True}, boss), (409, {"error": "taken"}))
+        code, j = self.call("POST", "/api/admin/invite", {"id": "newbie", "name": "小新", "new": True}, boss)
+        self.assertEqual(code, 200)
+        t = j["link"].rsplit("t=", 1)[1]
+        self.assertEqual(self.call("POST", "/api/setup", {"invite": t, "pin": "135790"})[0], 200)
+        self.assertEqual(self.call("POST", "/api/admin/rename", {"id": "newbie", "name": "小新新"}, boss)[0], 200)
+        self.assertIn({"id": "newbie", "name": "小新新"}, self.call("GET", "/api/people")[1]["people"])
+        self.call("POST", "/api/admin/invite", {"id": "plain1"}, boss)  # re-invite: their devices are signed out
+        self.assertEqual(self.call("GET", "/api/me", token=other)[0], 403)
 
 
 if __name__ == "__main__":
