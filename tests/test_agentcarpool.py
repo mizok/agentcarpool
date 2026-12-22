@@ -95,7 +95,7 @@ class AgentCarpoolTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/setup", {"invite": t, "pin": "12ab"}), (400, {"error": "pin_format"}))
         code, j = self.call("POST", "/api/setup", {"invite": t, "pin": "135790"})
         self.assertEqual(code, 200)
-        self.assertEqual(self.call("GET", "/api/me", token=j["token"])[1], {"name": "Ann", "owner": False, "used": 0})
+        self.assertEqual(self.call("GET", "/api/me", token=j["token"])[1], {"name": "Ann", "owner": False, "used": 0, "quota_mb": 0})
         self.assertEqual(self.call("POST", "/api/setup", {"invite": t, "pin": "111111"}), (403, {"error": "invite_invalid"}))
         self.assertIn({"id": "ann", "name": "Ann"}, self.call("GET", "/api/people")[1]["people"])
         self.assertEqual(self.call("POST", "/api/login", {"user": "ann", "pin": "000000"})[0], 401)
@@ -196,6 +196,46 @@ class AgentCarpoolTest(unittest.TestCase):
         self.say(t, "next job")
         self.assertFalse((tmp / "old").exists())                  # scratch older than a week, and its empty folders
         self.assertTrue((tmp / "fresh.png").exists())
+
+    def test_settings_page(self):
+        boss, other = self.join("boss2"), self.join("plain2")
+        subprocess.run([sys.executable, str(REPO / "server.py"), "user", "boss2", "--owner"], env=self.env, check=True, capture_output=True)
+        self.assertEqual(self.call("GET", "/api/admin/settings", token=other)[0], 403)
+        j = self.call("GET", "/api/admin/settings", token=boss)[1]
+        self.assertEqual((j["settings"]["keep_convs"], j["settings"]["web_search"]), (20, True))
+        for bad in ({"keep_convs": 0}, {"gate_5h": "60"}, {"web_search": 1}, {"nope": 1}):
+            self.assertEqual(self.call("POST", "/api/admin/settings", bad, boss)[0], 400, bad)
+        self.assertEqual(self.call("GET", "/api/admin/settings", token=boss)[1]["settings"]["keep_convs"], 20)  # nothing half-saved
+        try:
+            j = self.call("POST", "/api/admin/settings", {"keep_convs": 1, "web_search": False, "quota_mb": 1}, boss)[1]
+            self.assertEqual(j["settings"]["keep_convs"], 1)
+            self.say(other, "first")
+            self.assertEqual(self.call("POST", "/api/new", token=other), (409, {"error": "full"}))  # applies at once
+            self.assertIn('web_search="disabled"', self.log.read_text().splitlines()[-1])
+            self.call("PUT", "/api/upload?name=big.bin", token=other, raw=b"x" * 1_500_000)
+            self.assertEqual(self.call("POST", "/api/send", {"text": "hi"}, other), (413, {"error": "space_full", "quota_mb": 1}))
+            self.say(boss, "the owner has no space limit")
+            self.assertEqual(self.call("GET", "/api/me", token=other)[1]["quota_mb"], 1)
+        finally:
+            self.call("POST", "/api/admin/settings", {"keep_convs": 20, "web_search": True, "quota_mb": 0}, boss)
+
+    def test_orphan_files_expire(self):
+        t = self.join("orph")
+        self.say(t, "MAKEFILE")
+        cid = self.call("GET", "/api/conversations", token=t)[1]["conversations"][0]["id"]
+        self.call("POST", "/api/new", token=t)
+        self.say(t, "other")
+        self.call("POST", "/api/conversations/delete", {"ids": [cid]}, t)  # files kept for now
+        files, marks = self.data / "users/orph/workspace/files", self.data / "users/orph/orphans.json"
+        self.assertIn("made.txt", json.loads(marks.read_text()))
+        self.say(t, "still here")
+        self.assertTrue((files / "made.txt").exists())
+        old = time.time() - 31 * 86400
+        marks.write_text(json.dumps({"made.txt": old}))
+        os.utime(files / "made.txt", (old, old))
+        self.say(t, "a month later")
+        self.assertFalse((files / "made.txt").exists())
+        self.assertEqual(json.loads(marks.read_text()), {})
 
     def test_change_pin_and_sign_out(self):
         t = self.join("pin", "246810")

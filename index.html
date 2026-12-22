@@ -365,6 +365,36 @@
   }
   #membersDlg input::placeholder { color: var(--muted); }
   #membersDlg input:focus { outline: none; border-color: var(--accent); }
+  #settingsDlg { width: min(440px, calc(100% - 32px)); max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; }
+  #settingsDlg h3 { margin: 18px 4px 8px; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+  .set-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; margin-bottom: 8px;
+    padding: 10px 12px 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .set-row > span { font-size: 15px; font-weight: 500; }
+  .set-row small { grid-column: 1; font-size: 13px; color: var(--muted); text-wrap: pretty; }
+  .set-row .set-num { grid-row: 1 / span 2; grid-column: 2; display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+  .set-num input { width: 76px; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+    color: var(--text); font: inherit; font-size: 16px; text-align: right; font-variant-numeric: tabular-nums; }
+  .set-num input:focus { outline: none; border-color: var(--accent); }
+  .set-num > span { min-width: 2.6em; }  /* units of different lengths: inputs still line up */
+  .set-num input[type=checkbox] + span, .set-num input[type=checkbox]:only-child { margin-right: 2.6em; }
+  .set-row.is-bad { border-color: var(--danger); }
+  .set-num input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); }
+  .acct { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface); font-size: 14px; }
+  .acct__row { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .acct__row span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .acct .meter { position: relative; overflow: visible; }
+  .acct .meter i { position: absolute; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: var(--danger); }
+  .acct .meter.is-over > span { background: var(--danger); }
+  .acct__empty { color: var(--muted); }
+  .usage { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .usage th { font-weight: 500; color: var(--muted); text-align: right; padding: 0 6px 6px; }
+  .usage td { text-align: right; padding: 8px 6px; border-top: 1px solid var(--line); }
+  .usage th:first-child, .usage td:first-child { text-align: left; padding-left: 4px; }
+  .set-actions { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 6px; margin: 14px -20px 0; padding: 12px 20px 16px;
+    background: var(--bg); border-top: 1px solid var(--line); }
+  .set-actions p { margin: 0; font-size: 14px; text-align: center; }
+  .set-actions p.is-ok { color: var(--accent-ink); }
+  .set-actions p.is-bad { color: var(--danger); }
   #inviteLink { font-size: 14px !important; color: var(--muted) !important; }
   .field-hint { margin: 0 4px; font-size: 13px; color: var(--muted); text-wrap: pretty; }
   .dlg-error { margin: 0; color: var(--danger); font-size: 14px; text-align: center; }
@@ -603,6 +633,7 @@
     <button id="promptBtn" class="dlg-row" type="button"><span data-i18n="my_prompt"></span><svg class="i"><use href="#i-chevron"/></svg></button>
     <button id="pwBtn" class="dlg-row" type="button"><span data-i18n="change_pin"></span><svg class="i"><use href="#i-chevron"/></svg></button>
     <button id="membersBtn" class="dlg-row" type="button" hidden><span data-i18n="members"></span><svg class="i"><use href="#i-chevron"/></svg></button>
+    <button id="settingsBtn" class="dlg-row" type="button" hidden><span data-i18n="settings"></span><svg class="i"><use href="#i-chevron"/></svg></button>
   </div>
   <div class="dlg-logout">
     <button id="logoutBtn" class="link-btn" type="button" data-i18n="logout"></button>
@@ -635,6 +666,21 @@
       <button id="pinSave" type="submit" data-i18n="save"></button>
     </div>
   </form>
+</dialog>
+
+<dialog tabindex="-1" id="settingsDlg" class="dlg" aria-labelledby="settingsTitle">
+  <button id="settingsClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
+  <h2 id="settingsTitle" data-i18n="settings"></h2>
+  <p class="dlg-sub" data-i18n="settings_sub"></p>
+  <h3 data-i18n="acct_now"></h3>
+  <div class="acct" id="acctBox"></div>
+  <form id="settingsForm" novalidate></form>
+  <h3 data-i18n="usage_7d"></h3>
+  <div id="usageBox"></div>
+  <div class="set-actions">
+    <p id="settingsMsg" role="status" hidden></p>
+    <button id="settingsSave" class="btn-primary" type="submit" form="settingsForm" data-i18n="save"></button>
+  </div>
 </dialog>
 
 <dialog tabindex="-1" id="membersDlg" class="dlg" aria-labelledby="membersTitle">
@@ -766,6 +812,23 @@
       del_files: 'Also delete the files from these chats',
       del_files_note: 'Files you made or sent in them. Ones another chat still shows are kept.',
       used: s => `Using ${s} of space`,
+      used_of: (s, q) => `Using ${s} of ${q} MB`,
+      space_full: mb => `Your space is full (${mb} MB). Delete a few chats in the chat list and tick “Also delete the files” to make room.`,
+      settings: 'Settings', settings_sub: 'Changes apply right away, for everyone.',
+      acct_now: 'Account right now', win_primary: 'Last 5 hours', win_secondary: 'This week', resets: t => `resets ${t}`,
+      acct_empty: 'Shows up after Agentcarpool has done something.', gate_mark: 'red line: others pause here',
+      set_space: 'Space', set_quota: 'Quota', set_work: 'How Agentcarpool works',
+      s_keep_convs: ['Chats per person', 'chats', 'When full, they are asked to delete a few'],
+      s_tmp_days: ['Keep scratch work', 'days', 'Backgrounds, layers and drafts Agentcarpool made along the way'],
+      s_orphan_days: ['Keep unseen files', 'days', 'Files left behind by deleted chats, which nobody can see any more'],
+      s_quota_mb: ['Space per person', 'MB', '0 means no limit. Not for the owner'],
+      s_max_upload_mb: ['Largest upload', 'MB', ''],
+      s_gate_5h: ['5-hour limit', '%', 'Past this share of the account, everyone but you pauses'],
+      s_gate_week: ['Weekly limit', '%', ''],
+      s_timeout_min: ['Longest job', 'min', 'Stopped after this'],
+      s_web_search: ['Web search', '', 'Off: it only uses what it already knows'],
+      usage_7d: 'Last 7 days', u_who: 'Who', u_req: 'Requests', u_img: 'Images', u_min: 'Minutes', usage_empty: 'Nothing yet.',
+      settings_saved: 'Saved.', settings_bad: 'Some values are out of range: see the red ones.',
       skills: 'Special tools', attach: 'Attach files or photos', message: 'Message',
       input_ph: 'What do you need?', input_ph_desk: 'What do you need? (Enter to send, Shift + Enter for a new line)',
       send: 'Send', uploading: 'Uploading…', sending: 'Sending…',
@@ -780,7 +843,7 @@
       invite_note: 'Send it to them. It works once: they open it and choose their own PIN.', share: 'Share', done: 'Done',
       bad_id: 'The account ID can only use lowercase letters, digits, - and _, starting with a letter.', taken: 'That account ID is already taken.', paused: t => `Lots of people are using it right now, so it's taking a break. Try again after ${t}.`, code: 'Code', choices: 'Quick replies',
       skill_remove: t => `Don't use “${t}”`, file_remove: n => `Remove ${n}`,
-      too_large: 'That file is too big (100 MB max). Try a smaller one.',
+      too_large: 'That file is too big. Try a smaller one.',
       send_failed: "Didn't send. The connection seems shaky. Your text is still here; just press Send again.",
       new_confirm: 'Start a new chat? This one stays in Conversations, and you can come back to it anytime.',
       full_alert: "Your conversation list is full. Select a few you don't need and delete them, then start a new chat.",
@@ -837,6 +900,23 @@
       del_files: '連同這些對話裡的檔案一起刪除',
       del_files_note: '卡噗做的和你傳的都算。其他對話還看得到的檔案會留著。',
       used: s => `目前用了 ${s} 的空間`,
+      used_of: (s, q) => `目前用了 ${s}，上限 ${q} MB`,
+      space_full: mb => `空間用滿了（上限 ${mb} MB）。到對話清單刪掉幾段對話，並勾選「連同這些對話裡的檔案一起刪除」，就能騰出空間。`,
+      settings: '設定', settings_sub: '改了立刻生效，所有人都適用。',
+      acct_now: '帳號目前用量', win_primary: '5 小時內', win_secondary: '這週', resets: t => `${t} 重置`,
+      acct_empty: '卡噗做過一次事之後就會顯示。', gate_mark: '紅線：到這裡其他人會先暫停',
+      set_space: '空間', set_quota: '額度', set_work: '卡噗做事的方式',
+      s_keep_convs: ['每人對話上限', '段', '存滿了會請他刪掉幾段'],
+      s_tmp_days: ['草稿保留', '天', '卡噗工作時的背景圖、圖層、中間版本'],
+      s_orphan_days: ['沒用到的檔案保留', '天', '對話刪掉後留下、已經沒人看得到的檔案'],
+      s_quota_mb: ['每人空間上限', 'MB', '0 表示不限。站長不受限制'],
+      s_max_upload_mb: ['單一檔案上傳上限', 'MB', ''],
+      s_gate_5h: ['5 小時用量門檻', '%', '帳號用量超過，除了你以外的人先暫停'],
+      s_gate_week: ['每週用量門檻', '%', ''],
+      s_timeout_min: ['一次工作最長', '分鐘', '超過就強制停下'],
+      s_web_search: ['允許上網搜尋', '', '關掉就只用它原本知道的資料'],
+      usage_7d: '最近 7 天', u_who: '誰', u_req: '次數', u_img: '有圖', u_min: '分鐘', usage_empty: '還沒有紀錄。',
+      settings_saved: '已儲存。', settings_bad: '有數值超出範圍，請看標紅色的欄位。',
       skills: '特別功能', attach: '附加檔案或照片', message: '訊息',
       input_ph: '想請我做什麼？', input_ph_desk: '想請我做什麼？（Enter 送出，Shift + Enter 換行）',
       send: '送出', uploading: '上傳中…', sending: '送出中…',
@@ -851,7 +931,7 @@
       invite_note: '傳給對方就好。這個連結只能用一次，對方打開後自己設定密碼。', share: '分享', done: '完成',
       bad_id: '帳號代號只能用英文小寫開頭，後面接小寫英文、數字、- 和 _。', taken: '這個帳號代號已經有人用了。', paused: t => `現在大家用得比較多，卡噗先休息一下，${t} 之後再來。`, code: '程式碼', choices: '可以直接點的回覆',
       skill_remove: t => `不用「${t}」`, file_remove: n => `移除 ${n}`,
-      too_large: '檔案太大了（上限 100MB），換小一點的檔案再試一次。',
+      too_large: '檔案太大了，換小一點的檔案再試一次。',
       send_failed: '沒送出去，網路好像不太穩。你打的字還在，再按一次「送出」就好。',
       new_confirm: '要開始新話題嗎？目前這段會留在「對話清單」裡，之後還可以點回來接著聊。',
       full_alert: '對話清單已經存滿了。請先勾選幾段不要的刪掉，再開新話題。',
@@ -1145,7 +1225,8 @@
     const opts = m[1].split(/[|｜]/).map(o => o.trim()).filter(o => o && o.length <= 60).slice(0, 4);
     return [text.slice(0, m.index).trimEnd(), opts];
   }
-  const sendError = err => err.body && err.body.error === 'paused' ? T('paused', when(err.body.until))
+  const sendError = err => err.body?.error === 'paused' ? T('paused', when(err.body.until))
+    : err.body?.error === 'space_full' ? T('space_full', err.body.quota_mb)
     : T(err.message === '413' ? 'too_large' : 'send_failed');
   // sends just that line; whatever is being typed in the box stays put
   async function sendChoice(text, box) {
@@ -1720,7 +1801,10 @@
   const size = b => b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(2)} GB`;
   $('pinBtn').addEventListener('click', () => {
     openDlg($('accountDlg'));
-    api('/api/me').then(j => { $('usedLine').textContent = T('used', size(j.used || 0)); $('usedLine').hidden = false; }).catch(() => {});
+    api('/api/me').then(j => {
+      $('usedLine').textContent = j.quota_mb ? T('used_of', size(j.used || 0), j.quota_mb) : T('used', size(j.used || 0));
+      $('usedLine').hidden = false;
+    }).catch(() => {});
   });
   $('accountClose').addEventListener('click', () => closeDlg($('accountDlg')));
   // a tap on the dimmed backdrop closes the menu (not the forms, so no typing is lost)
@@ -1830,6 +1914,76 @@
     catch { b.disabled = false; b.textContent = T('stop'); showNotice(T('failed_retry')); }
   });
 
+  // ---------- settings (owner) ----------
+  const SET_GROUPS = [['set_space', ['keep_convs', 'tmp_days', 'orphan_days', 'quota_mb', 'max_upload_mb']],
+                      ['set_quota', ['gate_5h', 'gate_week']], ['set_work', ['timeout_min', 'web_search']]];
+  function renderSettings(j) {
+    const box = $('acctBox');
+    const wins = ['primary', 'secondary'].filter(k => j.account[k]?.used != null);
+    box.replaceChildren(...(wins.length ? wins.map(k => {
+      const w = j.account[k], g = j.settings[k === 'primary' ? 'gate_5h' : 'gate_week'];
+      const row = el('div');
+      const head = el('div', 'acct__row');
+      head.append(el('span', '', T('win_' + k)),
+        el('span', '', `${w.used}%` + (w.resets_at ? ` · ${T('resets', when(w.resets_at))}` : '')));
+      const m = el('div', 'meter' + (w.used >= g ? ' is-over' : ''));
+      const bar = el('span'); bar.style.width = Math.min(100, w.used) + '%';
+      const mark = el('i'); mark.style.left = `calc(${Math.min(100, g)}% - 1px)`; mark.title = T('gate_mark');
+      m.append(bar, mark);
+      row.append(head, m);
+      return row;
+    }) : [el('span', 'acct__empty', T('acct_empty'))]));
+    const form = $('settingsForm');
+    form.replaceChildren();
+    for (const [title, keys] of SET_GROUPS) {
+      form.append(el('h3', '', T(title)));
+      for (const k of keys) {
+        const [label, unit, hint] = T('s_' + k), v = j.settings[k];
+        const row = el('label', 'set-row'); row.dataset.key = k;
+        const num = el('span', 'set-num');
+        const inp = el('input');
+        inp.name = k;
+        if (typeof v === 'boolean') { inp.type = 'checkbox'; inp.checked = v; inp.setAttribute('role', 'switch'); }
+        else { inp.type = 'number'; inp.inputMode = 'numeric'; inp.value = v; [inp.min, inp.max] = j.ranges[k]; }
+        num.append(inp);
+        if (unit) num.append(el('span', '', unit));
+        row.append(el('span', '', label), num);
+        if (hint) row.append(el('small', '', hint));
+        form.append(row);
+      }
+    }
+    const ub = $('usageBox');
+    if (!j.usage.length) return ub.replaceChildren(el('p', 'acct__empty', T('usage_empty')));
+    const t = el('table', 'usage'), hr = el('tr');
+    ['u_who', 'u_req', 'u_img', 'u_min'].forEach(c => hr.append(el('th', '', T(c))));
+    t.append(hr);
+    j.usage.forEach(p => { const tr = el('tr'); [p.name, p.requests, p.images, p.minutes].forEach(x => tr.append(el('td', '', String(x)))); t.append(tr); });
+    ub.replaceChildren(t);
+  }
+  const settingsMsg = (key, cls) => { const m = $('settingsMsg'); m.textContent = key ? T(key) : ''; m.className = cls || ''; m.hidden = !key; };
+  $('settingsBtn').addEventListener('click', async () => {
+    closeDlg($('accountDlg'));
+    settingsMsg('');
+    openDlg($('settingsDlg'));
+    try { renderSettings(await api('/api/admin/settings')); } catch { settingsMsg('load_failed', 'is-bad'); }
+  });
+  $('settingsClose').addEventListener('click', () => closeDlg($('settingsDlg')));
+  $('settingsForm').addEventListener('input', () => settingsMsg(''));
+  $('settingsForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const body = {};
+    $('settingsForm').querySelectorAll('input').forEach(i => { body[i.name] = i.type === 'checkbox' ? i.checked : Number(i.value); });
+    $('settingsForm').querySelectorAll('.set-row').forEach(r => r.classList.remove('is-bad'));
+    $('settingsSave').disabled = true;
+    try {
+      renderSettings(await api('/api/admin/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
+      settingsMsg('settings_saved', 'is-ok');
+    } catch (err) {
+      (err.body?.keys || []).forEach(k => $('settingsForm').querySelector(`[data-key="${k}"]`)?.classList.add('is-bad'));
+      settingsMsg(err.body?.keys ? 'settings_bad' : 'failed_retry', 'is-bad');
+    } finally { $('settingsSave').disabled = false; }
+  });
+
   $('membersBtn').addEventListener('click', () => {
     closeDlg($('accountDlg'));
     $('membersMain').hidden = false; $('inviteBox').hidden = true; $('addError').hidden = true;
@@ -1883,7 +2037,7 @@
     api('/api/me').then(j => {
       $('hi').textContent = T('hi', j.name);
       $('accountTitle').textContent = T('account_of', j.name);
-      $('membersBtn').hidden = !j.owner;
+      $('membersBtn').hidden = $('settingsBtn').hidden = !j.owner;
     }).catch(() => {});
     loadSkills();
     poll();

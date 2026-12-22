@@ -2,6 +2,7 @@
 users/
 users.json
 usage.jsonl
+settings.json
 codex-home/
 claude-home/
 thumbs/

@@ -57,21 +57,60 @@ AGENT = os.environ.get("AGENT", "codex")       # which coding agent does the wor
 CLAUDE = os.environ.get("CLAUDE_BIN", "claude")
 CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL")  # empty: the account's default model
 # only what a job needs: no subagents, schedules, background monitors or workflows that keep running and spending
-CLAUDE_TOOLS = "Bash,Read,Edit,Write,Glob,Grep,WebSearch,Skill,TodoWrite"
+CLAUDE_TOOLS = "Bash,Read,Edit,Write,Glob,Grep,Skill,TodoWrite"  # + WebSearch when the setting allows it
 PUBLIC_URL = os.environ.get("PUBLIC_URL", f"http://127.0.0.1:{PORT}").rstrip("/")
 LANGS = ("en", "zh-TW")
 DEFAULT_LANG = os.environ.get("DEFAULT_LANG", "en")
-CODEX_TIMEOUT = 30 * 60
-KEEP_CONVERSATIONS = 20
-TMP_DAYS = 7  # the agent's scratch work (tmp/) older than this is cleared before each job
-MAX_UPLOAD = 100 * 1024 * 1024
 MAX_FAILS, LOCK_SECONDS = 10, 15 * 60  # 10 wrong PINs within 15 min locks that account's PIN login for 15 min
 MAX_DEVICES = 10
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 ID_RE = r"[a-z][a-z0-9_-]{0,31}"  # account ids: also folder names
 USAGE_LOG = DATA / "usage.jsonl"  # one line per request: who, how long, tokens, account limits; never the message text
 # Pause everyone but the owner when the Codex account itself runs low (percent of its 5-hour / weekly windows)
-GATE = {"primary": float(os.environ.get("GATE_5H", 60)), "secondary": float(os.environ.get("GATE_WEEK", 70))}
+SETTINGS_FILE = DATA / "settings.json"  # what the owner changes on the settings page; defaults below
+# key: (default, min, max). Environment variables of the same name (upper case) change the default.
+SETTINGS = {
+    "keep_convs": (20, 1, 200),        # conversations per person
+    "tmp_days": (7, 1, 365),           # the agent's scratch work (tmp/) untouched this long is cleared before each job
+    "orphan_days": (30, 1, 365),       # files no conversation shows any more (their chat was deleted) go after this
+    "quota_mb": (0, 0, 100000),        # each person's files/, 0 = no limit; the owner has none
+    "max_upload_mb": (100, 1, 2000),
+    "gate_5h": (60, 1, 100),           # % of the account's 5-hour window at which everyone but the owner pauses
+    "gate_week": (70, 1, 100),         # same for the weekly window
+    "timeout_min": (30, 1, 240),       # one job, at most
+    "web_search": (True, None, None),
+}
+
+
+def setting(key):
+    default = SETTINGS[key][0]
+    env = os.environ.get(key.upper())
+    if env is not None:
+        default = env.lower() not in ("0", "false", "no", "off") if isinstance(default, bool) else float(env)
+    try:
+        return json.loads(SETTINGS_FILE.read_text()).get(key, default) if SETTINGS_FILE.exists() else default
+    except ValueError:
+        return default
+
+
+def all_settings():
+    return {k: setting(k) for k in SETTINGS}
+
+
+def check_setting(key, value):
+    """The value to store, or None if it isn't acceptable."""
+    if key not in SETTINGS:
+        return None
+    default, lo, hi = SETTINGS[key]
+    if isinstance(default, bool):
+        return value if isinstance(value, bool) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not lo <= value <= hi:
+        return None
+    return int(value) if float(value).is_integer() else value
+
+
+def gate():
+    return {"primary": setting("gate_5h"), "secondary": setting("gate_week")}
 os.environ["CODEX_HOME"] = str(CODEX_HOME)
 PY_USERBASE = site.getuserbase()  # pip --user packages (e.g. Pillow), found again after HOME moves
 MAX_PROMPT = 4000                 # characters of personal instructions
@@ -260,26 +299,74 @@ def delete_convs(u, ids, with_files=False):
         if thread and re.fullmatch(r"[\w-]+", thread):
             for f in [*(CODEX_HOME / "sessions").rglob(f"*-{thread}.jsonl"), *CLAUDE_HOME.glob(f"projects/*/{thread}.jsonl")]:
                 f.unlink()
-    if not with_files:
-        return 0
-    keep = conv_files(u["conv"]) | {f for q in (u["dir"] / "convs").glob("*.json") for f in conv_files(read_conv(q))}
+    keep = shown_files(u)
     root, n = u["files"].resolve(), 0
+    marks = orphan_marks(u)
     for name in gone - keep:
         f = (root / name).resolve()
-        if f.is_file() and root in f.parents:  # never outside their files/
-            THUMBS.joinpath(hashlib.sha1(str(f).encode()).hexdigest() + ".jpg").unlink(missing_ok=True)  # as thumb() names it
-            f.unlink()
+        if not f.is_file() or root not in f.parents:  # never outside their files/
+            continue
+        if with_files:
+            remove_file(f)
             n += 1
+        else:  # no chat shows it now: orphan_days from today
+            marks[str(f.relative_to(root))] = int(time.time())
+    write_json(u["dir"] / "orphans.json", marks)
     return n
 
 
+def shown_files(u):
+    return conv_files(u["conv"]) | {f for q in (u["dir"] / "convs").glob("*.json") for f in conv_files(read_conv(q))}
+
+
+def orphan_marks(u):
+    m = u["dir"] / "orphans.json"
+    try:
+        return json.loads(m.read_text()) if m.exists() else {}
+    except ValueError:
+        return {}
+
+
+def remove_file(f):
+    THUMBS.joinpath(hashlib.sha1(str(f).encode()).hexdigest() + ".jpg").unlink(missing_ok=True)  # as thumb() names it
+    f.unlink()
+
+
+def clean_files(u, now_please=False):
+    """Files no conversation shows any more go orphan_days after their chat was deleted (files never shown in a chat:
+    after they last changed). now_please: right away, to make room; files from the last hour still stay (an upload
+    waiting to be sent)."""
+    root, shown, marks = u["files"].resolve(), shown_files(u), orphan_marks(u)
+    cutoff = time.time() - (3600 if now_please else setting("orphan_days") * 86400)
+    for f in sorted(root.rglob("*"), key=lambda f: -len(f.parts)):
+        name = str(f.relative_to(root))
+        try:
+            if f.is_dir() and not f.is_symlink():
+                if not any(f.iterdir()):
+                    f.rmdir()
+            elif name not in shown and max(f.lstat().st_mtime, marks.get(name, 0)) < cutoff:
+                remove_file(f)
+        except OSError:
+            pass
+    write_json(u["dir"] / "orphans.json", {k: v for k, v in marks.items() if k not in shown and (root / k).exists()})
+
+
 def used_bytes(u):
-    return sum(f.stat().st_size for d in (u["files"], u["ws"] / "tmp") for f in d.rglob("*") if f.is_file())
+    return sum(f.stat().st_size for f in u["files"].rglob("*") if f.is_file())
+
+
+def space_full(u):
+    """None, or the limit in MB when this person's files are past it (after clearing what no chat shows)."""
+    mb = setting("quota_mb")
+    if not mb or load_cfg().get(u["id"], {}).get("owner") or used_bytes(u) <= mb * 1e6:
+        return None
+    clean_files(u, now_please=True)
+    return mb if used_bytes(u) > mb * 1e6 else None
 
 
 def clean_tmp(ws):
-    """Scratch work nobody touched for TMP_DAYS goes; tmp/ itself stays (it's the agent's TMPDIR)."""
-    cutoff = time.time() - TMP_DAYS * 86400
+    """Scratch work nobody touched for tmp_days goes; tmp/ itself stays (it's the agent's TMPDIR)."""
+    cutoff = time.time() - setting("tmp_days") * 86400
     for f in sorted((ws / "tmp").rglob("*"), key=lambda f: -len(f.parts)):  # deepest first, so folders empty out
         try:
             if f.is_symlink() or f.is_file():
@@ -335,6 +422,7 @@ def prepare_workspace(u):
     The agent may edit both inside its workspace, so the server's copies are the source of truth."""
     uid, ws = u["id"], u["ws"]
     clean_tmp(ws)
+    clean_files(u)
     tpl = TEMPLATES / f"AGENTS.{lang_of(uid)}.md"
     name = load_cfg().get(uid, {}).get("name", uid)
     text = tpl.read_text().replace("{name}", name) if tpl.exists() else ""
@@ -420,7 +508,7 @@ def claude_settings(ws):
             "defaultMode": "dontAsk",
             "disableBypassPermissionsMode": "disable",
             "blockReadsOutsideWorkingDirectories": True,  # Read/Grep and its commands stay out of the rest of the Mac
-            "allow": [f"Edit({a(ws)}/**)", "Bash", "WebSearch", "Skill"],  # reads inside the workspace need no rule
+            "allow": [f"Edit({a(ws)}/**)", "Bash", "Skill"] + (["WebSearch"] if setting("web_search") else []),  # reads inside the workspace need no rule
             "deny": ["WebFetch", f"Edit({a(ws)}/.claude/**)"] + [f"Read({a(p)}/**)" for p in secret] + [f"Read({a(USERS_FILE)})"],
         },
         "sandbox": {
@@ -440,12 +528,13 @@ def agent_cmd(thread, images, ws):
         # Settings come only from CLAUDE_HOME (user) and --settings: never a project .claude/ the agent could write.
         cmd = [CLAUDE, "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "dontAsk",
                "--permission-prompts", "none", "--settings", json.dumps(claude_settings(ws)), "--setting-sources", "user",
-               "--strict-mcp-config", "--tools", CLAUDE_TOOLS,
+               "--strict-mcp-config", "--tools", CLAUDE_TOOLS + (",WebSearch" if setting("web_search") else ""),
                "--append-system-prompt-file", str(ws / "AGENTS.md")]  # it doesn't pick AGENTS.md up by itself
         return cmd + (["--resume", thread] if thread else []) + (["--model", CLAUDE_MODEL] if CLAUDE_MODEL else [])
+    search = [] if setting("web_search") else ["-c", 'web_search="disabled"']
     imgs = [a for p in images for a in ("-i", str(p))]  # Claude opens uploaded images itself from files/
     sub = ["exec", "resume", thread] if thread else ["exec"]  # each conversation is its own agent thread
-    return [CODEX, *sub, "--skip-git-repo-check", "--json", *imgs]
+    return [CODEX, *sub, "--skip-git-repo-check", "--json", *search, *imgs]
 
 
 def read_event(u, e, got):
@@ -492,7 +581,7 @@ def run_agent(u, prompt, images):
                          env=agent_env(u["ws"]), start_new_session=True)
     u["proc"] = p
     timed_out = []
-    timer = threading.Timer(CODEX_TIMEOUT, lambda: (timed_out.append(1), kill_group(p)))
+    timer = threading.Timer(setting("timeout_min") * 60, lambda: (timed_out.append(1), kill_group(p)))
     timer.start()
     got = {}
     try:
@@ -597,9 +686,9 @@ def paused_until(uid):
     """When the account is past a gate, everyone but the owner waits until that window resets."""
     if load_cfg().get(uid, {}).get("owner"):
         return None
-    now = time.time()
+    now, g = time.time(), gate()
     ends = [w.get("resets_at") or 0 for k, w in limits.items()
-            if k in GATE and (w.get("used_percent") or 0) >= GATE[k] and (w.get("resets_at") or 0) > now]
+            if k in g and (w.get("used_percent") or 0) >= g[k] and (w.get("resets_at") or 0) > now]
     # ponytail: only sees what runs through here; the host's own terminal use shows up after the next request
     return max(ends) if ends else None
 
@@ -713,7 +802,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, {"error": "signed_out"})
         if path == "/api/me":
             c = load_cfg()[u["id"]]
-            return self.send(200, {"name": c.get("name", u["id"]), "owner": bool(c.get("owner")), "used": used_bytes(u)})
+            return self.send(200, {"name": c.get("name", u["id"]), "owner": bool(c.get("owner")), "used": used_bytes(u),
+                                   "quota_mb": 0 if c.get("owner") else setting("quota_mb")})
         if path.startswith("/api/admin/"):
             return self.api_admin(u, path[len("/api/admin/"):])
         if path == "/api/messages":
@@ -725,7 +815,7 @@ class Handler(BaseHTTPRequestHandler):
             progress = {"elapsed": int(time.time() - u["started"]), "step": u["step"]} if busy and u["started"] else None
             return self.send(200, {"messages": new, "epoch": conv["id"], "busy": busy, "progress": progress})
         if path == "/api/conversations":
-            return self.send(200, {"conversations": list_convs(u), "limit": KEEP_CONVERSATIONS})
+            return self.send(200, {"conversations": list_convs(u), "limit": setting("keep_convs")})
         if path == "/api/skills":
             return self.send(200, {"skills": list_skills(q.get("lang", [lang_of(u["id"])])[0], u)})
         if path == "/api/prompt":
@@ -814,6 +904,27 @@ class Handler(BaseHTTPRequestHandler):
         cfg = load_cfg()
         if not cfg.get(u["id"], {}).get("owner"):
             return self.send(403, {"error": "not_owner"})
+        if action == "settings":
+            if self.command == "POST":
+                b, bad = self.body(), []
+                with lock:
+                    cur = json.loads(SETTINGS_FILE.read_text()) if SETTINGS_FILE.exists() else {}
+                    for k, v in b.items() if isinstance(b, dict) else []:
+                        ok = check_setting(k, v)
+                        if ok is None:
+                            bad.append(k)
+                        else:
+                            cur[k] = ok
+                    if bad:
+                        return self.send(400, {"error": "bad_value", "keys": bad})
+                    write_json(SETTINGS_FILE, cur)
+                log(f"[{u['id']}] changed settings: {', '.join(b)}")
+            us = usage_summary(7)
+            names = {k: c.get("name", k) for k, c in cfg.items()}
+            return self.send(200, {
+                "settings": all_settings(), "ranges": {k: [v[1], v[2]] for k, v in SETTINGS.items()},
+                "account": {k: {"used": w.get("used_percent"), "resets_at": w.get("resets_at")} for k, w in limits.items()},
+                "usage": [dict(p, name=names.get(p["user"], p["user"])) for p in us["people"]]})
         if self.command == "GET" and action == "people":
             return self.send(200, {"me": u["id"], "people": [
                 {"id": k, "name": c.get("name", k), "owner": bool(c.get("owner")), "joined": bool(c.get("pin")),
@@ -880,6 +991,9 @@ class Handler(BaseHTTPRequestHandler):
             until = paused_until(u["id"])
             if until:
                 return self.send(429, {"error": "paused", "until": until})
+            full = space_full(u)
+            if full:
+                return self.send(413, {"error": "space_full", "quota_mb": full})
             sk = next((x for x in list_skills(body.get("lang") or lang_of(u["id"]), u) if x["name"] == body.get("skill")), None)
             add(u, "me", text, names, sk and sk["title"])
             with lock:
@@ -907,7 +1021,7 @@ class Handler(BaseHTTPRequestHandler):
                 if u["pending"]:
                     return self.send(409, {"error": "busy"})
                 if u["conv"]["messages"]:  # already blank: nothing to start
-                    if conv_count(u) >= KEEP_CONVERSATIONS:
+                    if conv_count(u) >= setting("keep_convs"):
                         return self.send(409, {"error": "full"})
                     u["conv"] = new_conv()
                     save(u)
@@ -940,7 +1054,10 @@ class Handler(BaseHTTPRequestHandler):
         if path != "/api/upload":
             return self.send(404, {"error": "not_found"})
         size = int(self.headers.get("Content-Length", 0))
-        if size > MAX_UPLOAD:
+        full = space_full(u)
+        if full:
+            return self.send(413, {"error": "space_full", "quota_mb": full})
+        if size > setting("max_upload_mb") * 1024 * 1024:
             return self.send(413, {"error": "too_large"})
         name = Path(q.get("name", ["file"])[0]).name or "file"
         if name.startswith("."):  # no "..", no hidden files
@@ -1015,22 +1132,33 @@ def cmd_user(uid, owner, not_owner):
     print(f"{uid}: {cfg[uid].get('name')}, owner={bool(cfg[uid].get('owner'))}")
 
 
-def cmd_usage(days):
+def usage_summary(days):
+    """Per person over the last days, from the usage log; and the account's last reported windows."""
     since = time.time() - days * 86400
     rows = [r for r in map(json.loads, USAGE_LOG.read_text().splitlines()) if r["ts"] >= since] if USAGE_LOG.exists() else []
-    if not rows:
-        return print(f"No requests in the last {days} days.")
-    print(f"Last {days} days: {len(rows)} requests\n")
-    print(f"{'who':<12}{'requests':>9}{'with images':>12}{'minutes':>9}{'new input':>12}{'cached':>12}{'output':>10}")
+    people = []
     for uid in sorted({r["user"] for r in rows}):
         rs = [r for r in rows if r["user"] == uid]
         tot = lambda k: sum(r.get(k, 0) for r in rs)
-        print(f"{uid:<12}{len(rs):>9}{sum(1 for r in rs if r.get('images')):>12}{tot('secs') / 60:>9.0f}"
-              f"{tot('input_tokens') - tot('cached_input_tokens'):>12,}{tot('cached_input_tokens'):>12,}{tot('output_tokens'):>10,}")
+        people.append({"user": uid, "requests": len(rs), "images": sum(1 for r in rs if r.get("images")),
+                       "minutes": round(tot("secs") / 60), "new_input": tot("input_tokens") - tot("cached_input_tokens"),
+                       "cached": tot("cached_input_tokens"), "output": tot("output_tokens")})
     seen = [r["limits"] for r in rows if r.get("limits")]
-    if seen:
-        print(f"\nCodex account: 5-hour window {seen[-1].get('primary', '?')}% used, weekly {seen[-1].get('secondary', '?')}% used"
-              f" (pausing others at {GATE['primary']:g}% / {GATE['secondary']:g}%)")
+    return {"requests": len(rows), "people": people, "limits": seen[-1] if seen else {}}
+
+
+def cmd_usage(days):
+    s = usage_summary(days)
+    if not s["requests"]:
+        return print(f"No requests in the last {days} days.")
+    print(f"Last {days} days: {s['requests']} requests\n")
+    print(f"{'who':<12}{'requests':>9}{'with images':>12}{'minutes':>9}{'new input':>12}{'cached':>12}{'output':>10}")
+    for p in s["people"]:
+        print(f"{p['user']:<12}{p['requests']:>9}{p['images']:>12}{p['minutes']:>9}{p['new_input']:>12,}{p['cached']:>12,}{p['output']:>10,}")
+    if s["limits"]:
+        g = gate()
+        print(f"\nAccount: 5-hour window {s['limits'].get('primary', '?')}% used, weekly {s['limits'].get('secondary', '?')}% used"
+              f" (pausing others at {g['primary']:g}% / {g['secondary']:g}%)")
 
 
 def cmd_install_service():

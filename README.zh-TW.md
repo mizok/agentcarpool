@@ -150,9 +150,12 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 | 檢查卡噗有沒有被關好 | `python3 server.py check-sandbox` |
 | 把自己設成站長（額度快用完時不會被暫停） | `python3 server.py user 你的帳號 --owner` |
 | 看誰用了多少 | `python3 server.py usage` |
-
-設成站長之後，帳號選單裡會多一個「**管理成員**」：可以直接在網頁上邀請新的人、幫人改名字、重新產生邀請連結（忘記密碼時用），不用再打指令。
 | 看執行紀錄 | `tail -f agentcarpool.log` |
+
+設成站長之後，帳號選單裡會多兩個頁面：
+
+- **管理成員**：直接在網頁上邀請新的人、幫人改名字、重新產生邀請連結（忘記密碼時用），不用再打指令。
+- **設定**：每人對話上限、草稿和沒用到的檔案保留幾天、每人空間上限、單一檔案上傳上限、帳號用量門檻、一次工作最長多久、要不要上網搜尋。也看得到帳號目前用量，和最近 7 天每個人用了多少。改了立刻生效，存在 `settings.json`。
 
 ## 常見問題
 
@@ -178,8 +181,10 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 
 帳號用量到了下面的門檻，除了站長以外的人會先暫停，畫面會告訴他們什麼時候可以再用：
 
-- **5 小時內用到 60%**（用 `GATE_5H` 調整）
-- **每週用到 70%**（用 `GATE_WEEK` 調整）
+- **5 小時內用到 60%**
+- **每週用到 70%**
+
+兩個數字都可以在「**設定**」頁調整。
 
 每次請求用了多少會記在 `usage.jsonl`（不含對話內容），用 `python3 server.py usage` 查看。
 
@@ -254,6 +259,7 @@ docs/                README 截圖
 tests/               端對端測試
 --- 執行時產生，不會進 git ---
 users.json           帳號：名字、語言、密碼和裝置的雜湊
+settings.json        站長在「設定」頁改過的數值
 users/<帳號>/        convs/（每段對話一個 JSON）、prompt.md（請卡噗記住的事）、
                      workspace/（files/、tmp/、skills/、AGENTS.md）
 codex-home/          卡噗的 Codex 設定、登入、skills（兩種 agent 共用）、session 紀錄

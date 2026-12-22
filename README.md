@@ -148,9 +148,12 @@ Run these from the `~/agentcarpool` folder.
 | Check Agentcarpool is fenced in | `python3 server.py check-sandbox` |
 | Make yourself the owner (never paused when the account runs low) | `python3 server.py user your-id --owner` |
 | See who used how much | `python3 server.py usage` |
-
-Once you're the owner, the account menu also has **People**: invite someone, rename someone, or make a fresh invite link (for a forgotten PIN) right on the page, no commands needed.
 | Watch the log | `tail -f agentcarpool.log` |
+
+Once you're the owner, the account menu has two more pages:
+
+- **People**: invite someone, rename someone, or make a fresh invite link (for a forgotten PIN), no commands needed.
+- **Settings**: chats per person, how long scratch work and unseen files are kept, space per person, the largest upload, the account limits, the longest job and web search. It also shows the account's current usage and who used how much in the last 7 days. Changes apply at once and are kept in `settings.json`.
 
 ## Common questions
 
@@ -176,8 +179,10 @@ Agentcarpool is free. The cost is Codex: everyone's use counts against the accou
 
 When the account passes one of these, everyone except the owner is paused and told when they can come back:
 
-- **60% of the 5-hour window** (change with `GATE_5H`)
-- **70% of the weekly window** (change with `GATE_WEEK`)
+- **60% of the 5-hour window**
+- **70% of the weekly window**
+
+Change both on the **Settings** page.
 
 How much each request used goes to `usage.jsonl` (never the conversation itself); `python3 server.py usage` sums it up.
 
@@ -252,6 +257,7 @@ docs/                README screenshots
 tests/               end-to-end tests
 --- created at runtime, never committed ---
 users.json           accounts: names, languages, PIN and device hashes
+settings.json        what the owner changed on the Settings page
 users/<id>/          convs/ (one JSON per conversation), prompt.md (things to remember),
                      workspace/ (files/, tmp/, skills/, AGENTS.md)
 codex-home/          Agentcarpool's Codex config, login, skills (shared by both agents) and session logs
