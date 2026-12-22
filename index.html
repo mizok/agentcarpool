@@ -119,6 +119,15 @@
   .tool svg.i { width: 16px; height: 16px; }
   .tool:active { background: var(--line); }
   .tool[data-done] { color: var(--accent-ink); }
+  /* quick replies the helper offered: one tap sends that line */
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; max-width: 100%; }
+  .choice {
+    min-height: 40px; max-width: 100%; padding: 6px 16px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    border-radius: 20px; background: var(--surface); color: var(--accent-ink); font: inherit; font-size: 15px; line-height: 1.35;
+    text-align: left; cursor: pointer; transition: transform .12s var(--arrive), background-color .12s var(--arrive);
+  }
+  .choice:active { transform: translateY(1px); background: var(--accent-soft); }
+  .choice:disabled { opacity: .5; cursor: default; }
 
   .divider {
     align-self: center; margin: 22px 0 6px; font-size: 13px; color: var(--muted);
@@ -604,7 +613,7 @@
       skills: 'Special tools', attach: 'Attach files or photos', message: 'Message',
       input_ph: 'What do you need?', input_ph_desk: 'What do you need? (Enter to send, Shift + Enter for a new line)',
       send: 'Send', uploading: 'Uploading…', sending: 'Sending…',
-      yesterday: 'Yesterday', open_photo: n => `Open photo ${n}`, tap_open: 'Tap to open', copy: 'Copy', copied: 'Copied',
+      yesterday: 'Yesterday', open_photo: n => `Open photo ${n}`, tap_open: 'Tap to open', copy: 'Copy', copied: 'Copied', choices: 'Quick replies',
       skill_remove: t => `Don't use “${t}”`, file_remove: n => `Remove ${n}`,
       too_large: 'That file is too big (100 MB max). Try a smaller one.',
       send_failed: "Didn't send. The connection seems shaky. Your text is still here; just press Send again.",
@@ -662,7 +671,7 @@
       skills: '特別功能', attach: '附加檔案或照片', message: '訊息',
       input_ph: '想請我做什麼？', input_ph_desk: '想請我做什麼？（Enter 送出，Shift + Enter 換行）',
       send: '送出', uploading: '上傳中…', sending: '送出中…',
-      yesterday: '昨天', open_photo: n => `打開照片 ${n}`, tap_open: '點一下打開', copy: '複製', copied: '已複製',
+      yesterday: '昨天', open_photo: n => `打開照片 ${n}`, tap_open: '點一下打開', copy: '複製', copied: '已複製', choices: '可以直接點的回覆',
       skill_remove: t => `不用「${t}」`, file_remove: n => `移除 ${n}`,
       too_large: '檔案太大了（上限 100MB），換小一點的檔案再試一次。',
       send_failed: '沒送出去，網路好像不太穩。你打的字還在，再按一次「送出」就好。',
@@ -779,6 +788,31 @@
     return a;
   }
 
+  // The helper ends a reply with a line like [[Blue|Add a photo|Landscape]] when it offers choices (see AGENTS.*.md)
+  function splitChoices(text) {
+    const m = text.match(/\n?\[\[([^\[\]\n]+)\]\]\s*$/);
+    if (!m) return [text, []];
+    const opts = m[1].split(/[|｜]/).map(o => o.trim()).filter(o => o && o.length <= 60).slice(0, 4);
+    return [text.slice(0, m.index).trimEnd(), opts];
+  }
+  // sends just that line; whatever is being typed in the box stays put
+  async function sendChoice(text, box) {
+    const btns = box.querySelectorAll('button');
+    btns.forEach(b => { b.disabled = true; });
+    showNotice('');
+    try {
+      await api('/api/send', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, files: [], lang: LANG }),
+      });
+      await poll();
+      log.scrollTop = log.scrollHeight;
+    } catch (err) {
+      btns.forEach(b => { b.disabled = false; });
+      showNotice(T(err.message === '409' ? 'busy_new' : 'send_failed'));
+    }
+  }
+
   function copyButton(text) {
     const b = el('button', 'tool');
     b.type = 'button';
@@ -810,15 +844,28 @@
       t.append(el('span', null, m.skill));
       row.append(t);
     }
-    if (m.text) row.append(el('div', 'bubble', m.text));
+    let text = m.text, choices = [];
+    if (m.role === 'bot' && text) [text, choices] = splitChoices(text);
+    if (text) row.append(el('div', 'bubble', text));
     if (m.files && m.files.length) {
       const box = el('div', 'attachments');
       m.files.forEach(n => box.append(attachment(n)));
       row.append(box);
     }
-    if (m.role === 'bot' && m.text) {
+    if (choices.length) {
+      const box = el('div', 'choices');
+      box.setAttribute('role', 'group'); box.setAttribute('aria-label', T('choices'));
+      choices.forEach(c => {
+        const b = el('button', 'choice', c);
+        b.type = 'button';
+        b.addEventListener('click', () => sendChoice(c, box));
+        box.append(b);
+      });
+      row.append(box);
+    }
+    if (m.role === 'bot' && text) {
       const tools = el('div', 'tools');
-      tools.append(copyButton(m.text));
+      tools.append(copyButton(text));
       row.append(tools);
     }
     nodes.push(row);
@@ -850,6 +897,9 @@
       const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
       // a poll and the post-send fetch can return the same batch: skip ids already drawn
       for (const m of j.messages) { if (m.id <= last) continue; render(m); last = m.id; }
+      // quick replies only make sense under the latest reply
+      const lastRow = [...thread.querySelectorAll('.row:not(#busy)')].pop();
+      thread.querySelectorAll('.choices').forEach(c => { if (c.parentElement !== lastRow || j.busy) c.remove(); });
       $('empty').hidden = last >= 0;
       $('newBtn').disabled = last < 0; // nothing said yet: it's already a new chat
       const changed = busy.hidden === j.busy;
