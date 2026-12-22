@@ -62,7 +62,7 @@
 | 項目 | 說明 |
 | --- | --- |
 | 一台 Mac | 桌機或筆電都可以，要一直開著。卡噗會讓它保持清醒、不進入睡眠；筆電要接著電源才有效 |
-| [Codex](https://developers.openai.com/codex) | 卡噗背後的 AI。需要 ChatGPT 付費方案或 OpenAI API key |
+| [Codex](https://developers.openai.com/codex) | 卡噗背後的 AI。需要 ChatGPT 付費方案或 OpenAI API key。也可以改用 [Claude Code](https://code.claude.com/)，見下方說明 |
 | [Tailscale](https://tailscale.com/) | 免費。讓大家在外面也能用手機連到你家的電腦，而且是加密的 |
 
 Mac 內建的 Python 就夠用，不需要另外安裝其他東西。
@@ -187,6 +187,24 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 **升級 Codex 之後要做什麼？**
 再跑一次 `python3 server.py check-sandbox`，確認還是全部 `PASS`。
 
+**可以改用 Claude 嗎？**
+可以，要用 [Claude Code](https://code.claude.com/) 和 Claude 付費方案：
+
+```sh
+python3 server.py init                       # 建立 claude-home/
+CLAUDE_CONFIG_DIR="$PWD/claude-home" claude auth login
+echo "AGENT=claude" >> .env
+AGENT=claude python3 server.py check-sandbox # 要全部 PASS；會真的跑一小段對話
+```
+
+然後重新啟動卡噗。會有這些不同：
+- **不會生圖。** Claude 改用程式畫：卡片、海報、圖表、示意圖都沒問題，像照片或插畫那種做不出來，卡噗會老實說。
+- 共享和私人的特別功能都能直接用（格式一樣）。
+- 每次請求吃掉的額度比 Codex 多，因為 Claude Code 每次都要先讀一大段內建說明。
+- 總閘門改看 Claude 自己回報的 5 小時和每週百分比。`CLAUDE_MODEL` 可以指定模型。
+
+要換回 Codex，把 `AGENT=claude` 那行刪掉就好。在一邊開始的對話，換到另一邊後接不下去，會從頭開始。
+
 ## 給技術人員
 
 <details>
@@ -198,6 +216,7 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 - **獨立 `CODEX_HOME`**：指向 `codex-home/`，`~/.codex` 裡的外掛、MCP server 和設定都不會被帶進來。Codex memories 關閉。
 - **不帶進你的個人擴充**：執行卡噗時，`HOME` 設成那個人的工作資料夾，所以你 `~/.agents/skills` 裡的 skill 不會出現；ChatGPT 帳號同步下來的外掛和應用程式（`plugins`、`apps`）在設定裡關閉，因為應用程式會在沙盒外操作那個帳號。`check-sandbox` 也會檢查這幾項。
 - **私人 skill**：卡噗把 skill 寫進工作區的 `skills/`；每次執行前由伺服器複製到 `.agents/skills/`（Codex 讀取的位置，沙盒不讓 agent 寫入）。共享 skill 在 `codex-home/skills/`，對 agent 是唯讀的。
+- **改用 Claude Code 時**（`AGENT=claude`）：`CLAUDE_CONFIG_DIR` 指向 `claude-home/`，而且只載入那裡的設定（`--setting-sources user`、`--strict-mcp-config`、hooks 關閉），你自己的 `~/.claude` 不會被帶進來。權限用 `dontAsk` 模式、不跳詢問：檔案工具只能讀工作區（`blockReadsOutsideWorkingDirectories`），也只能改工作區；`users.json` 和兩個 agent 的資料夾都禁止讀取；WebFetch 關閉。指令在 Claude Code 的沙盒裡執行，沒有網路，也不准退到沙盒外執行。只開一般工作需要的工具（沒有子代理、排程、多代理流程）。agent 留在 `.claude/` 或 `CLAUDE.md` 的東西，下一次執行前會刪掉。`HOME` 維持你的家目錄，因為登入資料存在 macOS 鑰匙圈裡。兩種 agent 都不會拿到任何 API key 或 token。
 - **AGENTS.md 每次重建**：由範本加上「請卡噗記住的事」（存在工作區外的 `users/<帳號>/prompt.md`）組成。agent 改了也會在下一次被蓋回去。
 - **不存明碼**：密碼以加鹽的 PBKDF2（20 萬次）儲存，裝置 token 以 SHA-256 儲存，邀請碼只能用一次。
 - **只聽 127.0.0.1**：對外只能透過你的 tunnel。
@@ -216,7 +235,8 @@ tests/               端對端測試
 users.json           帳號：名字、語言、密碼和裝置的雜湊
 users/<帳號>/        convs/（每段對話一個 JSON）、prompt.md（請卡噗記住的事）、
                      workspace/（files/、tmp/、skills/、AGENTS.md）
-codex-home/          卡噗的 Codex 設定、登入、skills、session 紀錄
+codex-home/          卡噗的 Codex 設定、登入、skills（兩種 agent 共用）、session 紀錄
+claude-home/         AGENT=claude 時：它的設定和 session 紀錄（登入資料在鑰匙圈）
 ```
 
 設定環境變數 `AGENTCARPOOL_DATA=/某個資料夾`，可以把所有執行資料放在 repo 外面。`DEFAULT_LANG` 決定沒指定語言的帳號用哪種語言。
@@ -227,7 +247,7 @@ codex-home/          卡噗的 Codex 設定、登入、skills、session 紀錄
 python3 -m unittest discover -s tests -v
 ```
 
-測試會啟動真的伺服器，搭配假的 agent（`tests/fake_codex.py`），不需要 Codex 或帳號。
+測試會啟動真的伺服器，搭配假的 agent（`tests/fake_codex.py`、`tests/fake_claude.py`），兩種 agent 和帳號都不需要。
 
 </details>
 

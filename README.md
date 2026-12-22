@@ -62,7 +62,7 @@ What each person asks Agentcarpool to remember, and their own special tools, sta
 | | |
 | --- | --- |
 | A Mac | Desktop or laptop; it needs to stay on. Agentcarpool keeps it from going to sleep (a laptop has to be plugged in for that) |
-| [Codex](https://developers.openai.com/codex) | The AI helper itself. Needs a paid ChatGPT plan or an OpenAI API key |
+| [Codex](https://developers.openai.com/codex) | The AI helper itself. Needs a paid ChatGPT plan or an OpenAI API key. [Claude Code](https://code.claude.com/) works too, see below |
 | [Tailscale](https://tailscale.com/) | Free. Lets them reach your home computer from anywhere, encrypted |
 
 The Python that comes with your Mac is enough. Nothing else to install.
@@ -185,6 +185,24 @@ Only tested on a Mac. Linux might work, but the fencing and thumbnail parts are 
 **After upgrading Codex?**
 Run `python3 server.py check-sandbox` again and make sure it's still all `PASS`.
 
+**Can it use Claude instead of Codex?**
+Yes, with [Claude Code](https://code.claude.com/) and a paid Claude plan:
+
+```sh
+python3 server.py init                       # creates claude-home/
+CLAUDE_CONFIG_DIR="$PWD/claude-home" claude auth login
+echo "AGENT=claude" >> .env
+AGENT=claude python3 server.py check-sandbox # must be all PASS; runs one short real turn
+```
+
+Then restart Agentcarpool. What changes:
+- **No image generator.** Claude draws with code instead: cards, posters, charts and diagrams are fine; photo-like pictures and illustrations aren't. Agentcarpool tells it to say so.
+- Shared and private skills work as they are (same format).
+- Each request uses more of your plan than with Codex, because Claude Code reads a long built-in brief every time.
+- The account gate reads Claude's own 5-hour and weekly percentages. `CLAUDE_MODEL` picks a model.
+
+To go back, remove the `AGENT=claude` line. Conversations started under one agent can't be continued by the other; they start fresh.
+
 ## For technical readers
 
 <details>
@@ -196,6 +214,7 @@ Run `python3 server.py check-sandbox` again and make sure it's still all `PASS`.
 - **Separate `CODEX_HOME`**: points to `codex-home/`, so plugins, MCP servers and settings in `~/.codex` are never loaded. Codex memories are off.
 - **None of your personal extras**: Agentcarpool runs with `HOME` set to the person's workspace, so the skills in your `~/.agents/skills` don't show up; plugins and app connectors synced from the ChatGPT account (`plugins`, `apps`) are switched off in the config, because connectors act on that account outside the sandbox. `check-sandbox` checks these too.
 - **Private skills**: the agent writes skills to `skills/` in its workspace; before every job the server copies them to `.agents/skills/` (where Codex looks, and which its sandbox won't let the agent write). Shared skills live in `codex-home/skills/`, read-only to the agent.
+- **With Claude Code** (`AGENT=claude`): `CLAUDE_CONFIG_DIR` points to `claude-home/` and only those settings load (`--setting-sources user`, `--strict-mcp-config`, hooks off), so `~/.claude` stays yours. Permissions run in `dontAsk` mode with prompts off: file tools may read only the workspace (`blockReadsOutsideWorkingDirectories`) and edit only inside it, `users.json` and both agent folders are denied, WebFetch is off. Commands run in Claude Code's sandbox with no network and no unsandboxed fallback. Only the tools a job needs are enabled (no subagents, schedules or workflows). What the agent leaves in `.claude/` or a `CLAUDE.md` is deleted before the next job. `HOME` stays yours because the login lives in the macOS keychain. No API keys or tokens are passed to either agent.
 - **AGENTS.md is rebuilt for every job** from the template plus "things to remember about me" (kept outside the workspace in `users/<id>/prompt.md`), so edits the agent makes to it don't stick.
 - **No secrets at rest**: PINs are salted PBKDF2 (200k iterations), device tokens SHA-256, invite codes single-use.
 - **Listens on 127.0.0.1 only**: your tunnel is the only way in.
@@ -214,7 +233,8 @@ tests/               end-to-end tests
 users.json           accounts: names, languages, PIN and device hashes
 users/<id>/          convs/ (one JSON per conversation), prompt.md (things to remember),
                      workspace/ (files/, tmp/, skills/, AGENTS.md)
-codex-home/          Agentcarpool's Codex config, login, skills and session logs
+codex-home/          Agentcarpool's Codex config, login, skills (shared by both agents) and session logs
+claude-home/         with AGENT=claude: its settings and session logs (login in the keychain)
 ```
 
 Set `AGENTCARPOOL_DATA=/some/folder` to keep all runtime data outside the repo. `DEFAULT_LANG` sets the language for accounts without one.
@@ -225,7 +245,7 @@ Set `AGENTCARPOOL_DATA=/some/folder` to keep all runtime data outside the repo. 
 python3 -m unittest discover -s tests -v
 ```
 
-The tests start a real server with a fake agent (`tests/fake_codex.py`), so they need neither Codex nor an account.
+The tests start a real server with a fake agent (`tests/fake_codex.py`, `tests/fake_claude.py`), so they need neither agent nor an account.
 
 </details>
 

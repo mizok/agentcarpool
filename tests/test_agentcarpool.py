@@ -29,7 +29,7 @@ class AgentCarpoolTest(unittest.TestCase):
         cls.log = cls.data / "codex-calls.log"
         cls.port = free_port()
         cls.env = {**os.environ, "AGENTCARPOOL_DATA": str(cls.data), "PORT": str(cls.port),
-                   "CODEX_BIN": str(FAKE), "FAKE_CODEX_LOG": str(cls.log), "PUBLIC_URL": "http://x",
+                   "CODEX_BIN": os.environ.get("CODEX_BIN", str(FAKE)), "FAKE_CODEX_LOG": str(cls.log), "PUBLIC_URL": "http://x",
                    "FAKE_CODEX_LOST": str(cls.data / "lost-threads.txt")}
         FAKE.chmod(0o755)
         cls.proc = subprocess.Popen([sys.executable, str(REPO / "server.py")], env=cls.env,
@@ -316,3 +316,91 @@ class AgentCarpoolTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClaudeAgentTest(AgentCarpoolTest):
+    """The same server with AGENT=claude and a fake Claude Code."""
+    @classmethod
+    def setUpClass(cls):
+        fake = FAKE.with_name("fake_claude.py")
+        saved_token = {k: v for k, v in os.environ.items() if k == "CLAUDE_CODE_OAUTH_TOKEN"}
+        fake.chmod(0o755)
+        # CLAUDE_BIN too, or the real claude would run
+        os.environ.update(AGENT="claude", CLAUDE_BIN=str(fake), CODEX_BIN="/nonexistent", OPENAI_API_KEY="sk-should-not-leak", CLAUDE_CODE_OAUTH_TOKEN="x")
+        try:
+            super().setUpClass()
+        finally:
+            for k in ("AGENT", "CLAUDE_BIN", "CODEX_BIN", "OPENAI_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"):
+                os.environ.pop(k)
+            os.environ.update(saved_token)
+
+    def setUp(self):
+        if not self._testMethodName.startswith("test_claude_"):
+            self.skipTest("Codex-only test")
+
+    def calls(self):
+        return [json.loads(l) for l in self.log.read_text().splitlines()]
+
+    def test_claude_threads_settings_and_isolation(self):
+        t = self.join("cl")
+        self.assertEqual(self.say(t, "first")["messages"][-1]["text"], "echo: first")
+        self.say(t, "second")
+        first, second = self.calls()[-2:]
+        a = first["args"]
+        self.assertNotIn("--resume", a)
+        self.assertEqual(a[a.index("--permission-mode") + 1], "dontAsk")
+        self.assertEqual(a[a.index("--setting-sources") + 1], "user")
+        self.assertIn("--strict-mcp-config", a)
+        self.assertNotIn("Workflow", a[a.index("--tools") + 1])
+        ws = str(self.data.resolve() / "users/cl/workspace")
+        s = json.loads(a[a.index("--settings") + 1])
+        self.assertIn(f"Edit(/{ws}/**)", s["permissions"]["allow"])
+        self.assertNotIn("Read", s["permissions"]["allow"])  # a bare Read would reach outside the workspace
+        self.assertIn("WebFetch", s["permissions"]["deny"])
+        self.assertTrue(s["sandbox"]["enabled"] and s["sandbox"]["failIfUnavailable"])
+        self.assertFalse(s["sandbox"]["allowUnsandboxedCommands"])
+        self.assertEqual(first["env"]["CLAUDE_CONFIG_DIR"], str(self.data.resolve() / "claude-home"))
+        self.assertEqual(first["env"]["HOME"], os.environ["HOME"])  # the keychain login is found through it
+        self.assertFalse({"OPENAI_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"} & set(first["env"]))
+        session = second["args"][second["args"].index("--resume") + 1]
+        self.assertTrue(session)
+        self.assertNotIn("-i", second["args"])
+        row = json.loads((self.data / "usage.jsonl").read_text().splitlines()[-1])
+        self.assertEqual((row["input_tokens"], row["cached_input_tokens"], row["cost_usd"]), (1000, 900, 0.0123))
+        self.assertEqual(row["limits"], {"primary": 4, "secondary": 10})
+
+    def test_claude_skills_and_leftovers(self):
+        shared = self.data / "codex-home/skills/poster"
+        shared.mkdir(parents=True, exist_ok=True)
+        (shared / "SKILL.md").write_text("---\nname: poster\n---\n")
+        t = self.join("cs")
+        skills = self.call("GET", "/api/skills", token=t)[1]["skills"]
+        self.assertEqual([x["name"] for x in skills][:2], ["skill-creator", "poster"])  # no Codex system skill needed
+        self.say(t, "MAKESKILL DIRTY", skill="skill-creator")
+        c = self.calls()[-1]
+        self.assertNotIn("skill-creator skill", c["prompt"])  # Claude has none: the note alone explains it
+        self.assertIn("skills/<lowercase-name>/SKILL.md", c["prompt"])
+        self.say(t, "next", skill="poster")
+        c = self.calls()[-1]
+        self.assertEqual(c["skills"], ["card-style", "poster"])
+        self.assertTrue(c["clean"])  # what the agent left in .claude/ and CLAUDE.md is gone before the next job
+        self.assertIn("use the poster skill", c["prompt"])
+        self.assertNotIn("$poster", c["prompt"])
+
+    def test_claude_errors_and_lost_session(self):
+        t = self.join("ce")
+        reply = self.say(t, "FAIL")["messages"][-1]["text"]
+        self.assertNotIn("401", reply)  # Claude's own error text isn't for them
+        self.say(t, "first")
+        cid = self.call("GET", "/api/conversations", token=t)[1]["conversations"][0]["id"]
+        old = json.loads((self.data / "users/ce/convs" / f"{cid}.json").read_text())["thread"]
+        (self.data / "lost-threads.txt").write_text(old)
+        reply = self.say(t, "second")["messages"][-1]["text"]
+        self.assertTrue(reply.startswith("(I can no longer read"), reply)
+        self.assertIn("echo: second", reply)
+
+    def test_claude_zz_gate(self):  # runs last: the pause it causes is server-wide
+        t = self.join("cg")
+        self.say(t, "WARN")  # the weekly window passes 70%: everyone but the host pauses
+        code, j = self.call("POST", "/api/send", {"text": "more"}, t)
+        self.assertEqual((code, j.get("error")), (429, "paused"))

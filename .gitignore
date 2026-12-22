@@ -3,6 +3,7 @@ users/
 users.json
 usage.jsonl
 codex-home/
+claude-home/
 thumbs/
 .env
 skill-labels.json

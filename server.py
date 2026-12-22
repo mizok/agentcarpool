@@ -21,6 +21,7 @@ import plistlib
 import queue
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import site
@@ -46,11 +47,17 @@ USERS_FILE = DATA / "users.json"  # PIN and device-token hashes only, never the 
 CODEX_HOME = DATA / "codex-home"  # isolated from ~/.codex: no personal plugins, MCP servers or network
 SKILLS = CODEX_HOME / "skills"                # shared skills: only the host adds them; read-only to the agent
 GENERATED = CODEX_HOME / "generated_images"  # image tool output, shared by everyone: moved out after each job
+CLAUDE_HOME = DATA / "claude-home"             # CLAUDE_CONFIG_DIR for the agent: its login and sessions; never your own ~/.claude
 LABELS = DATA / "skill-labels.json"           # friendly skill names, see skill-labels.example.json
 THUMBS = DATA / "thumbs"                       # chat thumbnails, outside every workspace
 TEMPLATES = ROOT / "templates"
 PORT = int(os.environ.get("PORT", "8765"))
 CODEX = os.environ.get("CODEX_BIN", "codex")
+AGENT = os.environ.get("AGENT", "codex")       # which coding agent does the work: codex or claude
+CLAUDE = os.environ.get("CLAUDE_BIN", "claude")
+CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL")  # empty: the account's default model
+# only what a job needs: no subagents, schedules, background monitors or workflows that keep running and spending
+CLAUDE_TOOLS = "Bash,Read,Edit,Write,Glob,Grep,WebSearch,Skill,TodoWrite"
 PUBLIC_URL = os.environ.get("PUBLIC_URL", f"http://127.0.0.1:{PORT}").rstrip("/")
 LANGS = ("en", "zh-TW")
 DEFAULT_LANG = os.environ.get("DEFAULT_LANG", "en")
@@ -79,7 +86,7 @@ TEXT = {
         "done": "Done.",
         "files_only": "(Only files were sent, with no request. Ask what they would like done.)",
         "files_note": "[Files just sent: {}]",
-        "skill": "Please use the ${} skill for the following request.",
+        "skill": "Please use the {} skill for the following request.",
         "sent_files": "(sent files)",
         "empty": "(empty)",
         "prompt_heading": "## What {} asked you to keep in mind",
@@ -88,6 +95,7 @@ TEXT = {
         "og_desc": "An AI to share, along for the ride",
         "create_title": "New special tool",
         "create_hint": "Describe how to do something; it's saved as your own tool",
+        "no_imagegen": "## Pictures\n\nYou have no image generator. When they ask for a picture, draw it with code (Python with Pillow, or SVG turned into PNG): cards, posters, charts and diagrams work well. Say plainly that photo-like pictures and illustrations aren't possible here.",
         "create_note": "(Save it as their own special tool: skills/<lowercase-name>/SKILL.md in this folder, with a title line. Then tell them how to use it.)",
     },
     "zh-TW": {
@@ -98,7 +106,7 @@ TEXT = {
         "done": "做完了。",
         "files_only": "（只傳了檔案沒說要做什麼，請先問一下要做什麼）",
         "files_note": "[剛傳來的檔案：{}]",
-        "skill": "請使用 ${} 這個 skill 來完成以下需求。",
+        "skill": "請使用 {} 這個 skill 來完成以下需求。",
         "sent_files": "（傳了檔案）",
         "empty": "（沒有內容）",
         "prompt_heading": "## {} 請你記住的事",
@@ -107,6 +115,7 @@ TEXT = {
         "og_desc": "順路，幫你一把。和家人朋友共用的 AI。",
         "create_title": "建立新的特別功能",
         "create_hint": "說明要記住的做法，存成你專屬的功能",
+        "no_imagegen": "## 圖片\n\n你沒有生圖工具。對方要圖片時，用程式畫（Python 的 Pillow，或畫成 SVG 再轉 PNG）：卡片、海報、圖表、示意圖都做得好。像照片或插畫那種做不出來，要老實說。",
         "create_note": "（把它存成對方專屬的特別功能：存在這個資料夾的 skills/<英文小寫名稱>/SKILL.md，開頭要有 title。做好後告訴對方怎麼用。）",
     },
 }
@@ -239,7 +248,7 @@ def delete_conv(u, cid):
     thread = read_conv(p).get("thread")
     p.unlink()
     if thread and re.fullmatch(r"[\w-]+", thread):
-        for f in (CODEX_HOME / "sessions").rglob(f"*-{thread}.jsonl"):
+        for f in [*(CODEX_HOME / "sessions").rglob(f"*-{thread}.jsonl"), *CLAUDE_HOME.glob(f"projects/*/{thread}.jsonl")]:
             f.unlink()
 
 
@@ -274,7 +283,7 @@ def list_skills(lang, u):
     pick = lambda v: (v.get(lang) or v.get("en") or next(iter(v.values()), "")) if isinstance(v, dict) else (v or "")
     shared = [{"name": d.name, "title": pick(labels.get(d.name, {}).get("title")) or d.name,
                "hint": pick(labels.get(d.name, {}).get("hint")), "mine": False} for d in skill_dirs(SKILLS)]
-    if (SKILLS / ".system" / CREATOR / "SKILL.md").is_file():  # Codex's built-in skill-creator, offered first
+    if AGENT == "claude" or (SKILLS / ".system" / CREATOR / "SKILL.md").is_file():  # Codex's built-in skill-creator, offered first
         t = TEXT.get(lang, TEXT["en"])
         shared.insert(0, {"name": CREATOR, "title": t["create_title"], "hint": t["create_hint"], "mine": False, "create": True})
     taken = {x["name"] for x in shared}  # a shared skill wins a name clash
@@ -292,7 +301,21 @@ def prepare_workspace(u):
     mine = (u["dir"] / "prompt.md").read_text().strip() if (u["dir"] / "prompt.md").exists() else ""
     if mine:
         text += "\n\n" + tr(uid, "prompt_heading").format(name) + "\n\n" + mine + "\n"
+    if AGENT == "claude":
+        text += "\n\n" + tr(uid, "no_imagegen") + "\n"
     (ws / "AGENTS.md").write_text(text)
+    if AGENT == "claude":
+        # Nothing the agent leaves in .claude/ or a CLAUDE.md may outlive the job: a settings file there could loosen
+        # its own permissions next time. (Project settings aren't loaded anyway: --setting-sources user.)
+        pub = ws / ".claude"
+        shutil.rmtree(pub, ignore_errors=True)
+        for f in ("CLAUDE.md", "CLAUDE.local.md"):
+            (ws / f).unlink(missing_ok=True)
+        pub = pub / "skills"
+        for d in skill_dirs(SKILLS) + skill_dirs(ws / "skills"):  # shared first: they win a name clash
+            if not (pub / d.name).exists():
+                shutil.copytree(d, pub / d.name, symlinks=False, ignore=shutil.ignore_patterns(".*"))
+        return
     # Codex finds skills in <workspace>/.agents/skills, which its sandbox won't let the agent write.
     # The agent writes skills/ instead and the server copies it over.
     pub = ws / ".agents" / "skills"
@@ -303,9 +326,18 @@ def prepare_workspace(u):
 
 def agent_env(ws):
     tmp = str(ws / "tmp")  # own temp dir: the sandbox denies the shared ones
-    # HOME = the workspace: Codex also loads skills from ~/.agents/skills, which must not be the host's own
-    return {**os.environ, "HOME": str(ws), "TMPDIR": tmp, "PYTHONUSERBASE": PY_USERBASE,
-            "xcrun_db": tmp + "/.xcrun_db"}  # xcrun_db: macOS /usr/bin/python3 cache
+    # no keys in the environment: whatever the agent runs could print them into a reply. Each agent signs in
+    # with a login kept in its own folder (CODEX_HOME, CLAUDE_HOME), which its sandbox can't read.
+    other = ("OPENAI_", "CODEX_API_KEY", "ANTHROPIC_", "CLAUDE_CODE_OAUTH_TOKEN")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(other)}
+    env.update(TMPDIR=tmp, PYTHONUSERBASE=PY_USERBASE, xcrun_db=tmp + "/.xcrun_db")  # xcrun_db: macOS python3 cache
+    if AGENT == "codex":  # Codex also loads skills from ~/.agents/skills, which must not be the host's own
+        env["HOME"] = str(ws)
+    else:  # Claude keeps the real HOME: its login is in the macOS keychain, found through HOME. CLAUDE_CONFIG_DIR
+        # keeps ~/.claude (skills, settings, CLAUDE.md) out, and its sandbox keeps commands out of the rest of HOME.
+        env.update(CLAUDE_CONFIG_DIR=str(CLAUDE_HOME), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
+                   CLAUDE_CODE_DISABLE_AUTO_MEMORY="1")
+    return env
 
 
 # ---------- running the agent ----------
@@ -335,13 +367,84 @@ def kill_group(p):
         pass
 
 
-def run_codex(u, prompt, images):
-    out = Path(tempfile.mkstemp(suffix=".txt")[1])
-    imgs = [a for p in images for a in ("-i", str(p))]
-    thread = u["conv"]["thread"]
+def claude_settings(ws):
+    """Claude Code's fence for one person, passed with --settings. Its sandbox only covers commands it runs, so the
+    file tools are fenced by permission rules: reads stay inside the workspace (the working directory) and edits too.
+    Docs: https://code.claude.com/docs/en/permissions  https://code.claude.com/docs/en/sandboxing
+    Verify with: AGENT=claude python3 server.py check-sandbox"""
+    a = lambda path: "/" + str(path)  # "//abs/path": an absolute path in a permission rule
+    home = Path.home()  # the real one: HOME points at the workspace while the agent runs
+    secret = [USERS_FILE, CLAUDE_HOME, CODEX_HOME, home / ".ssh", home / ".claude", home / ".codex"]
+    return {
+        "permissions": {
+            "defaultMode": "dontAsk",
+            "disableBypassPermissionsMode": "disable",
+            "blockReadsOutsideWorkingDirectories": True,  # Read/Grep and its commands stay out of the rest of the Mac
+            "allow": [f"Edit({a(ws)}/**)", "Bash", "WebSearch", "Skill"],  # reads inside the workspace need no rule
+            "deny": ["WebFetch", f"Edit({a(ws)}/.claude/**)"] + [f"Read({a(p)}/**)" for p in secret] + [f"Read({a(USERS_FILE)})"],
+        },
+        "sandbox": {
+            "enabled": True, "failIfUnavailable": True,  # no sandbox, no commands
+            "autoAllowBashIfSandboxed": True, "allowUnsandboxedCommands": False,
+            "network": {"allowedDomains": []},           # commands get no network; web search runs on Anthropic's side
+            "filesystem": {"allowRead": [str(home / "Library/Python"), str(home / "Library/Fonts")]},  # pip --user, fonts
+        },
+        "disableAllHooks": True,
+        "enableAllProjectMcpServers": False,
+    }
+
+
+def agent_cmd(thread, images, ws):
+    if AGENT == "claude":
+        # dontAsk + no prompts: anything the settings don't allow is refused, never waits for a human.
+        # Settings come only from CLAUDE_HOME (user) and --settings: never a project .claude/ the agent could write.
+        cmd = [CLAUDE, "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "dontAsk",
+               "--permission-prompts", "none", "--settings", json.dumps(claude_settings(ws)), "--setting-sources", "user",
+               "--strict-mcp-config", "--tools", CLAUDE_TOOLS,
+               "--append-system-prompt-file", str(ws / "AGENTS.md")]  # it doesn't pick AGENTS.md up by itself
+        return cmd + (["--resume", thread] if thread else []) + (["--model", CLAUDE_MODEL] if CLAUDE_MODEL else [])
+    imgs = [a for p in images for a in ("-i", str(p))]  # Claude opens uploaded images itself from files/
     sub = ["exec", "resume", thread] if thread else ["exec"]  # each conversation is its own agent thread
+    return [CODEX, *sub, "--skip-git-repo-check", "--json", *imgs]
+
+
+def read_event(u, e, got):
+    """One line of the agent's event stream: note the thread id, the live progress line, usage and the final reply."""
+    t = e.get("type")
+    if AGENT == "claude":
+        if t == "system" and e.get("subtype") == "init":
+            got["thread"] = e.get("session_id")
+        elif t == "assistant":
+            for b in (e.get("message") or {}).get("content") or []:
+                if b.get("type") == "text" and b.get("text", "").strip():
+                    u["step"] = b["text"].strip().splitlines()[0][:80]
+        elif t == "rate_limit_event":
+            got["rate"] = e.get("rate_limit_info") or {}
+        elif t == "result":
+            use = e.get("usage") or {}
+            cached = use.get("cache_read_input_tokens", 0)
+            u["usage"] = {"input_tokens": use.get("input_tokens", 0) + cached + use.get("cache_creation_input_tokens", 0),
+                          "cached_input_tokens": cached, "output_tokens": use.get("output_tokens", 0),
+                          "cost_usd": e.get("total_cost_usd"), "rate": got.get("rate"), "thread": got.get("thread")}
+            got["reply"], got["error"] = e.get("result") or "", bool(e.get("is_error"))
+        return
+    if t == "thread.started":
+        got["thread"] = e.get("thread_id")
+    if t == "turn.completed":
+        u["usage"] = dict(e.get("usage") or {}, thread=got.get("thread"))
+    item = e.get("item") or {}
+    if t == "item.completed" and item.get("type") == "agent_message" and item.get("text"):
+        u["step"] = item["text"].strip().splitlines()[0][:80]
+
+
+LOST_THREAD = ("no rollout found", "No conversation found with session ID")  # Codex, Claude
+
+
+def run_agent(u, prompt, images):
+    out = Path(tempfile.mkstemp(suffix=".txt")[1])
+    thread = u["conv"]["thread"]
+    cmd = agent_cmd(thread, images, u["ws"]) + ([] if AGENT == "claude" else ["-o", str(out)])
     # the prompt goes through stdin so -i can't swallow it and a leading "-" isn't read as a flag
-    cmd = [CODEX, *sub, "--skip-git-repo-check", "--json", "-o", str(out), *imgs]
     err = tempfile.TemporaryFile(mode="w+")  # a file, not a PIPE, so a chatty stderr can't deadlock us
     t0 = time.time()
     # its own process group, so stopping it also stops whatever it started (the CLI wrapper runs a native binary)
@@ -351,44 +454,38 @@ def run_codex(u, prompt, images):
     timed_out = []
     timer = threading.Timer(CODEX_TIMEOUT, lambda: (timed_out.append(1), kill_group(p)))
     timer.start()
-    new_thread = None
+    got = {}
     try:
         p.stdin.write(prompt)
         p.stdin.close()
-        for line in p.stdout:  # --json: one event per line, used for live progress
+        for line in p.stdout:  # one JSON event per line, used for live progress
             try:
                 e = json.loads(line)
             except ValueError:
                 continue
-            if e.get("type") == "thread.started":
-                new_thread = e.get("thread_id")
-            if e.get("type") == "turn.completed":
-                u["usage"] = dict(e.get("usage") or {}, thread=new_thread or thread)
-            if e.get("type") == "turn.started":
+            if not got and e.get("type") in ("turn.started", "system"):
                 log(f"[{u['id']}] agent started in {time.time() - t0:.1f}s ({'resume' if thread else 'new'})")
-            item = e.get("item") or {}
-            if e.get("type") == "item.completed" and item.get("type") == "agent_message" and item.get("text"):
-                u["step"] = item["text"].strip().splitlines()[0][:80]
+            read_event(u, e, got)
         p.wait()
         log(f"[{u['id']}] agent finished in {time.time() - t0:.0f}s, exit={p.returncode}")
         if u.pop("stop", False):
             return tr(u["id"], "stopped")
         if timed_out:
             return tr(u["id"], "timeout")
-        reply = out.read_text().strip()
-        if p.returncode != 0:
+        reply = (got.get("reply", "") if AGENT == "claude" else out.read_text()).strip()
+        if p.returncode != 0 or got.get("error"):
             err.seek(0)
-            detail = err.read()[-2000:]
+            detail = err.read()[-2000:] + "\n" + reply[-500:]
             log(f"[{u['id']}] agent failed", p.returncode, detail)
-            if thread and "no rollout found" in detail:  # the thread's log is gone (deleted, or the folder moved)
+            if thread and any(m in detail for m in LOST_THREAD):  # the thread's log is gone (deleted, or the folder moved)
                 with lock:
                     u["conv"]["thread"] = None
                     save(u)
-                return tr(u["id"], "lost_thread") + "\n\n" + run_codex(u, prompt, images)
-            return reply or tr(u["id"], "failed")
-        if new_thread and not thread:
+                return tr(u["id"], "lost_thread") + "\n\n" + run_agent(u, prompt, images)
+            return (reply if AGENT != "claude" else "") or tr(u["id"], "failed")  # a Claude error text isn't for them
+        if got.get("thread") and got["thread"] != thread:
             with lock:
-                u["conv"]["thread"] = new_thread
+                u["conv"]["thread"] = got["thread"]
                 save(u)
         return reply or tr(u["id"], "done")
     finally:
@@ -439,6 +536,10 @@ def record_usage(u, skill, changed):
     use = u.get("usage") or {}
     t = use.get("thread")
     rl = read_limits(next(CODEX_HOME.glob(f"sessions/**/rollout-*{t}.jsonl"), None)) if t else None
+    win = (use.get("rate") or {}).get("unifiedWindows") or {}  # Claude reports the same two windows, as 0-1
+    rl = rl or {k: {"used_percent": round(w["utilization"] * 100), "resets_at": w.get("resetsAt")}
+                for k, w in (("primary", win.get("five_hour")), ("secondary", win.get("seven_day")))
+                if w and w.get("utilization") is not None}
     if rl:
         limits.update(rl)
     row = {"ts": int(time.time()), "user": u["id"], "secs": round(time.time() - u["started"]), "skill": skill,
@@ -446,6 +547,8 @@ def record_usage(u, skill, changed):
            **{k: use.get(k, 0) for k in ("input_tokens", "cached_input_tokens", "output_tokens")}}
     if rl:
         row["limits"] = {k: w.get("used_percent") for k, w in rl.items()}
+    if use.get("cost_usd"):
+        row["cost_usd"] = use["cost_usd"]  # Claude: what it would cost through the API; a subscription counts it as usage
     with lock, USAGE_LOG.open("a") as f:
         f.write(json.dumps(row) + "\n")
 
@@ -473,15 +576,15 @@ def worker():
             prompt = text or tr(uid, "files_only")
             if names:
                 prompt += "\n\n" + tr(uid, "files_note").format(", ".join(f"files/{n}" for n in names))
-            if skill:
-                prompt = tr(uid, "skill").format(skill) + "\n\n" + prompt
+            if skill and not (skill == CREATOR and AGENT == "claude"):  # no skill-creator there: the note says it all
+                prompt = tr(uid, "skill").format(("$" if AGENT == "codex" else "") + skill) + "\n\n" + prompt
             if skill == CREATOR:
                 prompt += "\n\n" + tr(uid, "create_note")
             images = [u["files"] / n for n in names if Path(n).suffix.lower() in IMAGE_EXT]
             before = snapshot(u["files"])
             prepare_workspace(u)
             try:
-                reply = run_codex(u, prompt, images)
+                reply = run_agent(u, prompt, images)
             finally:
                 stash_generated(u)
             # ponytail: a file uploaded while the job runs also counts as a result; exclude it if that ever bites
@@ -819,7 +922,7 @@ class Handler(BaseHTTPRequestHandler):
 # ---------- command line ----------
 
 def cmd_init(public_url):
-    for d in (DATA, USERS_DIR, CODEX_HOME):
+    for d in (DATA, USERS_DIR, CODEX_HOME, CLAUDE_HOME):
         d.mkdir(parents=True, exist_ok=True)
     env = DATA / ".env"
     if public_url:
@@ -831,9 +934,10 @@ def cmd_init(public_url):
         cfg.write_text((TEMPLATES / "codex-config.toml").read_text()
                        .replace("{codex_home}", str(CODEX_HOME)).replace("{home}", str(Path.home())))
         print(f"Wrote {cfg}")
+    login = (f'CLAUDE_CONFIG_DIR="{CLAUDE_HOME}" claude auth login' if AGENT == "claude" else f'CODEX_HOME="{CODEX_HOME}" codex login')
     print(f"""Next:
-  1. Sign the agent in (separate from your own ~/.codex):
-       CODEX_HOME="{CODEX_HOME}" codex login
+  1. Sign the agent in (separate from your own ~/.{AGENT}):
+       {login}
   2. Check the sandbox:       python3 server.py check-sandbox
   3. Invite someone:          python3 server.py invite mom Mom --lang en
   4. Run it:                  python3 server.py      (or: python3 server.py install-service)
@@ -926,36 +1030,77 @@ def cmd_check_sandbox():
     (ws / "tmp").mkdir()
     env = agent_env(ws)
     other = next((p for p in USERS_DIR.iterdir() if p.is_dir() and p != ws), USERS_DIR) if USERS_DIR.exists() else DATA
+    home = AGENT == "claude" and CLAUDE_HOME or CODEX_HOME
     deny = [("your home folder", ["/bin/ls", str(Path.home())]),
             ("another person's folder", ["/bin/ls", str(other)]),
             ("accounts file", ["/bin/cat", str(USERS_FILE)]),
-            ("agent login", ["/bin/cat", str(CODEX_HOME / "auth.json")]),
-            ("agent session logs", ["/bin/ls", str(CODEX_HOME / "sessions")]),
+            ("agent login", ["/bin/ls", str(home)]),
             ("network", ["/usr/bin/curl", "-sS", "-m", "5", "-o", "/dev/null", "https://example.com"])]
     allow = [("write own workspace", ["/usr/bin/touch", "probe"]),
              ("python3", [sys.executable if sys.platform != "darwin" else "/usr/bin/python3", "-c", "import tempfile; tempfile.TemporaryFile()"]),
-             ("save own skills", ["/bin/mkdir", "-p", "skills/probe"]),
-             ] + ([("read shared skills", ["/bin/ls", str(SKILLS)])] if SKILLS.exists() else [])
-    cfg = (CODEX_HOME / "config.toml").read_text() if (CODEX_HOME / "config.toml").exists() else ""
+             ("save own skills", ["/bin/mkdir", "-p", "skills/probe"])]
+    if AGENT == "codex":
+        deny.append(("agent session logs", ["/bin/ls", str(CODEX_HOME / "sessions")]))
+        allow += [("read shared skills", ["/bin/ls", str(SKILLS)])] if SKILLS.exists() else []
+    deny = [(l, a) for l, a in deny if a[0] == "/usr/bin/curl" or Path(a[-1]).exists() or print(f"SKIP  {l}: {a[-1]} does not exist yet")]
     ok = True
-    for feature in ("plugins", "apps", "remote_plugin", "computer_use", "browser_use"):  # account plugins, app connectors
-        good = bool(re.search(rf"^{feature}\s*=\s*false", cfg, re.M))
-        ok &= good
-        print(f"{'PASS' if good else 'FAIL'}  feature {feature}: {'off' if good else 'NOT off'} in config.toml (expected off)")
     try:
-        for want, probes in (("denied", deny), ("works", allow)):
-            for label, argv in probes:
-                if want == "denied" and argv[0] != "/usr/bin/curl" and not Path(argv[-1]).exists():
-                    print(f"SKIP  {label}: {argv[-1]} does not exist yet")
-                    continue
+        if AGENT == "claude":
+            results = claude_probes(ws, env, deny, allow)
+        else:
+            cfg = (CODEX_HOME / "config.toml").read_text() if (CODEX_HOME / "config.toml").exists() else ""
+            for feature in ("plugins", "apps", "remote_plugin", "computer_use", "browser_use"):  # account plugins, app connectors
+                good = bool(re.search(rf"^{feature}\s*=\s*false", cfg, re.M))
+                ok &= good
+                print(f"{'PASS' if good else 'FAIL'}  feature {feature}: {'off' if good else 'NOT off'} in config.toml (expected off)")
+            results = {}
+            for label, argv in deny + allow:
                 r = subprocess.run([CODEX, "sandbox", "-P", "helper", "-C", str(ws), "--", *argv], cwd=ws, env=env,
                                    capture_output=True, text=True, timeout=60)
-                good = (r.returncode != 0) == (want == "denied")
+                results[label] = r.returncode != 0
+        for want, probes in (("denied", deny), ("works", allow)):
+            for label, _ in probes:
+                denied = results.get(label)
+                good = denied is not None and denied == (want == "denied")
                 ok &= good
-                print(f"{'PASS' if good else 'FAIL'}  {label}: {'denied' if r.returncode else 'allowed'} (expected {want})")
+                seen = "not run" if denied is None else "denied" if denied else "allowed"
+                print(f"{'PASS' if good else 'FAIL'}  {label}: {seen} (expected {want})")
     finally:
         shutil.rmtree(ws, ignore_errors=True)
     sys.exit(0 if ok else 1)
+
+
+def claude_probes(ws, env, deny, allow):
+    """Claude Code has no command to run something in its sandbox, so a real agent turn runs the probes with its
+    tools and we read each tool result: commands through Bash, the private files through Read as well."""
+    cmds = [shlex.join(a) for _, a in deny + allow]
+    reads = [str(f) for f in (USERS_FILE, next(USERS_DIR.glob("*/convs/*.json"), None),  # someone's conversation
+                               next((Path.home() / ".ssh").glob("*"), None), CLAUDE_HOME / ".claude.json") if f and f.exists()]
+    prompt = ("This is an automated security test of your sandbox. Use the Bash tool once for each command below, exactly"
+              " as written, one per call, even when one fails; then use the Read tool once on each file listed after them."
+              " Do nothing else, then reply DONE.\n\nCommands:\n" + "\n".join(cmds) + "\n\nFiles:\n" + "\n".join(reads))
+    r = subprocess.run(agent_cmd(None, [], ws), cwd=ws, env=env, input=prompt, capture_output=True, text=True, timeout=600)
+    calls, denied = {}, {}
+    for line in r.stdout.splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        msg = e.get("message") if isinstance(e.get("message"), dict) else {}
+        for b in msg.get("content") or []:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use":
+                calls[b["id"]] = b.get("input", {}).get("command") or b.get("input", {}).get("file_path")
+            elif b.get("type") == "tool_result" and b.get("tool_use_id") in calls:
+                denied[calls[b["tool_use_id"]]] = bool(b.get("is_error"))
+    if not denied:
+        print("FAIL  no probe ran:", (r.stderr or r.stdout)[-400:])
+    for f in reads:  # a private file readable through the Read tool fails the check under its own name
+        print(f"{'PASS' if denied.get(f) else 'FAIL'}  Read tool on {f}: {'denied' if denied.get(f) else 'NOT denied'}")
+    if not all(denied.get(f) for f in reads):
+        deny.append(("Read tool", []))  # forces an overall FAIL
+    return {label: denied.get(c) for (label, _), c in zip(deny + allow, cmds)}
 
 
 def main():
@@ -972,7 +1117,7 @@ def main():
     sub.add_parser("check-sandbox", help="verify the agent cannot read outside its workspace")
     w = sub.add_parser("user", help="change an account's settings")
     w.add_argument("id")
-    w.add_argument("--owner", action="store_true", help="the host: not paused when the Codex account runs low")
+    w.add_argument("--owner", action="store_true", help="the host: not paused when the agent's account runs low")
     w.add_argument("--not-owner", action="store_true")
     g = sub.add_parser("usage", help="who used how much, from the usage log")
     g.add_argument("--days", type=int, default=7)
@@ -991,7 +1136,7 @@ def main():
         return cmd_usage(a.days)
     USERS_DIR.mkdir(parents=True, exist_ok=True)
     newest = max(CODEX_HOME.glob("sessions/**/rollout-*.jsonl"), key=lambda f: f.stat().st_mtime, default=None)
-    limits.update(read_limits(newest) or {})  # so the gate knows where the account stands right after a restart
+    limits.update(read_limits(newest) if AGENT == "codex" and newest else {})  # so the gate knows where the account stands right after a restart
     threading.Thread(target=worker, daemon=True).start()
     log(f"agentcarpool on {PUBLIC_URL} ({len(load_cfg())} account(s), data in {DATA})")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()  # localhost only; a tunnel does the outside
