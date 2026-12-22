@@ -38,4 +38,11 @@ if "MAKEIMG" in prompt:
     (d / "img.png").write_text("png")
 print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "Working on it"}}), flush=True)
 out.write_text("echo: " + prompt.splitlines()[-1])
-print(json.dumps({"type": "turn.completed"}), flush=True)
+limits = Path(os.environ["CODEX_HOME"]) / "fake-limits.json"  # tests put {"primary": 75, ...} here
+if limits.exists():
+    rl = {k: {"used_percent": v, "window_minutes": 300, "resets_at": 4102444800} for k, v in json.loads(limits.read_text()).items()}
+    log = Path(os.environ["CODEX_HOME"]) / "sessions/2026/01/01" / f"rollout-2026-01-01T00-00-00-{thread}.jsonl"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a") as f:
+        f.write(json.dumps({"type": "event_msg", "payload": {"type": "token_count", "info": None, "rate_limits": rl}}) + "\n")
+print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 1000, "cached_input_tokens": 800, "output_tokens": 50}}), flush=True)

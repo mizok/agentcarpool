@@ -59,6 +59,9 @@ MAX_UPLOAD = 100 * 1024 * 1024
 MAX_FAILS, LOCK_SECONDS = 10, 15 * 60  # 10 wrong PINs within 15 min locks that account's PIN login for 15 min
 MAX_DEVICES = 10
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+USAGE_LOG = DATA / "usage.jsonl"  # one line per request: who, how long, tokens, account limits; never the message text
+# Pause everyone but the owner when the Codex account itself runs low (percent of its 5-hour / weekly windows)
+GATE = {"primary": float(os.environ.get("GATE_5H", 60)), "secondary": float(os.environ.get("GATE_WEEK", 70))}
 os.environ["CODEX_HOME"] = str(CODEX_HOME)
 PY_USERBASE = site.getuserbase()  # pip --user packages (e.g. Pillow), found again after HOME moves
 MAX_PROMPT = 4000                 # characters of personal instructions
@@ -346,6 +349,8 @@ def run_codex(u, prompt, images):
                 continue
             if e.get("type") == "thread.started":
                 new_thread = e.get("thread_id")
+            if e.get("type") == "turn.completed":
+                u["usage"] = dict(e.get("usage") or {}, thread=new_thread or thread)
             if e.get("type") == "turn.started":
                 log(f"[{u['id']}] agent started in {time.time() - t0:.1f}s ({'resume' if thread else 'new'})")
             item = e.get("item") or {}
@@ -392,11 +397,59 @@ def stash_generated(u):
             d.replace(target)
 
 
+# ---------- usage and the account gate ----------
+
+limits = {}  # the Codex account's latest rate-limit windows, as Codex last reported them
+
+
+def read_limits(rollout):
+    """The last rate-limit report in a Codex session log ({"primary": {"used_percent", "resets_at"}, "secondary": ...})."""
+    try:
+        lines = rollout.read_text().splitlines()  # ponytail: reads the whole log; read from the end if logs get huge
+    except (OSError, AttributeError):
+        return None
+    for line in reversed(lines):
+        if '"rate_limits"' in line:
+            try:
+                rl = (json.loads(line).get("payload") or {}).get("rate_limits") or {}
+            except ValueError:
+                continue
+            if rl.get("primary"):
+                return {k: rl[k] for k in ("primary", "secondary") if rl.get(k)}
+    return None
+
+
+def record_usage(u, skill, changed):
+    use = u.get("usage") or {}
+    t = use.get("thread")
+    rl = read_limits(next(CODEX_HOME.glob(f"sessions/**/rollout-*{t}.jsonl"), None)) if t else None
+    if rl:
+        limits.update(rl)
+    row = {"ts": int(time.time()), "user": u["id"], "secs": round(time.time() - u["started"]), "skill": skill,
+           "images": sum(1 for c in changed if Path(c).suffix.lower() in IMAGE_EXT),
+           **{k: use.get(k, 0) for k in ("input_tokens", "cached_input_tokens", "output_tokens")}}
+    if rl:
+        row["limits"] = {k: w.get("used_percent") for k, w in rl.items()}
+    with lock, USAGE_LOG.open("a") as f:
+        f.write(json.dumps(row) + "\n")
+
+
+def paused_until(uid):
+    """When the account is past a gate, everyone but the owner waits until that window resets."""
+    if load_cfg().get(uid, {}).get("owner"):
+        return None
+    now = time.time()
+    ends = [w.get("resets_at") or 0 for k, w in limits.items()
+            if k in GATE and (w.get("used_percent") or 0) >= GATE[k] and (w.get("resets_at") or 0) > now]
+    # ponytail: only sees what runs through here; the host's own terminal use shows up after the next request
+    return max(ends) if ends else None
+
+
 def worker():
     while True:
         uid, text, names, skill = jobs.get()
         u = user_state(uid)
-        u.update(step="", started=time.time())
+        u.update(step="", started=time.time(), usage={})
         try:
             prompt = text or tr(uid, "files_only")
             if names:
@@ -415,6 +468,7 @@ def worker():
             # ponytail: a file uploaded while the job runs also counts as a result; exclude it if that ever bites
             changed = [str(p.relative_to(u["files"])) for p, m in snapshot(u["files"]).items() if before.get(p) != m]
             add(u, "bot", reply, changed)
+            record_usage(u, skill, changed)
         except Exception:
             log(traceback.format_exc())
             add(u, "bot", tr(uid, "error"))
@@ -614,6 +668,9 @@ class Handler(BaseHTTPRequestHandler):
             names = [n for n in body.get("files", []) if (u["files"] / Path(n).name).is_file()]
             if not text and not names:
                 return self.send(400, {"error": "empty"})
+            until = paused_until(u["id"])
+            if until:
+                return self.send(429, {"error": "paused", "until": until})
             sk = next((x for x in list_skills(body.get("lang") or lang_of(u["id"]), u) if x["name"] == body.get("skill")), None)
             add(u, "me", text, names, sk and sk["title"])
             with lock:
@@ -730,6 +787,34 @@ def cmd_invite(uid, name, lang):
     print(f"One-time invite link for {c['name']} (sets their PIN, then stops working):\n{PUBLIC_URL}/join?t={t}")
 
 
+def cmd_user(uid, owner, not_owner):
+    cfg = load_cfg()
+    if uid not in cfg:
+        sys.exit(f"no account {uid}")
+    if owner or not_owner:
+        cfg[uid]["owner"] = owner
+        write_json(USERS_FILE, cfg)
+    print(f"{uid}: {cfg[uid].get('name')}, owner={bool(cfg[uid].get('owner'))}")
+
+
+def cmd_usage(days):
+    since = time.time() - days * 86400
+    rows = [r for r in map(json.loads, USAGE_LOG.read_text().splitlines()) if r["ts"] >= since] if USAGE_LOG.exists() else []
+    if not rows:
+        return print(f"No requests in the last {days} days.")
+    print(f"Last {days} days: {len(rows)} requests\n")
+    print(f"{'who':<12}{'requests':>9}{'with images':>12}{'minutes':>9}{'new input':>12}{'cached':>12}{'output':>10}")
+    for uid in sorted({r["user"] for r in rows}):
+        rs = [r for r in rows if r["user"] == uid]
+        tot = lambda k: sum(r.get(k, 0) for r in rs)
+        print(f"{uid:<12}{len(rs):>9}{sum(1 for r in rs if r.get('images')):>12}{tot('secs') / 60:>9.0f}"
+              f"{tot('input_tokens') - tot('cached_input_tokens'):>12,}{tot('cached_input_tokens'):>12,}{tot('output_tokens'):>10,}")
+    seen = [r["limits"] for r in rows if r.get("limits")]
+    if seen:
+        print(f"\nCodex account: 5-hour window {seen[-1].get('primary', '?')}% used, weekly {seen[-1].get('secondary', '?')}% used"
+              f" (pausing others at {GATE['primary']:g}% / {GATE['secondary']:g}%)")
+
+
 def cmd_install_service():
     if sys.platform != "darwin":
         sys.exit("install-service supports macOS (launchd) only. Elsewhere, run `python3 server.py` with your init system.")
@@ -811,6 +896,12 @@ def main():
     v.add_argument("--lang", choices=LANGS, help="language the agent replies in")
     sub.add_parser("install-service", help="start on login (macOS)")
     sub.add_parser("check-sandbox", help="verify the agent cannot read outside its workspace")
+    w = sub.add_parser("user", help="change an account's settings")
+    w.add_argument("id")
+    w.add_argument("--owner", action="store_true", help="the host: not paused when the Codex account runs low")
+    w.add_argument("--not-owner", action="store_true")
+    g = sub.add_parser("usage", help="who used how much, from the usage log")
+    g.add_argument("--days", type=int, default=7)
     a = ap.parse_args()
     if a.cmd == "init":
         return cmd_init(a.public_url)
@@ -820,7 +911,13 @@ def main():
         return cmd_install_service()
     if a.cmd == "check-sandbox":
         return cmd_check_sandbox()
+    if a.cmd == "user":
+        return cmd_user(a.id, a.owner, a.not_owner)
+    if a.cmd == "usage":
+        return cmd_usage(a.days)
     USERS_DIR.mkdir(parents=True, exist_ok=True)
+    newest = max(CODEX_HOME.glob("sessions/**/rollout-*.jsonl"), key=lambda f: f.stat().st_mtime, default=None)
+    limits.update(read_limits(newest) or {})  # so the gate knows where the account stands right after a restart
     threading.Thread(target=worker, daemon=True).start()
     log(f"agentcarpool on {PUBLIC_URL} ({len(load_cfg())} account(s), data in {DATA})")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()  # localhost only; a tunnel does the outside

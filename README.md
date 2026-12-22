@@ -146,6 +146,8 @@ Run these from the `~/agentcarpool` folder.
 | Reset a forgotten PIN | run `invite` for them again; name and language are kept: `python3 server.py invite grandma` |
 | Restart Agentcarpool | `launchctl kickstart -k gui/$(id -u)/local.agentcarpool` |
 | Check Agentcarpool is fenced in | `python3 server.py check-sandbox` |
+| Make yourself the owner (never paused when the account runs low) | `python3 server.py user your-id --owner` |
+| See who used how much | `python3 server.py usage` |
 | Watch the log | `tail -f agentcarpool.log` |
 
 ## Common questions
@@ -161,6 +163,8 @@ Up to 20 per person. When the list is full, Agentcarpool asks them to pick a few
 
 **Does it cost anything?**
 agentcarpool is free. The cost is Codex: everyone's use counts against the account you signed Agentcarpool in with. Check your provider's terms before sharing one subscription with other people, or sign in with an API key and pay for what you use.
+
+To protect your own quota: when the Codex account reaches 60% of its 5-hour window or 70% of its weekly one, everyone except the owner is paused and told when they can come back. Change the numbers with the `GATE_5H` and `GATE_WEEK` environment variables. How much each request used goes to `usage.jsonl` (never the conversation itself); `python3 server.py usage` sums it up.
 
 **What happens when the computer is off or asleep?**
 Agentcarpool can't be reached for a while and the page shows "Reconnecting…". It picks up again when the computer wakes.

@@ -1,6 +1,7 @@
 # Runtime data: accounts, conversations, files, the agent's login. Never commit these.
 users/
 users.json
+usage.jsonl
 codex-home/
 thumbs/
 .env

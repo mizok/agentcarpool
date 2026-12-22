@@ -256,6 +256,26 @@ class AgentCarpoolTest(unittest.TestCase):
         self.say(t, "third")
         self.assertIn(f"exec resume {new} ", self.log.read_text().splitlines()[-1])
 
+    def test_usage_log_and_account_gate(self):
+        t, boss = self.join("gate1"), self.join("gate2")
+        subprocess.run([sys.executable, str(REPO / "server.py"), "user", "gate2", "--owner"], env=self.env, check=True, capture_output=True)
+        limits = self.data / "codex-home/fake-limits.json"
+        limits.write_text(json.dumps({"primary": 75, "secondary": 10}))  # the account's 5-hour window is past the 60% gate
+        try:
+            self.say(t, "hello")  # allowed: nobody knew yet; this run reports the limits
+            row = json.loads((self.data / "usage.jsonl").read_text().splitlines()[-1])
+            self.assertEqual((row["user"], row["input_tokens"], row["limits"]), ("gate1", 1000, {"primary": 75, "secondary": 10}))
+            self.assertNotIn("hello", (self.data / "usage.jsonl").read_text())
+            code, j = self.call("POST", "/api/send", {"text": "again"}, t)
+            self.assertEqual((code, j["error"]), (429, "paused"))
+            self.say(boss, "owner still works")
+            out = subprocess.run([sys.executable, str(REPO / "server.py"), "usage"], env=self.env, capture_output=True, text=True).stdout
+            self.assertIn("gate1", out)
+        finally:
+            limits.write_text(json.dumps({"primary": 5, "secondary": 5}))
+            self.say(boss, "reset")  # the next report reopens the gate for the other tests
+        self.say(t, "open again")
+
 
 if __name__ == "__main__":
     unittest.main()

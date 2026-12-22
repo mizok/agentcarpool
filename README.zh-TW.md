@@ -148,6 +148,8 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 | 有人忘記密碼 | 對他再跑一次 `invite`，名字和語言不用再寫：`python3 server.py invite grandma` |
 | 重新啟動卡噗 | `launchctl kickstart -k gui/$(id -u)/local.agentcarpool` |
 | 檢查卡噗有沒有被關好 | `python3 server.py check-sandbox` |
+| 把自己設成站長（額度快用完時不會被暫停） | `python3 server.py user 你的帳號 --owner` |
+| 看誰用了多少 | `python3 server.py usage` |
 | 看執行紀錄 | `tail -f agentcarpool.log` |
 
 ## 常見問題
@@ -163,6 +165,8 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 
 **要花錢嗎？**
 卡噗本身免費。費用來自 Codex：所有人的使用量都算在你幫卡噗登入的那個帳號上。和別人共用一個訂閱前，請先看一下服務商的使用條款；也可以改用 API key 登入，用多少付多少。
+
+為了保護你自己的額度：Codex 帳號的 5 小時用量到 60%，或每週用量到 70% 時，除了站長以外的人會先暫停，畫面會告訴他們什麼時候可以再用。這兩個數字可以用 `GATE_5H`、`GATE_WEEK` 環境變數調整。每次請求用了多少會記在 `usage.jsonl`（不含對話內容），用 `python3 server.py usage` 查看。
 
 **電腦關機或睡著的時候？**
 卡噗就暫時連不上，畫面會顯示「連不上，正在重新連線」。電腦醒來後會自動恢復。
