@@ -154,38 +154,119 @@ Once you're the owner, the account menu also has **People**: invite someone, ren
 
 ## Common questions
 
-**Someone forgot their PIN?**
-Run `invite` for them again and send the new link so they can choose a new PIN. Their conversations and files stay; their other devices are signed out.
+### 🔑 Accounts and PINs
 
-**What if someone keeps guessing PINs?**
+<details>
+<summary><b>Someone forgot their PIN?</b></summary>
+
+Run `invite` for them again and send the new link so they can choose a new PIN.
+
+Their conversations and files stay; their other devices are signed out.
+
+</details>
+
+<details>
+<summary><b>What if someone keeps guessing PINs?</b></summary>
+
 Ten wrong PINs within 15 minutes pause sign-in for that account for 15 minutes.
 
-**How many conversations are kept?**
-Up to 20 per person. When the list is full, Agentcarpool asks them to pick a few to delete. Deleting a conversation never deletes the files it made.
+</details>
 
-**Does it cost anything?**
-agentcarpool is free. The cost is Codex: everyone's use counts against the account you signed Agentcarpool in with. Check your provider's terms before sharing one subscription with other people, or sign in with an API key and pay for what you use.
+<details>
+<summary><b>How many conversations are kept?</b></summary>
 
-To protect your own quota: when the Codex account reaches 60% of its 5-hour window or 70% of its weekly one, everyone except the owner is paused and told when they can come back. Change the numbers with the `GATE_5H` and `GATE_WEEK` environment variables. How much each request used goes to `usage.jsonl` (never the conversation itself); `python3 server.py usage` sums it up.
+Up to **20** per person. When the list is full, Agentcarpool asks them to pick a few to delete.
 
-**What happens when the computer is off or asleep?**
+Deleting a conversation never deletes the files it made.
+
+</details>
+
+
+### 💰 Cost and quota
+
+<details>
+<summary><b>Does it cost anything?</b></summary>
+
+Agentcarpool is free. The cost is Codex: everyone's use counts against the account you signed Agentcarpool in with.
+
+> Check your provider's terms before sharing one subscription with other people, or sign in with an API key and pay for what you use.
+
+</details>
+
+<details>
+<summary><b>How do I keep everyone from using up my quota?</b></summary>
+
+There's an account gate. When the account passes one of these, everyone except the owner is paused and told when they can come back:
+
+| Window | Pauses at | Environment variable |
+| --- | --- | --- |
+| 5 hours | 60% | `GATE_5H` |
+| Weekly | 70% | `GATE_WEEK` |
+
+How much each request used goes to `usage.jsonl` (never the conversation itself); `python3 server.py usage` sums it up.
+
+</details>
+
+
+### 🧩 Special tools
+
+<details>
+<summary><b>How do I add special tools for everyone?</b></summary>
+
+1. Put a [skill](https://developers.openai.com/codex/skills) folder in `codex-home/skills/`
+2. It shows up for everyone who types `/` in the message box
+3. For a friendly name, copy `skill-labels.example.json` to `skill-labels.json` and edit it
+
+Only you can add them, from the computer; neither Agentcarpool nor the people using it can change that folder.
+
+> ⚠️ Read any skill you download before installing it: Agentcarpool follows its instructions.
+
+</details>
+
+<details>
+<summary><b>Where are the tools people create themselves?</b></summary>
+
+In each person's `users/<id>/workspace/skills/`, visible only to them.
+
+</details>
+
+
+### 💻 The computer
+
+<details>
+<summary><b>What happens when the computer is off or asleep?</b></summary>
+
 Agentcarpool can't be reached for a while and the page shows "Reconnecting…". It picks up again when the computer wakes.
 
-**How do I add special tools for everyone?**
-Put a [Codex skill](https://developers.openai.com/codex/skills) folder in `codex-home/skills/`, and it shows up for everyone who types `/` in the message box. To give it a friendly name, copy `skill-labels.example.json` to `skill-labels.json` and edit it. Only you can add them, from the computer; neither Agentcarpool nor the people using it can change that folder. Read any skill you download before installing it: Agentcarpool follows its instructions.
+</details>
 
-Special tools people create by asking are kept in each person's `users/<id>/workspace/skills/`.
+<details>
+<summary><b>Does Agentcarpool know about recent things?</b></summary>
 
-**Does Agentcarpool know about recent things?**
 Yes. Its own knowledge stops at some point, but when something needs current information (news, prices, opening hours), it searches the web and tells you where the answer came from.
 
-**Windows or Linux?**
+</details>
+
+<details>
+<summary><b>Windows or Linux?</b></summary>
+
 Only tested on a Mac. Linux might work, but the fencing and thumbnail parts are written for macOS.
 
-**After upgrading Codex?**
-Run `python3 server.py check-sandbox` again and make sure it's still all `PASS`.
+</details>
 
-**Can it use Claude instead of Codex?**
+<details>
+<summary><b>After upgrading Codex or Claude Code?</b></summary>
+
+Run `python3 server.py check-sandbox` again (prefix `AGENT=claude` when using Claude) and make sure it's still all `PASS`.
+
+</details>
+
+
+### 🤖 Using Claude
+
+<details>
+<summary><b>Can it use Claude instead of Codex?</b></summary>
+
 Yes, with [Claude Code](https://code.claude.com/) and a paid Claude plan:
 
 ```sh
@@ -195,13 +276,24 @@ echo "AGENT=claude" >> .env
 AGENT=claude python3 server.py check-sandbox # must be all PASS; runs one short real turn
 ```
 
-Then restart Agentcarpool. What changes:
-- **No image generator.** Claude draws with code instead: cards, posters, charts and diagrams are fine; photo-like pictures and illustrations aren't. Agentcarpool tells it to say so.
-- Shared and private skills work as they are (same format).
-- Each request uses more of your plan than with Codex, because Claude Code reads a long built-in brief every time.
-- The account gate reads Claude's own 5-hour and weekly percentages. `CLAUDE_MODEL` picks a model.
+Then restart Agentcarpool. To go back, remove the `AGENT=claude` line.
 
-To go back, remove the `AGENT=claude` line. Conversations started under one agent can't be continued by the other; they start fresh.
+</details>
+
+<details>
+<summary><b>What's different with Claude?</b></summary>
+
+| | Codex | Claude |
+| --- | --- | --- |
+| Images | ✅ Built in | ❌ Draws with code: cards, posters and charts are fine; photo-like pictures and illustrations aren't, and it says so |
+| Special tools | ✅ | ✅ Same format, used as they are |
+| Quota per request | Less | More: Claude Code reads a long built-in brief every time |
+| Account gate | Codex's percentages | Claude's own 5-hour and weekly percentages |
+
+Conversations started under one agent can't be continued by the other; they start fresh. `CLAUDE_MODEL` picks a model.
+
+</details>
+
 
 ## For technical readers
 
