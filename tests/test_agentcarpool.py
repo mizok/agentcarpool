@@ -227,5 +227,18 @@ class AgentCarpoolTest(unittest.TestCase):
         self.assertTrue((self.data / "codex-home/skills/shared-one").exists())
 
 
+    def test_skill_creator_entry(self):
+        creator = self.data / "codex-home/skills/.system/skill-creator"
+        creator.mkdir(parents=True, exist_ok=True)
+        (creator / "SKILL.md").write_text("---\nname: skill-creator\n---\n")
+        t = self.join("maker", lang="zh-TW")
+        first = self.call("GET", "/api/skills?lang=zh-TW", token=t)[1]["skills"][0]
+        self.assertEqual((first["name"], first["title"], first["create"]), ("skill-creator", "建立新的特別功能", True))
+        j = self.say(t, "以後都這樣做", skill="skill-creator")
+        self.assertEqual(j["messages"][0]["skill"], "建立新的特別功能")
+        self.assertIn("skills/<英文小寫名稱>/SKILL.md", j["messages"][-1]["text"])  # fake agent echoes the prompt's last line
+        self.assertEqual(self.call("POST", "/api/skills/delete", {"name": "skill-creator"}, t)[0], 404)
+
+
 if __name__ == "__main__":
     unittest.main()

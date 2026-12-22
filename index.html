@@ -317,6 +317,7 @@
   .skill__text { min-width: 0; display: flex; flex-direction: column; }
   .skill__title { font-size: 15px; line-height: 1.4; font-weight: 500; }
   .skill__hint { font-size: 13px; line-height: 1.4; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skill--create .skill__icon, .skill--create[aria-selected="true"] .skill__icon { background: var(--accent); color: #fff; }
   .skill-row { display: flex; align-items: center; gap: 2px; }
   .skill-row .skill { flex: 1; min-width: 0; }
   .skill__mine { margin-left: 6px; padding: 1px 7px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; font-weight: 500; vertical-align: 1px; }
@@ -379,6 +380,7 @@
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
@@ -539,6 +541,7 @@
       prompt_sub: "The Helper reads this before every request. Other people here can't see it.",
       prompt_ph: 'For example: Keep answers short. My daughter Lily is 6. I use Excel, not Google Sheets.',
       prompt_count: (n, l) => `${n} / ${l}`, too_long: "That's too long. Please shorten it a little.",
+      save_as_skill: 'Save as a special tool', save_skill_text: 'Save how you did this as a special tool',
       mine: 'Mine', skill_delete: t => `Delete “${t}”`,
       skill_delete_confirm: t => `Delete your special tool “${t}”? This can't be undone.`,
       pin_change_sub: 'Change PIN: other phones and computers will need the new PIN to sign in again',
@@ -597,6 +600,7 @@
       prompt_sub: '小幫手每次做事前都會先讀這裡。其他家人看不到。',
       prompt_ph: '例如：回答簡短一點。我女兒叫小米，6 歲。我用 Excel，不用 Google 試算表。',
       prompt_count: (n, l) => `${n} / ${l}`, too_long: '太長了，請刪短一點。',
+      save_as_skill: '存成特別功能', save_skill_text: '把這次的做法存成特別功能',
       mine: '我的', skill_delete: t => `刪除「${t}」`,
       skill_delete_confirm: t => `要刪掉你的特別功能「${t}」嗎？刪掉就救不回來了。`,
       pin_change_sub: '改密碼：改好之後，其他手機或電腦要用新密碼重新登入',
@@ -772,6 +776,7 @@
       const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
       // a poll and the post-send fetch can return the same batch: skip ids already drawn
       for (const m of j.messages) { if (m.id <= last) continue; render(m); last = m.id; }
+      if (j.messages.length) updateSaveButton();
       $('empty').hidden = last >= 0;
       $('newBtn').disabled = last < 0; // nothing said yet: it's already a new chat
       const changed = busy.hidden === j.busy;
@@ -864,9 +869,9 @@
     list.replaceChildren();
     menuItems.forEach((s, i) => {
       const row = el('div', 'skill-row');
-      const b = el('button', 'skill');
+      const b = el('button', s.create ? 'skill skill--create' : 'skill');
       b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(i === menuIndex));
-      b.innerHTML = `<span class="skill__icon">${icon('i-wand')}</span>`;
+      b.innerHTML = `<span class="skill__icon">${icon(s.create ? 'i-plus' : 'i-wand')}</span>`;
       const t = el('span', 'skill__text');
       const title = el('span', 'skill__title', s.title);
       if (s.mine) title.append(el('span', 'skill__mine', T('mine')));
@@ -903,11 +908,30 @@
     loadSkills();
   }
 
+  // "save as a special tool" sits under the latest reply only, and only if skill-creator is offered
+  function updateSaveButton() {
+    thread.querySelectorAll('.tool--save').forEach(b => b.remove());
+    const creator = skills.find(s => s.create);
+    const tools = [...thread.querySelectorAll('.row.bot .tools')].pop();
+    if (!creator || !tools) return;
+    const b = el('button', 'tool tool--save');
+    b.type = 'button'; b.innerHTML = icon('i-wand') + T('save_as_skill');
+    b.addEventListener('click', () => {
+      skill = creator;
+      input.value = T('save_skill_text');
+      input.dispatchEvent(new Event('input'));
+      showPicked();
+      input.focus();
+    });
+    tools.append(b);
+  }
+
   // skills can change after a job (the helper may have saved a new one), so reload them then
   function loadSkills() {
     api('/api/skills?lang=' + LANG).then(j => {
       skills = j.skills;
       $('skillBtn').hidden = !skills.length;
+      updateSaveButton();
       if (!$('skillMenu').hidden) openMenu((input.value.match(/^\/(\S*)$/) || [, ''])[1]);
     }).catch(() => {});
   }

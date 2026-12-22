@@ -37,7 +37,12 @@ Nothing to install. Any browser works: phone, tablet or computer.
 ## Teaching the Helper
 
 - **Things to remember about me**: tap the account icon at the top and write down what the Helper should always keep in mind, like "keep answers short" or "my daughter Lily is 6". It reads this before every request.
-- **Their own special tools**: after a job they liked, they say "from now on, when I say 'make a label', do it like this", and the Helper saves it as their own special tool. Next time they type `/` in the message box to pick it, and they can delete it there too.
+- **Their own special tools**: save something they do often as their own tool, in any of three ways:
+  - after a job they liked, tap **Save as a special tool** under the reply
+  - type `/` in the message box, pick **New special tool**, and describe what to remember
+  - just say "from now on, when I say 'make a label', do it like this"
+
+  Next time they type `/` to pick it, and they can delete it there too.
 - **Special tools for everyone**: whoever runs the Helper puts them on the computer. Everyone can use them; nobody else can change or delete them (see Common questions).
 
 What each person asks the Helper to remember, and their own special tools, stay theirs: other family members can't see or use them.
