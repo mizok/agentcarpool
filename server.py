@@ -806,8 +806,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, {"error": "signed_out"})
         if path == "/api/me":
             c = load_cfg()[u["id"]]
-            return self.send(200, {"name": c.get("name", u["id"]), "owner": bool(c.get("owner")), "used": used_bytes(u),
-                                   "quota_mb": 0 if c.get("owner") else setting("quota_mb")})
+            me = {"name": c.get("name", u["id"]), "owner": bool(c.get("owner")), "used": used_bytes(u),
+                  "quota_mb": 0 if c.get("owner") else setting("quota_mb")}
+            if c.get("owner"):  # the account's windows and where others pause: the host's business only
+                me["account"] = {k: {"used": w.get("used_percent"), "resets_at": w.get("resets_at")} for k, w in limits.items()}
+                me["gate"] = gate()
+            return self.send(200, me)
         if path.startswith("/api/admin/"):
             return self.api_admin(u, path[len("/api/admin/"):])
         if path == "/api/messages":

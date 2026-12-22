@@ -440,6 +440,8 @@
   .set-num input[type=checkbox] + span, .set-num input[type=checkbox]:only-child { margin-right: 2.6em; }
   .set-row.is-bad { border-color: var(--danger); }
   .set-num input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); }
+  #acctWrap { margin-bottom: 14px; }
+  #acctWrap h3 { margin: 0 4px 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
   .acct { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface); font-size: 14px; }
   .acct__row { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
   .acct__row span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -691,6 +693,7 @@
   <button id="accountClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
   <h2 id="accountTitle" data-i18n="my_account"></h2>
   <p class="dlg-sub" id="usedLine" hidden></p>
+  <div id="acctWrap" hidden><h3 data-i18n="acct_now"></h3><div class="acct" id="acctBox"></div></div>
   <div class="dlg-menu">
     <button id="promptBtn" class="dlg-row" type="button"><span data-i18n="my_prompt"></span><svg class="i"><use href="#i-chevron"/></svg></button>
     <button id="pwBtn" class="dlg-row" type="button"><span data-i18n="change_pin"></span><svg class="i"><use href="#i-chevron"/></svg></button>
@@ -734,8 +737,6 @@
   <button id="settingsClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
   <h2 id="settingsTitle" data-i18n="settings"></h2>
   <p class="dlg-sub" data-i18n="settings_sub"></p>
-  <h3 data-i18n="acct_now"></h3>
-  <div class="acct" id="acctBox"></div>
   <form id="settingsForm" novalidate></form>
   <h3 data-i18n="usage_7d"></h3>
   <div id="usageBox"></div>
@@ -2054,6 +2055,8 @@
     api('/api/me').then(j => {
       $('usedLine').textContent = j.quota_mb ? T('used_of', size(j.used || 0), j.quota_mb) : T('used', size(j.used || 0));
       $('usedLine').hidden = false;
+      $('acctWrap').hidden = !j.account;
+      if (j.account) renderAccount(j.account, j.gate);
     }).catch(() => {});
   });
   $('accountClose').addEventListener('click', () => closeDlg($('accountDlg')));
@@ -2238,11 +2241,11 @@
   // ---------- settings (owner) ----------
   const SET_GROUPS = [['set_space', ['keep_convs', 'tmp_days', 'orphan_days', 'quota_mb', 'max_upload_mb']],
                       ['set_quota', ['gate_5h', 'gate_week']], ['set_work', ['timeout_min', 'web_search']]];
-  function renderSettings(j) {
+  function renderAccount(account, gate) {
     const box = $('acctBox');
-    const wins = ['primary', 'secondary'].filter(k => j.account[k]?.used != null);
+    const wins = ['primary', 'secondary'].filter(k => account[k]?.used != null);
     box.replaceChildren(...(wins.length ? wins.map(k => {
-      const w = j.account[k], g = j.settings[k === 'primary' ? 'gate_5h' : 'gate_week'];
+      const w = account[k], g = gate[k];
       const row = el('div');
       const head = el('div', 'acct__row');
       head.append(el('span', '', T('win_' + k)),
@@ -2254,6 +2257,8 @@
       row.append(head, m);
       return row;
     }) : [el('span', 'acct__empty', T('acct_empty'))]));
+  }
+  function renderSettings(j) {
     const form = $('settingsForm');
     form.replaceChildren();
     for (const [title, keys] of SET_GROUPS) {
