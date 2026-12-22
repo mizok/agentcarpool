@@ -37,8 +37,7 @@ Nothing to install. Any browser works: phone, tablet or computer.
 ## Teaching the Helper
 
 - **Things to remember about me**: tap the account icon at the top and write down what the Helper should always keep in mind, like "keep answers short" or "my daughter Lily is 6". It reads this before every request.
-- **Their own special tools**: save something they do often as their own tool, in any of three ways:
-  - after a job they liked, tap **Save as a special tool** under the reply
+- **Their own special tools**: save something they do often as their own tool, in either of two ways:
   - type `/` in the message box, pick **New special tool**, and describe what to remember
   - just say "from now on, when I say 'make a label', do it like this"
 

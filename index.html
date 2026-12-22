@@ -541,7 +541,6 @@
       prompt_sub: "The Helper reads this before every request. Other people here can't see it.",
       prompt_ph: 'For example: Keep answers short. My daughter Lily is 6. I use Excel, not Google Sheets.',
       prompt_count: (n, l) => `${n} / ${l}`, too_long: "That's too long. Please shorten it a little.",
-      save_as_skill: 'Save as a special tool', save_skill_text: 'Save how you did this as a special tool',
       mine: 'Mine', skill_delete: t => `Delete “${t}”`,
       skill_delete_confirm: t => `Delete your special tool “${t}”? This can't be undone.`,
       pin_change_sub: 'Change PIN: other phones and computers will need the new PIN to sign in again',
@@ -600,7 +599,6 @@
       prompt_sub: '小幫手每次做事前都會先讀這裡。其他家人看不到。',
       prompt_ph: '例如：回答簡短一點。我女兒叫小米，6 歲。我用 Excel，不用 Google 試算表。',
       prompt_count: (n, l) => `${n} / ${l}`, too_long: '太長了，請刪短一點。',
-      save_as_skill: '存成特別功能', save_skill_text: '把這次的做法存成特別功能',
       mine: '我的', skill_delete: t => `刪除「${t}」`,
       skill_delete_confirm: t => `要刪掉你的特別功能「${t}」嗎？刪掉就救不回來了。`,
       pin_change_sub: '改密碼：改好之後，其他手機或電腦要用新密碼重新登入',
@@ -776,7 +774,6 @@
       const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
       // a poll and the post-send fetch can return the same batch: skip ids already drawn
       for (const m of j.messages) { if (m.id <= last) continue; render(m); last = m.id; }
-      if (j.messages.length) updateSaveButton();
       $('empty').hidden = last >= 0;
       $('newBtn').disabled = last < 0; // nothing said yet: it's already a new chat
       const changed = busy.hidden === j.busy;
@@ -908,30 +905,11 @@
     loadSkills();
   }
 
-  // "save as a special tool" sits under the latest reply only, and only if skill-creator is offered
-  function updateSaveButton() {
-    thread.querySelectorAll('.tool--save').forEach(b => b.remove());
-    const creator = skills.find(s => s.create);
-    const tools = [...thread.querySelectorAll('.row.bot .tools')].pop();
-    if (!creator || !tools) return;
-    const b = el('button', 'tool tool--save');
-    b.type = 'button'; b.innerHTML = icon('i-wand') + T('save_as_skill');
-    b.addEventListener('click', () => {
-      skill = creator;
-      input.value = T('save_skill_text');
-      input.dispatchEvent(new Event('input'));
-      showPicked();
-      input.focus();
-    });
-    tools.append(b);
-  }
-
   // skills can change after a job (the helper may have saved a new one), so reload them then
   function loadSkills() {
     api('/api/skills?lang=' + LANG).then(j => {
       skills = j.skills;
       $('skillBtn').hidden = !skills.length;
-      updateSaveButton();
       if (!$('skillMenu').hidden) openMenu((input.value.match(/^\/(\S*)$/) || [, ''])[1]);
     }).catch(() => {});
   }
