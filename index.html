@@ -221,12 +221,12 @@
   .dlg::backdrop { background: rgb(0 0 0 / .35); }
   .dlg h2 { margin: 0 0 14px; font-size: 19px; font-weight: 600; text-align: center; }
   .dlg form { display: flex; flex-direction: column; gap: 10px; }
-  #pinDlg input {
+  #pwDlg input {
     height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
     color: var(--text); font: inherit; font-size: 20px; letter-spacing: .3em; text-align: center;
   }
-  #pinDlg input::placeholder { font-size: 15px; letter-spacing: normal; color: var(--muted); }
-  #pinDlg input:focus { outline: none; border-color: var(--accent); }
+  #pwDlg input::placeholder { font-size: 15px; letter-spacing: normal; color: var(--muted); }
+  #pwDlg input:focus { outline: none; border-color: var(--accent); }
   #pinError, #promptError { margin: 0; color: var(--danger); font-size: 14px; text-align: center; }
   .dlg .dlg-actions { display: flex; gap: 10px; margin-top: 6px; }
   .dlg .dlg-actions button { flex: 1; height: 48px; border-radius: 24px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
@@ -238,9 +238,13 @@
   #promptSave:disabled { opacity: .5; }
   .dlg-row {
     display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px;
-    margin-bottom: 18px; padding: 0 12px 0 16px; border: 1px solid var(--line); border-radius: 14px;
+    padding: 0 12px 0 16px; border: 1px solid var(--line); border-radius: 14px;
     background: var(--surface); color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer;
   }
+  .dlg { position: relative; }
+  .dlg-close { position: absolute; top: 10px; right: 10px; }
+  #pwDlg label { margin: 4px 4px -4px; font-size: 14px; font-weight: 500; color: var(--muted); }
+  .dlg-menu { display: flex; flex-direction: column; gap: 10px; }
   .dlg-row svg.i { width: 18px; height: 18px; color: var(--muted); }
   #promptDlg { width: min(460px, calc(100% - 32px)); }
   #promptText {
@@ -439,26 +443,34 @@
   </div>
 </section>
 
-<dialog id="pinDlg" class="dlg" aria-labelledby="pinDlgTitle">
-  <h2 id="pinDlgTitle" data-i18n="my_account"></h2>
-  <button id="promptBtn" class="dlg-row" type="button"><span data-i18n="my_prompt"></span><svg class="i"><use href="#i-chevron"/></svg></button>
-  <p class="dlg-sub" data-i18n="pin_change_sub"></p>
-  <form id="pinForm">
-    <label for="pinOld" class="sr-only" data-i18n="pin_old"></label>
-    <input id="pinOld" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" data-i18n-ph="pin_old">
-    <label for="pinNew" class="sr-only" data-i18n="pin_new_label"></label>
-    <input id="pinNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" data-i18n-ph="pin_new_ph">
-    <label for="pinNew2" class="sr-only" data-i18n="pin_new2"></label>
-    <input id="pinNew2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" data-i18n-ph="pin_new2">
-    <p id="pinError" role="alert" hidden></p>
-    <div class="dlg-actions">
-      <button id="pinCancel" type="button" data-i18n="cancel"></button>
-      <button id="pinSave" type="submit" data-i18n="change_pin"></button>
-    </div>
-  </form>
+<dialog id="accountDlg" class="dlg" aria-labelledby="accountTitle">
+  <button id="accountClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
+  <h2 id="accountTitle" data-i18n="my_account"></h2>
+  <div class="dlg-menu">
+    <button id="promptBtn" class="dlg-row" type="button"><span data-i18n="my_prompt"></span><svg class="i"><use href="#i-chevron"/></svg></button>
+    <button id="pwBtn" class="dlg-row" type="button"><span data-i18n="change_pin"></span><svg class="i"><use href="#i-chevron"/></svg></button>
+  </div>
   <div class="dlg-logout">
     <button id="logoutBtn" class="link-btn" type="button" data-i18n="logout"></button>
   </div>
+</dialog>
+
+<dialog id="pwDlg" class="dlg" aria-labelledby="pwTitle">
+  <h2 id="pwTitle" data-i18n="change_pin"></h2>
+  <p class="dlg-sub" id="pwHint" data-i18n="pin_change_sub"></p>
+  <form id="pinForm">
+    <label for="pinOld" data-i18n="pin_old"></label>
+    <input id="pinOld" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" aria-describedby="pwHint">
+    <label for="pinNew" data-i18n="pin_new_label"></label>
+    <input id="pinNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" aria-describedby="pwHint">
+    <label for="pinNew2" data-i18n="pin_new2"></label>
+    <input id="pinNew2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" aria-describedby="pwHint">
+    <p id="pinError" role="alert" hidden></p>
+    <div class="dlg-actions">
+      <button id="pinCancel" type="button" data-i18n="cancel"></button>
+      <button id="pinSave" type="submit" data-i18n="save"></button>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="promptDlg" class="dlg" aria-labelledby="promptTitle">
@@ -543,9 +555,9 @@
       prompt_count: (n, l) => `${n} / ${l}`, too_long: "That's too long. Please shorten it a little.",
       mine: 'Mine', skill_delete: t => `Delete “${t}”`,
       skill_delete_confirm: t => `Delete your special tool “${t}”? This can't be undone.`,
-      pin_change_sub: 'Change PIN: other phones and computers will need the new PIN to sign in again',
+      pin_change_sub: 'Afterwards, your other phones and computers will need the new PIN to sign in again',
       pin_old: 'Current PIN', pin_new_label: 'New PIN', pin_new_ph: 'New 6-digit PIN', pin_new2: 'New PIN again',
-      cancel: 'Cancel', change_pin: 'Change PIN', logout: 'Sign out of this device', back: 'Back',
+      close: 'Close', cancel: 'Cancel', change_pin: 'Change PIN', logout: 'Sign out of this device', back: 'Back',
       select: 'Select', delete: 'Delete', delete_n: n => `Delete ${n}`, delete_pick: 'Select chats to delete',
       delete_note: "Deleted chats can't be recovered. Files they made are kept.",
       skills: 'Special tools', attach: 'Attach files or photos', message: 'Message',
@@ -601,9 +613,9 @@
       prompt_count: (n, l) => `${n} / ${l}`, too_long: '太長了，請刪短一點。',
       mine: '我的', skill_delete: t => `刪除「${t}」`,
       skill_delete_confirm: t => `要刪掉你的特別功能「${t}」嗎？刪掉就救不回來了。`,
-      pin_change_sub: '改密碼：改好之後，其他手機或電腦要用新密碼重新登入',
+      pin_change_sub: '改好之後，其他手機或電腦要用新密碼重新登入',
       pin_old: '目前的密碼', pin_new_label: '新密碼', pin_new_ph: '新的 6 位數密碼', pin_new2: '再輸入一次新密碼',
-      cancel: '取消', change_pin: '改密碼', logout: '登出這台裝置', back: '返回',
+      close: '關閉', cancel: '取消', change_pin: '改密碼', logout: '登出這台裝置', back: '返回',
       select: '選取', delete: '刪除', delete_n: n => `刪除 ${n} 段`, delete_pick: '請勾選要刪除的對話',
       delete_note: '刪掉的對話救不回來；做好的檔案不會被刪掉',
       skills: '特別功能', attach: '附加檔案或照片', message: '訊息',
@@ -1161,12 +1173,20 @@
 
   // ---------- change PIN ----------
   const pinFail = msg => { $('pinError').textContent = msg; $('pinError').hidden = false; };
-  $('pinBtn').addEventListener('click', () => {
+  $('pinBtn').addEventListener('click', () => $('accountDlg').showModal());
+  $('accountClose').addEventListener('click', () => $('accountDlg').close());
+  // a tap on the dimmed backdrop closes the menu (not the forms, so no typing is lost)
+  $('accountDlg').addEventListener('click', e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.currentTarget.close();
+  });
+  $('pwBtn').addEventListener('click', () => {
+    $('accountDlg').close();
     ['pinOld', 'pinNew', 'pinNew2'].forEach(id => { $(id).value = ''; });
     $('pinError').hidden = true;
-    $('pinDlg').showModal();
+    $('pwDlg').showModal();
   });
-  $('pinCancel').addEventListener('click', () => $('pinDlg').close());
+  $('pinCancel').addEventListener('click', () => $('pwDlg').close());
   $('logoutBtn').addEventListener('click', async () => {
     if (!confirm(T('logout_confirm'))) return;
     try { await api('/api/logout', { method: 'POST' }); } catch {}
@@ -1189,7 +1209,7 @@
       if (!r.ok) return pinFail(T(j.error) || T('failed_retry'));
       KEY = j.token;
       localStorage.setItem('helperToken', KEY);
-      $('pinDlg').close();
+      $('pwDlg').close();
       alert(T('pin_changed'));
     } catch { pinFail(T('offline')); }
     finally { $('pinSave').disabled = false; }
@@ -1205,7 +1225,7 @@
   };
   $('promptText').addEventListener('input', promptCount);
   $('promptBtn').addEventListener('click', async () => {
-    $('pinDlg').close();
+    $('accountDlg').close();
     promptFail(''); $('promptText').value = ''; $('promptCount').textContent = T('loading'); $('promptSave').disabled = true;
     $('promptDlg').showModal();
     try {
@@ -1229,7 +1249,7 @@
   function startApp() {
     api('/api/me').then(j => {
       $('hi').textContent = T('hi', j.name);
-      $('pinDlgTitle').textContent = T('account_of', j.name);
+      $('accountTitle').textContent = T('account_of', j.name);
     }).catch(() => {});
     loadSkills();
     poll();
