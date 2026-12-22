@@ -29,7 +29,8 @@ class AgentCarpoolTest(unittest.TestCase):
         cls.log = cls.data / "codex-calls.log"
         cls.port = free_port()
         cls.env = {**os.environ, "AGENTCARPOOL_DATA": str(cls.data), "PORT": str(cls.port),
-                   "CODEX_BIN": str(FAKE), "FAKE_CODEX_LOG": str(cls.log), "PUBLIC_URL": "http://x"}
+                   "CODEX_BIN": str(FAKE), "FAKE_CODEX_LOG": str(cls.log), "PUBLIC_URL": "http://x",
+                   "FAKE_CODEX_LOST": str(cls.data / "lost-threads.txt")}
         FAKE.chmod(0o755)
         cls.proc = subprocess.Popen([sys.executable, str(REPO / "server.py")], env=cls.env,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -238,6 +239,22 @@ class AgentCarpoolTest(unittest.TestCase):
         self.assertEqual(j["messages"][0]["skill"], "建立新的特別功能")
         self.assertIn("skills/<英文小寫名稱>/SKILL.md", j["messages"][-1]["text"])  # fake agent echoes the prompt's last line
         self.assertEqual(self.call("POST", "/api/skills/delete", {"name": "skill-creator"}, t)[0], 404)
+
+
+    def test_lost_thread_starts_fresh(self):
+        t = self.join("lost", lang="zh-TW")
+        self.say(t, "first")
+        cid = self.call("GET", "/api/conversations", token=t)[1]["conversations"][0]["id"]
+        conv = self.data / "users/lost/convs" / f"{cid}.json"
+        old = json.loads(conv.read_text())["thread"]
+        (self.data / "lost-threads.txt").write_text(old)  # e.g. the folder was moved
+        reply = self.say(t, "second")["messages"][-1]["text"]
+        self.assertTrue(reply.startswith("（之前這段對話的內容我讀不到了"), reply)
+        self.assertIn("echo: second", reply)
+        new = json.loads(conv.read_text())["thread"]
+        self.assertTrue(new and new != old)
+        self.say(t, "third")
+        self.assertIn(f"exec resume {new} ", self.log.read_text().splitlines()[-1])
 
 
 if __name__ == "__main__":

@@ -77,6 +77,7 @@ TEXT = {
         "sent_files": "(sent files)",
         "empty": "(empty)",
         "prompt_heading": "## What {} asked you to keep in mind",
+        "lost_thread": "(I can no longer read what we said earlier in this conversation, so I started fresh this time.)",
         "create_title": "New special tool",
         "create_hint": "Describe how to do something; it's saved as your own tool",
         "create_note": "(Save it as their own special tool: skills/<lowercase-name>/SKILL.md in this folder, with a title line. Then tell them how to use it.)",
@@ -92,6 +93,7 @@ TEXT = {
         "sent_files": "（傳了檔案）",
         "empty": "（沒有內容）",
         "prompt_heading": "## {} 請你記住的事",
+        "lost_thread": "（之前這段對話的內容我讀不到了，這次先從頭開始。）",
         "create_title": "建立新的特別功能",
         "create_hint": "說明要記住的做法，存成你專屬的功能",
         "create_note": "（把它存成對方專屬的特別功能：存在這個資料夾的 skills/<英文小寫名稱>/SKILL.md，開頭要有 title。做好後告訴對方怎麼用。）",
@@ -352,7 +354,13 @@ def run_codex(u, prompt, images):
         reply = out.read_text().strip()
         if p.returncode != 0:
             err.seek(0)
-            log(f"[{u['id']}] agent failed", p.returncode, err.read()[-2000:])
+            detail = err.read()[-2000:]
+            log(f"[{u['id']}] agent failed", p.returncode, detail)
+            if thread and "no rollout found" in detail:  # the thread's log is gone (deleted, or the folder moved)
+                with lock:
+                    u["conv"]["thread"] = None
+                    save(u)
+                return tr(u["id"], "lost_thread") + "\n\n" + run_codex(u, prompt, images)
             return reply or tr(u["id"], "failed")
         if new_thread and not thread:
             with lock:

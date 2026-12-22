@@ -18,6 +18,10 @@ with open(os.environ["FAKE_CODEX_LOG"], "a") as f:
 prompt = sys.stdin.read()
 out = Path(args[args.index("-o") + 1])
 thread = args[2] if args[:2] == ["exec", "resume"] else str(uuid.uuid4())
+lost = os.environ.get("FAKE_CODEX_LOST")  # threads whose log "disappeared"
+if args[:2] == ["exec", "resume"] and lost and os.path.exists(lost) and thread in open(lost).read():
+    sys.stderr.write(f"Error: thread/resume: thread/resume failed: no rollout found for thread id {thread}\n")
+    sys.exit(1)
 
 print(json.dumps({"type": "thread.started", "thread_id": thread}), flush=True)
 print(json.dumps({"type": "turn.started"}), flush=True)
