@@ -936,7 +936,9 @@ def send_push(sub):
 
 def notify(u):
     """A reply landed: tell this person's devices, unless they are looking at the page right now."""
-    if time.time() - u.get("seen", 0) < 8:  # the page polls every 3 s while it's visible
+    ago = time.time() - u.get("seen", 0)
+    if ago < 8:  # the page polls every 3 s while it's visible
+        log(f"[{u['id']}] reply ready, no push: in use on {u.get('seen_by', 'a device')} {ago:.0f}s ago")
         return
     def run():
         with lock:
@@ -944,6 +946,7 @@ def notify(u):
             signed_in = set(load_cfg().get(u["id"], {}).get("devices") or [])
         # only devices still signed in: a new PIN, a new invite or signing out ends that device's notifications too
         keep = [x for x in subs if x.get("dev") in signed_in and send_push(x)]
+        log(f"[{u['id']}] reply ready, push sent to {len(keep)} of {len(subs)} device(s)")
         if len(keep) != len(subs):
             with lock:
                 gone = {x["endpoint"] for x in subs} - {x["endpoint"] for x in keep}
@@ -1181,6 +1184,8 @@ class Handler(BaseHTTPRequestHandler):
                 busy = u["pending"] > 0
                 if q.get("look") == ["1"]:  # a page in use right now (focused, not just an open tab): no push needed
                     u["seen"] = time.time()
+                    ua = self.headers.get("User-Agent", "")  # only for the log line saying why no push went out
+                    u["seen_by"] = next((n for k, n in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Macintosh", "Mac"), ("Windows", "Windows")) if k in ua), "a browser")
             progress = {"elapsed": int(time.time() - u["started"]), "step": u["step"]} if busy and u["started"] else None
             body = {"messages": new, "epoch": conv["id"], "busy": busy, "progress": progress}
             if load_cfg()[u["id"]].get("owner"):  # what stops everyone: the host's to fix
