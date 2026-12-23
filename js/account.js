@@ -207,6 +207,7 @@ async function invite(id, name, isNew) {
   }
 }
 $('lbClose').addEventListener('click', () => closeDlg($('lightbox')));
+$('lightbox').addEventListener('close', () => getSelection()?.removeAllRanges());
 
 // ---------- notifications: Web Push, so a reply reaches the phone after they've left the page ----------
 // iPhone only offers push to a site added to the Home Screen; elsewhere the browser asks for permission once.
@@ -273,3 +274,4 @@ function showTrouble(t) {
   $('troubleCmd').textContent = cmds[t.kind] || '';
   $('troubleCmd').hidden = !cmds[t.kind];
 }
+$('lbShare').addEventListener('click', () => lbShown && shareFile(lbShown.name));

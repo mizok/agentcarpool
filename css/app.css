@@ -218,6 +218,11 @@ header {
 }
 .me .file { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); box-shadow: none; }
 .file:active { transform: scale(.98); }
+.file-row { display: flex; align-items: center; gap: 6px; max-width: 100%; }
+.file-row .file { min-width: 0; }
+.file__share { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted); cursor: pointer; }
+.file__share:active { background: var(--accent-soft); color: var(--accent-ink); }
 .file__icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent-ink); }
 .file__text { min-width: 0; display: flex; flex-direction: column; }
 .file__name { font-size: 15px; line-height: 1.35; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -408,6 +413,7 @@ header {
   display: grid; place-items: center; background: rgb(0 0 0 / .97); box-shadow: none; color: #fff;
 }
 .dlg.lightbox:not([open]) { display: none; }
+.lightbox { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }  /* a finger circling must not select the photo (iOS tints it, and the tint outlives the lightbox) */
 .lightbox::backdrop { background: transparent; }
 #lbImg { max-width: 100%; max-height: calc(100dvh - 72px - env(safe-area-inset-bottom)); object-fit: contain; }
 .lightbox__bar {
@@ -415,12 +421,14 @@ header {
   padding: calc(8px + env(safe-area-inset-top)) 8px 8px 12px; background: linear-gradient(rgb(0 0 0 / .55), transparent);
 }
 .lightbox .ghost { color: #fff; text-decoration: none; }
-#lbOpen { min-height: 40px; padding: 0 14px; border: 1px solid rgb(255 255 255 / .55); border-radius: 20px; background: rgb(0 0 0 / .25); }
+#lbOpen { min-height: 40px; padding: 0 12px; border: 1px solid rgb(255 255 255 / .55); border-radius: 20px; background: rgb(0 0 0 / .25); }
 #lbOpen:active { background: rgb(255 255 255 / .15); }
-.lightbox__bar > div { display: flex; gap: 8px; align-items: center; }
-.lb-pill { min-height: 40px; padding: 0 14px; border: 1px solid rgb(255 255 255 / .55); border-radius: 20px; background: rgb(0 0 0 / .25);
+.lightbox__bar > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }  /* narrow phones: a second row */
+.lb-pill { min-height: 40px; padding: 0 12px; border: 1px solid rgb(255 255 255 / .55); border-radius: 20px; background: rgb(0 0 0 / .25);
   color: #fff; font: inherit; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .lb-pill svg.i { width: 18px; height: 18px; }
+.lb-pill, #lbOpen { white-space: nowrap; }
+.lb-pill--icon { width: 40px; padding: 0; justify-content: center; }
 .lb-pill--go { border-color: #fff; background: #fff; color: #111; font-weight: 600; }
 .lb-pill:disabled { opacity: .45; }
 #lbCanvas { position: absolute; touch-action: none; cursor: crosshair; }

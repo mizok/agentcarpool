@@ -15,7 +15,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 - Just type, like texting a friend. Photos and files can go along
 - While Kahpoo works it shows "Working" and what it's doing; **they can leave and check back later**
 - To stop midway, tap "Stop" next to "Working"
-- Files Kahpoo makes appear in the chat; tap one to open it
+- Files Kahpoo makes appear in the chat; tap one to open it. The share icon next to a file sends it straight to LINE or another app
 - Sometimes Kahpoo offers buttons to tap, a short form to fill in, or a few sample pictures to pick from
 
 ## The small buttons under a reply
@@ -25,7 +25,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## Photos
 
-- Tap a photo to enlarge it; "Open original" is there too
+- Tap a photo to enlarge it; "Open original" is there too, and the share icon sends it to LINE or another app
 - To change part of a photo: enlarge it, tap "Mark what to change", draw around the spot, tap "Done", and Kahpoo knows where to work
 
 ## Special tools (remembered ways of doing things)
@@ -67,6 +67,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## What's new
 
+- Dec 23: share photos and files to LINE or another app in one tap (the share icon on an enlarged photo or next to a file)
 - Dec 23: the top edge of the iPhone home-screen app is no longer blurry (delete the icon and add it to the Home Screen again to get it)
 - Dec 23: a notification when a reply is ready (turn it on in Account and settings)
 - Dec 23: when something goes wrong Kahpoo says why, e.g. when the allowance comes back

@@ -119,6 +119,27 @@ function el(tag, cls, text) {
   return e;
 }
 
+// The phone's share sheet (LINE, Messages, AirDrop…). The file itself goes, never a link: links here carry the sign-in key.
+const CAN_SHARE = !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] }));
+const shareFiles = new Map();  // ponytail: kept for the page's life; fine for the handful a person shares
+function shareBlob(name) {
+  if (!shareFiles.has(name)) shareFiles.set(name, fetch(fileUrl(name))
+    .then(r => r.ok ? r.blob() : Promise.reject(new Error(r.status)))
+    .then(b => new File([b], name.split('/').pop(), { type: b.type }))
+    .catch(e => { shareFiles.delete(name); throw e; }));
+  return shareFiles.get(name);
+}
+async function shareFile(name) {
+  let f;
+  try { f = await shareBlob(name); } catch { return alert(T('share_failed')); }
+  if (!navigator.canShare({ files: [f] })) return alert(T('share_type'));
+  try { await navigator.share({ files: [f] }); }
+  catch (e) {  // AbortError: they closed the sheet
+    if (e.name === 'NotAllowedError') alert(T('share_again'));  // the download outlasted the tap; it's ready now
+    else if (e.name !== 'AbortError') alert(T('share_failed'));
+  }
+}
+
 // shows the thumbnail at once, then swaps in the original when it has loaded
 function openLightbox(url, name) {
   const img = new Image();
@@ -131,6 +152,8 @@ function openLightbox(url, name) {
   lbShown = { name, full };
   endMark();
   $('lbOpen').href = url;
+  $('lbShare').hidden = !CAN_SHARE;
+  if (CAN_SHARE) shareBlob(name).catch(() => {});  // ready before the tap
   $('lightbox').setAttribute('aria-label', name);
   openDlg($('lightbox'));
 }
@@ -156,5 +179,11 @@ function attachment(name) {
   const txt = el('span', 'file__text');
   txt.append(el('span', 'file__name', name.split('/').pop()), el('span', 'file__meta', (ext ? ext.toUpperCase() + ' · ' : '') + T('tap_open')));
   a.append(txt);
-  return a;
+  if (!CAN_SHARE) return a;
+  const row = el('div', 'file-row'), sh = el('button', 'file__share');
+  sh.type = 'button'; sh.innerHTML = icon('i-share');
+  sh.setAttribute('aria-label', T('share_file', name.split('/').pop())); sh.title = T('share');
+  sh.addEventListener('click', () => shareFile(name));
+  row.append(a, sh);
+  return row;
 }

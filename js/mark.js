@@ -28,11 +28,13 @@ function startMark() {
   placeCanvas();
 }
 function endMark() {
+  getSelection()?.removeAllRanges();  // anything a press managed to select anyway
   $('lbBar').hidden = false; $('lbMarkBar').hidden = $('lbHint').hidden = cv.hidden = true;
 }
 addEventListener('resize', () => { if (!cv.hidden) placeCanvas(); });
 const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
 cv.addEventListener('pointerdown', e => {
+  e.preventDefault();  // no selection or callout from the press
   cv.setPointerCapture(e.pointerId);
   strokes.push([at(e)]);
   $('lbHint').hidden = true;
