@@ -148,17 +148,20 @@ function el(tag, cls, text) {
 
 // The phone's share sheet (LINE, Messages, AirDrop…). The file itself goes, never a link: links here carry the sign-in key.
 const CAN_SHARE = !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] }));
-const shareFiles = new Map();  // ponytail: kept for the page's life; fine for the handful a person shares
-function shareBlob(name) {
-  if (!shareFiles.has(name)) shareFiles.set(name, fetch(fileUrl(name))
+// Only the photo viewer keeps one, fetched when it opens so the tap shares at once; everything else fetches
+// afresh, since the agent often rewrites a file under the same name.
+const shareFiles = new Map();
+function shareBlob(name, fresh = true) {
+  if (fresh) shareFiles.delete(name);
+  if (!shareFiles.has(name)) shareFiles.set(name, fetch(fileUrl(name), { cache: 'no-store' })
     .then(r => r.ok ? r.blob() : Promise.reject(new Error(r.status)))
     .then(b => new File([b], name.split('/').pop(), { type: b.type }))
     .catch(e => { shareFiles.delete(name); throw e; }));
   return shareFiles.get(name);
 }
-async function shareFile(name) {
+async function shareFile(name, prefetched = false) {
   let f;
-  try { f = await shareBlob(name); } catch { return tell(T('share_failed')); }
+  try { f = await shareBlob(name, !prefetched); } catch { return tell(T('share_failed')); }
   if (!navigator.canShare({ files: [f] })) return tell(T('share_type'));
   try { await navigator.share({ files: [f] }); }
   catch (e) {  // AbortError: they closed the sheet
@@ -181,7 +184,7 @@ function openLightbox(url, name) {
   endMark();
   $('lbOpen').href = url;
   $('lbShare').hidden = !CAN_SHARE;
-  if (CAN_SHARE) shareBlob(name).catch(() => {});  // ready before the tap
+  if (CAN_SHARE) shareBlob(name).catch(() => {});  // ready before the tap, and fresh each time it opens
   $('lightbox').setAttribute('aria-label', name);
   openDlg($('lightbox'));
 }

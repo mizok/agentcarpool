@@ -782,7 +782,8 @@ def stash_generated(u):
 # Signing uses the system's openssl, which macOS and Linux both ship.
 
 VAPID = DATA / "vapid.pem"  # this server's push identity; push services know the subscriptions by it
-PUSH_HOSTS = (".googleapis.com", ".mozilla.com", ".push.apple.com", ".notify.windows.com")  # Chrome, Firefox, Safari, Edge
+PUSH_HOSTS = {"fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com"}  # Chrome, Firefox, Safari
+PUSH_WNS = ".notify.windows.com"  # Edge: regional hosts such as wns2-par02p.notify.windows.com
 _vapid_pub = []
 
 
@@ -819,7 +820,22 @@ def vapid_jwt(aud, sub):
 def push_ok(endpoint):
     """Only real push services: a subscription is a URL this server will POST to."""
     p = urllib.parse.urlsplit(str(endpoint))
-    return p.scheme == "https" and (p.hostname or "").endswith(PUSH_HOSTS) and len(str(endpoint)) < 1000
+    host = p.hostname or ""
+    try:
+        port = p.port
+    except ValueError:
+        return False
+    return (p.scheme == "https" and (host in PUSH_HOSTS or host.endswith(PUSH_WNS)) and port is None
+            and not p.username and not p.password and len(str(endpoint)) < 1000)
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A push service answers; it never sends us elsewhere. A redirect is treated as a refusal."""
+    def redirect_request(self, *a, **k):
+        return None
+
+
+push_opener = urllib.request.build_opener(NoRedirect)
 
 
 def push_file(u):
@@ -840,7 +856,7 @@ def send_push(sub):
         "TTL": "86400", "Urgency": "high",
         "Authorization": f"vapid t={vapid_jwt(f'{p.scheme}://{p.netloc}', sub['origin'])}, k={vapid_key()}"})
     try:
-        urllib.request.urlopen(req, timeout=15).close()
+        push_opener.open(req, timeout=15).close()
     except urllib.error.HTTPError as e:
         log("push refused:", e.code, p.netloc)
         return e.code not in (404, 410)
@@ -856,7 +872,9 @@ def notify(u):
     def run():
         with lock:
             subs = load_subs(u)
-        keep = [x for x in subs if send_push(x)]
+            signed_in = set(load_cfg().get(u["id"], {}).get("devices") or [])
+        # only devices still signed in: a new PIN, a new invite or signing out ends that device's notifications too
+        keep = [x for x in subs if x.get("dev") in signed_in and send_push(x)]
         if len(keep) != len(subs):
             with lock:
                 gone = {x["endpoint"] for x in subs} - {x["endpoint"] for x in keep}
@@ -1256,9 +1274,10 @@ class Handler(BaseHTTPRequestHandler):
             host = self.headers.get("Host", "localhost")
             origin = ("http://" if host.startswith(("localhost", "127.")) else "https://") + host
             with lock:
-                subs = [x for x in load_subs(u) if x["endpoint"] != ep]
-                if path.endswith("/subscribe"):
-                    subs = (subs + [{"endpoint": ep, "origin": origin}])[-10:]  # ponytail: 10 devices each is plenty
+                signed_in = set(load_cfg().get(u["id"], {}).get("devices") or [])
+                subs = [x for x in load_subs(u) if x["endpoint"] != ep and x.get("dev") in signed_in]
+                if path.endswith("/subscribe"):  # tied to this device's sign-in: it ends when that does
+                    subs = (subs + [{"endpoint": ep, "origin": origin, "dev": sha(self.token(q))}])[-10:]  # ponytail: 10 devices each is plenty
                 write_json(push_file(u), subs)
             return self.send(200, {"ok": True})
         if path == "/api/logout":  # this device only

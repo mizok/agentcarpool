@@ -274,7 +274,7 @@ function showTrouble(t) {
   $('troubleCmd').textContent = cmds[t.kind] || '';
   $('troubleCmd').hidden = !cmds[t.kind];
 }
-$('lbShare').addEventListener('click', () => lbShown && shareFile(lbShown.name));
+$('lbShare').addEventListener('click', () => lbShown && shareFile(lbShown.name, true));
 
 // ---------- the assistant's name and picture: each person's own ----------
 let botAvatar = 0, botPick = null;  // botPick: a JPEG to upload, 'reset', or null (unchanged)

@@ -461,18 +461,46 @@ class KahpooTest(unittest.TestCase):
         t = self.join("push1")
         key = base64.urlsafe_b64decode(self.call("GET", "/api/push/key", token=t)[1]["key"] + "=")
         self.assertEqual((len(key), key[0]), (65, 4))  # an uncompressed P-256 point
-        for bad in ("https://evil.example/x", "http://fcm.googleapis.com/x", "https://fcm.googleapis.com.evil.example/x"):
+        for bad in ("https://evil.example/x", "http://fcm.googleapis.com/x", "https://fcm.googleapis.com.evil.example/x",
+                    "https://fcm.googleapis.com:8443/x", "https://me@fcm.googleapis.com/x", "https://storage.googleapis.com/x",
+                    "https://notify.windows.com.evil.example/x"):
             self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": bad}, t)[0], 400, bad)
         ep = "https://fcm.googleapis.com/fcm/send/abc"
         self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": ep}, t)[0], 200)
         self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": ep}, t)[0], 200)  # again: still one
         subs = json.loads((self.data / "users/push1/push.json").read_text())
         self.assertEqual([s["endpoint"] for s in subs], [ep])
+        self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": "https://wns2-par02p.notify.windows.com/w/?token=1"}, t)[0], 200)
         self.call("POST", "/api/push/unsubscribe", {"endpoint": ep}, t)
+        self.call("POST", "/api/push/unsubscribe", {"endpoint": "https://wns2-par02p.notify.windows.com/w/?token=1"}, t)
         self.assertEqual(json.loads((self.data / "users/push1/push.json").read_text()), [])
         self.assertEqual(self.call("GET", "/sw.js")[0], 200)  # no token: the browser fetches these itself
         self.assertEqual(self.call("GET", "/manifest.webmanifest")[0], 200)
         self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": ep})[0], 403)
+
+    def test_push_ends_with_the_sign_in(self):
+        """A device that signs out, or loses its sign-in to a new PIN, gets no more notifications."""
+        a = self.join("push2")
+        b = self.call("POST", "/api/login", {"user": "push2", "pin": "246810"})[1]["token"]
+        self.call("POST", "/api/push/subscribe", {"endpoint": "https://fcm.googleapis.com/fcm/send/a"}, a)
+        self.call("POST", "/api/push/subscribe", {"endpoint": "https://fcm.googleapis.com/fcm/send/b"}, b)
+        script = r"""
+import json, sys, time
+sys.path.insert(0, sys.argv[1])
+import server
+sent = []
+server.send_push = lambda s: sent.append(s["endpoint"][-1]) or True
+u = server.user_state("push2"); u["seen"] = 0
+server.notify(u); time.sleep(.5)
+print(json.dumps(sent))
+"""
+        notify = lambda: json.loads(subprocess.run([sys.executable, "-c", script, str(REPO)], env=self.env, capture_output=True,
+                                                   text=True, check=True).stdout)
+        self.assertEqual(sorted(notify()), ["a", "b"])
+        self.call("POST", "/api/logout", token=b)
+        self.assertEqual(notify(), ["a"])
+        self.assertEqual(self.call("POST", "/api/pin", {"old": "246810", "new": "135790"}, a)[0], 200)  # every device signed out
+        self.assertEqual(notify(), [])
 
     def test_push_is_signed_and_sent(self):
         """A real push request against a stand-in push service, and its VAPID token checked with openssl."""
@@ -481,20 +509,22 @@ import json, sys, threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 sys.path.insert(0, sys.argv[1])
 import server
-got, codes = [], [201, 410]
+got, codes = [], [201, 410, 307]
 class H(BaseHTTPRequestHandler):
     def do_POST(self):
-        got.append(dict({k.lower(): v for k, v in self.headers.items()}, body=self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()))
-        self.send_response(codes.pop(0)); self.end_headers()
+        got.append(dict({k.lower(): v for k, v in self.headers.items()}, body=self.rfile.read(int(self.headers.get("Content-Length", 0))).decode(), path=self.path))
+        self.send_response(codes.pop(0)); self.send_header("Location", "/elsewhere"); self.end_headers()
+    do_GET = do_POST
     def log_message(self, *a): pass
 srv = HTTPServer(("127.0.0.1", 0), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 sub = {"endpoint": f"http://127.0.0.1:{srv.server_port}/p", "origin": "https://kahpoo.example"}
-print(json.dumps({"kept": [server.send_push(sub), server.send_push(sub)], "got": got, "key": server.vapid_key()}))
+print(json.dumps({"kept": [server.send_push(sub), server.send_push(sub), server.send_push(sub)], "got": got, "key": server.vapid_key()}))
 """
         out = json.loads(subprocess.run([sys.executable, "-c", script, str(REPO)], env=self.env, capture_output=True,
                                         text=True, check=True).stdout)
-        self.assertEqual(out["kept"], [True, False])  # 410 Gone: forget that device
+        self.assertEqual(out["kept"], [True, False, True])  # 410 Gone: forget that device
+        self.assertEqual([g["path"] for g in out["got"]], ["/p", "/p", "/p"])  # a redirect is not followed
         h = out["got"][0]
         self.assertEqual((h["ttl"], h["body"]), ("86400", ""))  # no payload: nothing private leaves the house
         token, k = h["authorization"][len("vapid t="):].split(", k=")
