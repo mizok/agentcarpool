@@ -14,6 +14,12 @@
   --shadow: 0 1px 2px rgb(16 24 32 / .06), 0 2px 8px rgb(16 24 32 / .04);
   --radius: 20px;
   --ease-out: cubic-bezier(.16, 1, .3, 1);
+  /* floating things have thickness: light catches the top edge, a soft shadow falls well below */
+  --raised: #eef1f4;
+  --lift-modal: inset 0 1px 0 rgb(255 255 255 / .7), 0 0 0 1px rgb(16 24 32 / .05), 0 2px 6px rgb(16 24 32 / .06), 0 28px 56px -24px rgb(16 24 32 / .5);
+  --lift-pop: inset 0 1px 0 rgb(255 255 255 / .7), 0 0 0 1px rgb(16 24 32 / .05), 0 1px 3px rgb(16 24 32 / .08), 0 18px 40px -20px rgb(16 24 32 / .45);
+  --lift-side: inset -1px 0 0 rgb(255 255 255 / .6), 1px 0 0 rgb(16 24 32 / .06), 24px 0 48px -24px rgb(16 24 32 / .45);
+  --lift-cap: inset 0 1px 0 rgb(255 255 255 / .9), inset 0 -1px 0 rgb(16 24 32 / .06), 0 0 0 1px rgb(16 24 32 / .06), 0 6px 16px -6px rgb(16 24 32 / .35);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -27,6 +33,12 @@
     --danger: #ff9b8f;
     --danger-soft: #3a1f1c;
     --shadow: 0 1px 2px rgb(0 0 0 / .4);
+    /* in the dark a lifted surface gets lighter, and its top edge catches the light */
+    --raised: #1a1f23;
+    --lift-modal: inset 0 1px 0 rgb(255 255 255 / .07), 0 0 0 1px rgb(0 0 0 / .5), 0 28px 56px -20px rgb(0 0 0 / .75);
+    --lift-pop: inset 0 1px 0 rgb(255 255 255 / .08), 0 0 0 1px rgb(0 0 0 / .5), 0 18px 40px -18px rgb(0 0 0 / .7);
+    --lift-side: inset -1px 0 0 rgb(255 255 255 / .06), 24px 0 48px -20px rgb(0 0 0 / .7);
+    --lift-cap: inset 0 1px 0 rgb(255 255 255 / .1), 0 0 0 1px rgb(0 0 0 / .45), 0 6px 16px -6px rgb(0 0 0 / .6);
   }
 }
 
@@ -164,12 +176,12 @@ header {
 .chip--quote span { font-style: italic; }
 #quoteFab { position: fixed; z-index: 20; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px;
   border: 0; border-radius: 20px; background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600;
-  box-shadow: 0 6px 20px rgb(0 0 0 / .25); cursor: pointer; transform: translateX(-50%); }
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 12px 28px -10px rgb(16 24 32 / .55); cursor: pointer; transform: translateX(-50%); }
 #quoteFab svg.i { width: 16px; height: 16px; }
 /* "to the end": floats just above the composer (or the list's bottom), bobbing gently, only while there's more below */
 .jump { position: absolute; left: 50%; bottom: calc(100% + 12px); z-index: 5; display: grid; place-items: center;
-  width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 50%;
-  background: var(--surface); color: var(--text); box-shadow: 0 4px 14px rgb(0 0 0 / .14); cursor: pointer;
+  width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--surface); color: var(--text); box-shadow: var(--lift-cap); cursor: pointer;
   transform: translateX(-50%); animation: jump-in .22s var(--arrive), bob 2.4s ease-in-out .22s infinite; }
 .jump svg.i { width: 20px; height: 20px; }
 .jump:active { background: var(--line); }
@@ -289,7 +301,8 @@ header {
 @keyframes dot { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
 
 /* ---------- enter / leave: arrivals decelerate, departures accelerate away and are shorter ---------- */
-:root { --arrive: cubic-bezier(.23, 1, .32, 1); --leave: cubic-bezier(.4, 0, 1, 1); }
+:root { --arrive: cubic-bezier(.23, 1, .32, 1); --leave: cubic-bezier(.4, 0, 1, 1);
+  --drawer: cubic-bezier(.32, .72, 0, 1); }  /* a big panel: pushed out and settling, not flung (the arrive curve front-loads too hard for ~340px) */
 @keyframes pop-in   { from { opacity: 0; transform: translateY(10px) scale(.97); filter: blur(6px); } }
 @keyframes pop-out  { to   { opacity: 0; transform: translateY(6px) scale(.98); filter: blur(3px); } }
 @keyframes fade-in  { from { opacity: 0; } }
@@ -303,8 +316,8 @@ header {
 .dlg.is-leaving::backdrop { animation: fade-out .16s var(--leave) forwards; }
 #skillMenu:not([hidden]) { transform-origin: bottom center; animation: pop-in .2s var(--arrive); }
 #skillMenu.is-leaving { animation: pop-out .12s var(--leave) forwards; }
-#past:not([hidden]) { animation: push-in .34s var(--arrive); }  /* phone: a drawer from the left */
-#pastScrim:not([hidden]) { animation: fade-in .34s var(--arrive); }
+#past:not([hidden]) { animation: push-in .42s var(--drawer); }  /* phone: a drawer from the left */
+#pastScrim:not([hidden]) { animation: fade-in .42s var(--drawer); }
 #pastScrim.is-leaving { animation: fade-out .22s var(--leave) forwards; }
 #past.is-leaving { animation: push-out .22s var(--leave) forwards; }
 #gate.is-leaving { animation: fade-out .2s var(--leave) forwards; }
@@ -379,7 +392,7 @@ header {
 .link-btn { align-self: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; cursor: pointer; }
 
 /* change PIN */
-.dlg { width: min(340px, calc(100% - 32px)); padding: 22px 20px 16px; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgb(0 0 0 / .25); }
+.dlg { width: min(340px, calc(100% - 32px)); padding: 22px 20px 16px; border: 0; border-radius: 20px; background: var(--raised); color: var(--text); box-shadow: var(--lift-modal); }
 .dlg::backdrop { background: rgb(0 0 0 / .35); }
 .dlg h2 { margin: 0 0 14px; font-size: 19px; font-weight: 600; text-align: center; }
 .dlg form { display: flex; flex-direction: column; gap: 10px; }
@@ -560,12 +573,13 @@ body.is-dropping::after {
 /* conversation list */
 #past {
   position: fixed; top: 0; bottom: 0; left: 0; z-index: 11; width: min(86vw, 360px);
-  display: flex; flex-direction: column; background: var(--bg); box-shadow: 8px 0 32px rgb(0 0 0 / .18);
+  display: flex; flex-direction: column; background: var(--raised); box-shadow: var(--lift-side);
+  touch-action: pan-y;  /* sideways is ours: dragging it away, swiping a chat */
 }
 #pastScrim { position: fixed; inset: 0; z-index: 10; background: rgb(0 0 0 / .35); }
 /* wide screens: the list stays open beside the chat */
 @media (min-width: 900px) {
-  #past { width: 300px; box-shadow: none; border-right: 1px solid var(--line); }
+  #past { width: 300px; background: var(--bg); box-shadow: none; border-right: 1px solid var(--line); }
   #past:not([hidden]), #past.is-leaving { animation: none; }
   #past header .bar-top { padding-left: 16px; }
   #pastScrim, #pastBtn, #pastBack { display: none !important; }
@@ -573,8 +587,17 @@ body.is-dropping::after {
 }
 #past .bar-top { gap: 4px; padding-left: 4px; }
 #past h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; }
-#pastBody { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+#pastBody { flex: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }  /* a scroller decides for itself: sideways stays ours here too */
 #pastList { display: flex; flex-direction: column; gap: 8px; padding: 14px; }
+/* swipe a chat left: the card slides off a red delete button that waits underneath */
+.conv-row { position: relative; }
+.conv-row .conv { position: relative; }
+.conv-del { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 18px;
+  border: 0; border-radius: 16px; background: var(--danger); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+@media (prefers-color-scheme: dark) { .conv-del { color: #2a0f0c; } }
+.conv-del svg.i { width: 18px; height: 18px; }
+.conv-row:not(.is-swiping) .conv-del { visibility: hidden; }
+.conv-row.is-swiping { clip-path: inset(-8px -8px -8px 0 round 16px); }  /* the card slides under the row's left edge; its shadow stays */
 .conv {
   display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 12px 16px; min-height: 60px;
   border: 0; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow);
@@ -625,7 +648,7 @@ body.is-dropping::after {
 #skillMenu {
   margin: 10px 12px 0; padding: 6px; max-height: 40vh; overflow-y: auto;
   background: var(--surface); border-radius: 16px;
-  box-shadow: 0 6px 24px rgb(16 24 32 / .14), 0 1px 3px rgb(16 24 32 / .08);
+  box-shadow: var(--lift-pop);
 }
 #skillMenu h3 { margin: 4px 10px 6px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .skill {

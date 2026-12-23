@@ -5,7 +5,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## What's on the screen
 
-- **Top right**, three buttons: the person icon is "Account and settings", the clock icon is "Conversations", and the last one is "New chat"
+- **Top left**, the sidebar icon is "Chats" (earlier chats are there); **top right**, the person icon is "Account and settings", and the last one is "New chat"
 - **At the bottom** is the message box. The paperclip on the left attaches files or photos; when special tools exist, a magic wand appears next to it
 - On a phone, tap Send. On a computer, Enter sends and Shift + Enter starts a new line
 - On a computer you can also drag files onto the chat, or paste a screenshot into the message box
@@ -45,9 +45,10 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 - **Sign out of this device**
 - The top of the window shows how much space they're using; "Clean up" next to it clears the files no chat uses, Kahpoo's working drafts (finished files stay, Kahpoo is told what went, "change that again" may take longer), or every chat with its files (can't be undone)
 
-## Conversations (clock icon)
+## Chats (the sidebar icon, top left)
 
-- Earlier chats are here; tap one to go back to it
+- Earlier chats are here; tap one to go back to it. Drag the panel left, or tap the dimmed area, to put it away
+- On a phone, swipe a chat left to show a red "Delete" (not the one that's open)
 - "Select" lets them tick chats to delete; ticking "Also delete the files" frees space. Deleted chats can't be recovered
 - There's a limit on saved chats; when full, delete a few before starting a new one
 
@@ -58,7 +59,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 - **Someone else on the same phone**: tap "Not you? Switch" on the sign-in screen
 - **"Lots of people are using it, taking a break"**: the AI account is nearly used up for now; it works again after the time shown
 - **Needs to sign in again, or the allowance ran out**: only the person who runs Kahpoo can fix it, and they've already been told
-- **Space is full**: delete a few chats in Conversations and tick "Also delete the files"
+- **Space is full**: delete a few chats in Chats and tick "Also delete the files"
 
 ## Only for the person who runs Kahpoo
 
@@ -67,6 +68,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## What's new
 
+- Dec 23: the Chats button moved to the top left; on a phone, swipe a chat left to delete it, and drag the panel left to put it away
 - Dec 23: "Things to remember about me" now comes first for how Kahpoo talks, but can't change how it works
 - Dec 23: (the person who runs Kahpoo) all usage now sits under "Usage" in Account and settings
 - Dec 23: "Clean up" in Account and settings clears unused files, drafts, or every chat
