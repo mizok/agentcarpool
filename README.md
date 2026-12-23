@@ -1,4 +1,4 @@
-<p align="center"><img src="icon.png" width="112" alt="kahpoo logo"></p>
+<p align="center"><img src="docs/logo.png" width="112" alt="kahpoo logo"></p>
 
 # Kahpoo
 

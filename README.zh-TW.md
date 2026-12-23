@@ -1,4 +1,4 @@
-<p align="center"><img src="icon.png" width="112" alt="kahpoo 標誌"></p>
+<p align="center"><img src="docs/logo.png" width="112" alt="kahpoo 標誌"></p>
 
 # 卡噗 Kahpoo
 
