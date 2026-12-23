@@ -239,16 +239,18 @@ def user_state(uid):
     """Runtime state for one person, creating their folders on first use."""
     with lock:
         if uid in users:
+            fence(users[uid])  # every request and every job comes through here
             return users[uid]
         d = USERS_DIR / uid
         ws = d / "workspace"
-        for p in (d / "convs", ws / "files", ws / "tmp"):
-            p.mkdir(parents=True, exist_ok=True)
+        (d / "convs").mkdir(parents=True, exist_ok=True)
+        ws.mkdir(exist_ok=True)
         cur = d / "current"
         p = conv_path(d, cur.read_text().strip()) if cur.exists() else None
         u = {"id": uid, "dir": d, "ws": ws, "files": ws / "files",
              "conv": read_conv(p) if p else new_conv(), "pending": 0, "step": "", "started": 0}
         users[uid] = u
+        fence(u)  # before the cleanup in prepare_workspace: links may have been left before a restart
         prepare_workspace(u)
         return u
 
@@ -289,7 +291,6 @@ def conv_files(c):
 def delete_convs(u, ids, with_files=False):
     """Delete conversations and the agent's session logs for them; the open one can't be deleted.
     with_files: also the files they made or were sent, unless a remaining conversation still shows them."""
-    fence(u)
     gone = set()
     for cid in ids:
         p = conv_path(u["dir"], str(cid))
@@ -410,8 +411,10 @@ def no_link(p):
 
 
 def fence(u):
-    """The workspace folders the server works in are real folders, not links out. Before and after every job,
-    and before the server touches files/ for a request."""
+    """The workspace folders the server works in are real folders, not links out. user_state runs it for every
+    request and job (and before the first cleanup after a restart); stash_generated right after each job.
+    ponytail: check, then use. While someone's own job runs, their agent could swap a link in between; that
+    needs exact timing and only reaches what the server can, so the upgrade is opening paths with O_NOFOLLOW."""
     for name in ("files", "tmp", "skills", ".claude", ".agents"):
         no_link(u["ws"] / name)
     u["files"].mkdir(exist_ok=True)
@@ -741,7 +744,6 @@ def worker():
             if skill == CREATOR:
                 prompt += "\n\n" + tr(uid, "create_note")
             images = [u["files"] / n for n in names if Path(n).suffix.lower() in IMAGE_EXT]
-            fence(u)
             before = snapshot(u["files"])
             prepare_workspace(u)
             try:
@@ -920,7 +922,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, {"token": token})
 
     def file(self, u, path, q):
-        fence(u)
         files = u["files"].resolve()  # ponytail: check-then-read; a link swapped in between would need a job running and exact timing
         f = (files / urllib.parse.unquote(path[len("/files/"):])).resolve()
         if files not in f.parents or not f.is_file():  # no ../ out of your own files/
@@ -1107,7 +1108,6 @@ class Handler(BaseHTTPRequestHandler):
         name = Path(q.get("name", ["file"])[0]).name or "file"
         if name.startswith("."):  # no "..", no hidden files
             name = "_" + name
-        fence(u)
         dest = u["files"] / name
         if dest.exists() or dest.is_symlink():
             dest = u["files"] / f"{time.strftime('%Y%m%d-%H%M%S')}_{name}"

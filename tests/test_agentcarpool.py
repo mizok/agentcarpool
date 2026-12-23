@@ -235,6 +235,33 @@ class AgentCarpoolTest(unittest.TestCase):
         r = urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{self.port}/files/page.html", headers={"X-Key": t}))
         self.assertIn("sandbox", r.headers["Content-Security-Policy"])        # agent-made pages can't read the sign-in
 
+    def test_links_left_before_a_restart(self):
+        """The cleanup when someone is first loaded after a restart must not follow links either."""
+        tok = self.join("restarted")
+        ws = self.data / "users/restarted/workspace"
+        out = self.data / "outside2"
+        out.mkdir()
+        (out / "old.txt").write_text("keep")
+        os.utime(out / "old.txt", (time.time() - 30 * 86400,) * 2)
+        shutil.rmtree(ws / "tmp")
+        os.symlink(out, ws / "tmp")
+        port = free_port()  # a fresh server on the same data: nobody is loaded yet
+        proc = subprocess.Popen([sys.executable, str(REPO / "server.py")], env={**self.env, "PORT": str(port)},
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(50):
+                try:
+                    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/me", headers={"X-Key": tok})
+                    urllib.request.urlopen(req).read()
+                    break
+                except OSError:
+                    time.sleep(0.1)
+        finally:
+            proc.terminate()
+            proc.wait()
+        self.assertTrue((out / "old.txt").exists())
+        self.assertFalse((ws / "tmp").is_symlink())
+
     def test_settings_page(self):
         boss, other = self.join("boss2"), self.join("plain2")
         subprocess.run([sys.executable, str(REPO / "server.py"), "user", "boss2", "--owner"], env=self.env, check=True, capture_output=True)
