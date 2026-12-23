@@ -266,7 +266,8 @@ To go back, remove the `AGENT=claude` line. Switching starts existing conversati
 
 ```
 server.py            the whole server and command line (Python standard library only)
-index.html           the whole web app (English or Chinese from the browser language)
+index.html           the web app's page (English or Chinese from the browser language)
+css/, js/            its styles and scripts (plain files, no build step)
 templates/           AGENTS.md per language, Codex config template
 docs/                README screenshots
 tests/               end-to-end tests

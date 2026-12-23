@@ -1,0 +1,208 @@
+// sign-in, PIN, things to remember, and people (owner)
+// Classic script, not a module: the files share one global scope and load in order (see index.html).
+
+// ---------- sign in / set PIN ----------
+const setupCode = (location.hash.match(/^#setup=([\w-]+)$/) || [])[1];
+let person = null; // who was picked on the sign-in screen {id, name}
+async function showGate(mode) {
+  const setup = mode === 'setup';
+  showEl($('gate'));
+  $('gateError').hidden = true;
+  if (!setup && !person) return choosePerson();
+  $('people').hidden = true; $('gateForm').hidden = false;
+  $('switchBtn').hidden = setup;
+  $('gateHint').textContent = setup
+    ? T('setup_hint')
+    : T('pin_for', person.name);
+  $('pin').autocomplete = setup ? 'new-password' : 'current-password';
+  $('pin').placeholder = T(setup ? 'pin_set_ph' : 'pin_ph');
+  $('pin2').hidden = !setup;
+  $('gateBtn').textContent = T(setup ? 'finish_setup' : 'enter');
+  $('pin').focus();
+}
+async function choosePerson() {
+  $('gateForm').hidden = true;
+  $('gateHint').textContent = T('who');
+  const box = $('people');
+  box.replaceChildren(); box.hidden = false;
+  try {
+    const { people } = await loading(box, () => [sk('', 'width:132px; height:142px; border-radius:20px'), sk('', 'width:132px; height:142px; border-radius:20px')],
+      fetch('/api/people').then(r => r.json()));
+    const saved = localStorage.getItem('helperUser');
+    const pick = (p, tapped) => {
+      person = p; localStorage.setItem('helperUser', p.id); showGate('login');
+      if (tapped) replay($('gateForm'), 'step-in');
+    };
+    const remembered = people.find(p => p.id === saved);
+    if (remembered || people.length === 1) return pick(remembered || people[0]);
+    if (!people.length) { $('gateHint').textContent = T('no_people'); return; }
+    const faces = ['#2e6b5a', '#b0553a', '#3d6a9e', '#7a5a9c', '#a07a1f', '#46808a'];
+    people.forEach(p => {
+      const b = el('button', 'person');
+      b.type = 'button';
+      const face = el('span', 'person__face', [...p.name.trim()][0]?.toUpperCase() || '?');
+      face.setAttribute('aria-hidden', 'true');
+      // a stable colour per account
+      face.style.setProperty('--face', faces[[...p.id].reduce((h, ch) => h * 31 + ch.charCodeAt(0) >>> 0, 7) % faces.length]);
+      b.append(face, el('span', 'person__name', p.name));
+      b.addEventListener('click', () => pick(p, true));
+      box.append(b);
+    });
+  } catch { $('gateHint').textContent = T('offline'); }
+}
+$('switchBtn').addEventListener('click', () => {
+  person = null; localStorage.removeItem('helperUser'); $('pin').value = ''; showGate('login');
+  replay($('people'), 'step-in');
+});
+function logout() {
+  KEY = '';
+  localStorage.removeItem('helperToken');
+  $('past').hidden = $('pastScrim').hidden = true;
+  showGate('login');
+}
+$('gateForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const setup = !$('pin2').hidden, pin = $('pin').value.trim();
+  const fail = msg => { $('gateError').textContent = msg; $('gateError').hidden = false; };
+  if (!/^\d{6}$/.test(pin)) return fail(T('pin_format'));
+  if (setup && pin !== $('pin2').value.trim()) return fail(T('pin_mismatch'));
+  $('gateBtn').disabled = true;
+  try {
+    const r = await fetch(setup ? '/api/setup' : '/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(setup ? { invite: setupCode, pin } : { user: person.id, pin }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (setup && r.status === 403) { history.replaceState(null, '', '/'); }
+      return fail(T(j.error) || T('failed_retry'));
+    }
+    KEY = j.token;
+    localStorage.setItem('helperToken', KEY);
+    if (j.user) localStorage.setItem('helperUser', j.user);
+    history.replaceState(null, '', '/');
+    $('pin').value = ''; $('pin2').value = '';
+    hideEl($('gate'));
+    startApp();
+  } catch { fail(T('offline')); }
+  finally { $('gateBtn').disabled = false; }
+});
+
+// ---------- change PIN ----------
+const pinFail = msg => { $('pinError').textContent = msg; $('pinError').hidden = false; };
+const size = b => b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(2)} GB`;
+$('pinBtn').addEventListener('click', () => {
+  openDlg($('accountDlg'));
+  const owner = !$('settingsBtn').hidden;  // known since sign-in: its meters get their place right away
+  const req = api('/api/me'), waits = [req];
+  $('usedLine').hidden = false;
+  $('acctWrap').hidden = !owner;
+  if (!$('usedLine').textContent) waits.push(loading($('usedLine'), () => [sk('', 'height:14px; width:9em; margin:3px auto')], req));
+  if (owner && !$('acctBox').childElementCount) waits.push(loading($('acctBox'), skRows(2, 38), req));
+  Promise.all(waits).then(([j]) => {
+    $('usedLine').textContent = j.quota_mb ? T('used_of', size(j.used || 0), j.quota_mb) : T('used', size(j.used || 0));
+    $('usedLine').hidden = false;
+    $('acctWrap').hidden = !j.account;
+    if (j.account) renderAccount(j.account, j.gate);
+  }).catch(() => { if (!$('usedLine').textContent) $('usedLine').hidden = true; });
+});
+$('accountClose').addEventListener('click', () => closeDlg($('accountDlg')));
+// a tap on the dimmed backdrop closes the menu (not the forms, so no typing is lost)
+$('accountDlg').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDlg(e.currentTarget);
+});
+$('pwBtn').addEventListener('click', () => {
+  closeDlg($('accountDlg'));
+  ['pinOld', 'pinNew', 'pinNew2'].forEach(id => { $(id).value = ''; });
+  $('pinError').hidden = true;
+  openDlg($('pwDlg'));
+});
+$('pinCancel').addEventListener('click', () => closeDlg($('pwDlg')));
+$('logoutBtn').addEventListener('click', async () => {
+  if (!confirm(T('logout_confirm'))) return;
+  try { await api('/api/logout', { method: 'POST' }); } catch {}
+  localStorage.removeItem('helperToken');
+  location.reload(); // reload so nothing from this chat stays on screen
+});
+$('pinForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const old = $('pinOld').value.trim(), nw = $('pinNew').value.trim();
+  if (!/^\d{6}$/.test(old)) return pinFail(T('pin_old_6'));
+  if (!/^\d{6}$/.test(nw)) return pinFail(T('pin_new_6'));
+  if (nw !== $('pinNew2').value.trim()) return pinFail(T('pin_new_mismatch'));
+  $('pinSave').disabled = true;
+  try {
+    const r = await fetch('/api/pin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Key': KEY },
+      body: JSON.stringify({ old, new: nw }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return pinFail(T(j.error) || T('failed_retry'));
+    KEY = j.token;
+    localStorage.setItem('helperToken', KEY);
+    closeDlg($('pwDlg'));
+    alert(T('pin_changed'));
+  } catch { pinFail(T('offline')); }
+  finally { $('pinSave').disabled = false; }
+});
+
+// ---------- things to remember about me ----------
+let promptLimit = 4000;
+const promptFail = msg => { $('promptError').textContent = msg || ''; $('promptError').hidden = !msg; };
+const promptCount = () => {
+  const n = $('promptText').value.length;
+  $('promptCount').textContent = T('prompt_count', n, promptLimit);
+  $('promptCount').classList.toggle('is-over', n > promptLimit);
+};
+$('promptText').addEventListener('input', promptCount);
+// ---------- people (owner only) ----------
+async function loadMembers() {
+  const list = $('memberList');
+  try {
+    const get = api('/api/admin/people');
+    const { me, people } = await (list.childElementCount ? get : loading(list, skRows(3, 58), get));
+    list.replaceChildren(...people.map(p => {
+      const row = el('div', 'member'), text = el('div', 'member__text'), name = el('span', 'member__name', p.name);
+      if (p.owner) name.append(el('span', 'member__badge', T('owner_badge')));
+      text.append(name, el('span', 'member__meta', `${p.id} · ${p.joined ? T('devices_n', p.devices) : T('not_joined')}`));
+      const acts = el('div', 'member__actions');
+      const rename = el('button', 'tool', T('rename'));
+      rename.type = 'button';
+      rename.addEventListener('click', async () => {
+        const n = (prompt(T('rename_prompt', p.name), p.name) || '').trim();
+        if (!n || n === p.name) return;
+        try { await post('/api/admin/rename', { id: p.id, name: n }); loadMembers(); } catch { alert(T('failed_retry')); }
+      });
+      acts.append(rename);
+      if (p.id !== me) { // re-inviting yourself would sign you out of this very page
+        const again = el('button', 'tool', T('reinvite'));
+        again.type = 'button';
+        again.addEventListener('click', () => { if (confirm(T('reinvite_confirm', p.name))) invite(p.id, p.name, false); });
+        acts.append(again);
+      }
+      row.append(text, acts);
+      return row;
+    }));
+  } catch { list.replaceChildren(el('p', 'field-hint', T('load_failed'))); }
+}
+const post = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+async function invite(id, name, isNew) {
+  const fail = msg => { $('addError').textContent = msg; $('addError').hidden = false; };
+  $('addError').hidden = true;
+  try {
+    const { link } = await post('/api/admin/invite', { id, name, new: isNew, lang: LANG });
+    $('inviteFor').textContent = T('invite_for', name);
+    $('inviteLink').value = link;
+    $('membersMain').hidden = true; $('inviteBox').hidden = false;
+    replay($('inviteBox'), 'step-in');
+    $('inviteCopy').focus();
+    return true;
+  } catch (e) {
+    const err = e.body && e.body.error;
+    if (isNew) fail(T(err === 'bad_id' || err === 'taken' ? err : 'failed_retry'));
+    else alert(T('failed_retry'));
+    return false;
+  }
+}
+$('lbClose').addEventListener('click', () => closeDlg($('lightbox')));

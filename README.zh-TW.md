@@ -268,7 +268,8 @@ AGENT=claude python3 server.py check-sandbox   # 要全部 PASS
 
 ```
 server.py            整個伺服器和指令列工具（只用 Python 標準函式庫）
-index.html           整個網頁介面（依瀏覽器語言切換中英文）
+index.html           網頁介面的頁面（依瀏覽器語言切換中英文）
+css/、js/            它的樣式和程式（一般檔案，不需要建置）
 templates/           各語言的 AGENTS.md、Codex 設定範本
 docs/                README 截圖
 tests/               端對端測試

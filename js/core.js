@@ -1,0 +1,139 @@
+// enter/leave motion, dialogs, loading placeholders, api(), and small helpers
+// Classic script, not a module: the files share one global scope and load in order (see index.html).
+
+// ---------- enter / leave ----------
+// Entering is plain CSS (an animation on the shown state). Leaving adds .is-leaving and hides when its
+// animation ends; with reduced motion there is no animation, so it hides at once. Showing again mid-leave
+// cancels the leave instead of hiding a thing someone just asked for.
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function leave(node, done) {
+  if (node.classList.contains('is-leaving')) return;
+  node.classList.add('is-leaving');
+  const stop = () => { clearTimeout(t); node.removeEventListener('animationend', onEnd); node.classList.remove('is-leaving'); node.cancelLeave = null; };
+  const finish = () => { stop(); done(); };
+  const onEnd = e => { if (e.target === node) finish(); };
+  const t = setTimeout(finish, reducedMotion.matches ? 0 : 400);
+  node.addEventListener('animationend', onEnd);
+  node.cancelLeave = stop;
+}
+const showEl = n => { n.cancelLeave?.(); n.hidden = false; };
+const hideEl = n => { if (!n.hidden) leave(n, () => { n.hidden = true; }); };
+// Any open dialog holds one history entry, so the phone's back gesture closes it instead of leaving the app.
+// One dialog handing over to the next (account menu → change PIN) keeps that entry: the close lands after the open.
+const openDlg = d => {
+  d.cancelLeave?.();
+  if (!d.open) { d.showModal(); d.focus({ preventScroll: true }); }
+  if (history.state?.view !== 'dlg') history.pushState({ view: 'dlg' }, '');
+};
+const closeDlg = d => {
+  if (d.open) leave(d, () => {
+    d.close();
+    if (!document.querySelector('dialog.dlg[open]') && history.state?.view === 'dlg') history.back();
+  });
+};
+addEventListener('popstate', () => {
+  if (history.state?.view !== 'dlg') document.querySelectorAll('dialog.dlg[open]').forEach(closeDlg);
+});
+const replay = (n, cls) => { n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); };
+document.querySelectorAll('dialog.dlg').forEach(d => d.addEventListener('cancel', e => { e.preventDefault(); closeDlg(d); })); // Esc
+const log = $('log'), thread = $('thread'), busy = $('busy'), input = $('input'),
+      fileInput = $('fileInput'), sendBtn = $('sendBtn'), status = $('status'), notice = $('notice');
+let last = -1, epoch = null, booted = false, fails = 0, picked = [];
+let skills = [], skill = null, menuItems = [], menuIndex = 0;
+
+const icon = id => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
+
+// A load that takes a moment shows placeholders in box: not before 120 ms (a quick one never flashes),
+// and once shown, for at least 380 ms (no strobe). What was in box waits hidden, and comes back if it fails.
+async function loading(box, rows, task) {
+  let shown = 0, group;
+  const t = setTimeout(() => {
+    group = el('div', 'sk-group'); group.setAttribute('aria-hidden', 'true');
+    group.append(...rows());
+    box.append(group); box.classList.add('is-loading'); box.setAttribute('aria-busy', 'true');
+    shown = performance.now();
+  }, 120);
+  try { return await task; }
+  finally {
+    clearTimeout(t);
+    if (shown) {
+      await new Promise(r => setTimeout(r, 380 - (performance.now() - shown)));
+      group.remove(); box.classList.remove('is-loading'); box.removeAttribute('aria-busy');
+      replay(box, 'sk-in');
+    }
+  }
+}
+const sk = (cls, css) => { const d = el('div', 'sk ' + (cls || '')); if (css) d.style.cssText = css; return d; };
+const skRows = (n, h) => () => Array.from({ length: n }, (_, i) => sk('', `height:${h}px; opacity:${1 - i * .18}`));
+const chatSk = () => [sk('sk-bubble me'), sk('sk-bubble bot'), sk('sk-bubble me', 'width:38%')];
+
+async function api(url, opts = {}) {
+  const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), 'X-Key': KEY } });
+  if (r.status === 403) logout();
+  if (!r.ok) {
+    const e = new Error(r.status);
+    e.body = await r.json().catch(() => ({}));
+    throw e;
+  }
+  return r.json();
+}
+
+function fileUrl(name) {
+  return '/files/' + name.split('/').map(encodeURIComponent).join('/') + '?k=' + encodeURIComponent(KEY);
+}
+
+function when(ts) {
+  const d = new Date(ts * 1000), now = new Date();
+  const t = d.toLocaleTimeString(LANG, { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return t;
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return T('yesterday') + ' ' + t;
+  return d.toLocaleDateString(LANG, { month: 'numeric', day: 'numeric' }) + ' ' + t;
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text; // textContent: never parsed as HTML
+  return e;
+}
+
+// shows the thumbnail at once, then swaps in the original when it has loaded
+function openLightbox(url, name) {
+  const img = new Image();
+  img.id = 'lbImg'; img.src = url + '&thumb=1'; img.alt = name;
+  ($('lbImg') || {}).remove?.();
+  $('lightbox').prepend(img);
+  const full = new Image();
+  full.onload = () => { if (img.alt === name) img.src = url; };
+  full.src = url;
+  lbShown = { name, full };
+  endMark();
+  $('lbOpen').href = url;
+  $('lightbox').setAttribute('aria-label', name);
+  openDlg($('lightbox'));
+}
+
+function attachment(name) {
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
+    const a = el('a', 'photo');
+    a.href = fileUrl(name); a.target = '_blank'; a.setAttribute('aria-label', T('open_photo', name));
+    const img = new Image(); img.src = a.href + '&thumb=1'; img.alt = ''; img.loading = 'lazy'; // thumbnails in the chat; the original opens on tap
+    if (!img.complete) { a.classList.add('sk'); img.onload = img.onerror = () => a.classList.remove('sk'); }
+    a.append(img);
+    a.addEventListener('click', e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+      e.preventDefault();
+      openLightbox(a.href, name);
+    });
+    return a;
+  }
+  const a = el('a', 'file');
+  a.href = fileUrl(name); a.target = '_blank';
+  a.innerHTML = `<span class="file__icon">${icon('i-file')}</span>`;
+  const txt = el('span', 'file__text');
+  txt.append(el('span', 'file__name', name.split('/').pop()), el('span', 'file__meta', (ext ? ext.toUpperCase() + ' · ' : '') + T('tap_open')));
+  a.append(txt);
+  return a;
+}

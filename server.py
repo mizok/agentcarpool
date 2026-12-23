@@ -820,6 +820,18 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/icon.png", "/apple-touch-icon.png", "/favicon.ico"):  # not secret; iOS and link previews fetch it without a token
             f = "icon.png" if path == "/favicon.ico" else path[1:]
             return self.send(200, (ROOT / f).read_bytes(), "image/png", (("Cache-Control", "public, max-age=86400"),))
+        m = re.fullmatch(r"/(css|js)/([\w-]+\.(css|js))", path)
+        if m and (ROOT / m[1] / m[2]).is_file():  # the page's own code: not secret
+            f = ROOT / m[1] / m[2]
+            etag = f'"{f.stat().st_mtime_ns:x}"'
+            cache = [("ETag", etag), ("Cache-Control", "no-cache")]  # revalidate, so an update reaches phones at once
+            if self.headers.get("If-None-Match") == etag:
+                self.send_response(304)
+                for k, v in cache:
+                    self.send_header(k, v)
+                return self.end_headers()
+            ctype = "text/css; charset=utf-8" if m[3] == "css" else "text/javascript; charset=utf-8"
+            return self.send(200, f.read_bytes(), ctype, cache)
         if path == "/":  # the page holds no data; everything behind it needs a signed-in device
             # link previews (LINE, iMessage…) read these tags without running any script, and want an absolute image URL
             host = self.headers.get("Host", "localhost")
