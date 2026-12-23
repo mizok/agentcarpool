@@ -294,11 +294,17 @@ header {
 .sk { position: relative; overflow: hidden; background: var(--line); border-radius: 12px; }
 .sk::after {
   content: ''; position: absolute; inset: 0; transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .5), transparent);
-  animation: sweep 1.4s linear infinite;
+  background: linear-gradient(100deg, transparent 15%, rgb(255 255 255 / .9) 50%, transparent 85%);
+  animation: sweep 1.6s linear infinite;   /* a pass, then a breath before the next */
 }
-@media (prefers-color-scheme: dark) { .sk::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / .07), transparent); } }
-@keyframes sweep { to { transform: translateX(100%); } }
+@media (prefers-color-scheme: dark) { .sk::after { background: linear-gradient(100deg, transparent 15%, rgb(255 255 255 / .16) 50%, transparent 85%); } }
+@keyframes sweep { 60%, 100% { transform: translateX(100%); } }
+/* placeholders -> content (see reveal()): the box glides to its new size, the old picture leaves fast, the new one rises in */
+::view-transition-group(*.sk-box) { animation-duration: .32s; animation-timing-function: var(--arrive); }
+::view-transition-old(*.sk-box) { animation: fade-out .14s var(--leave) both; }
+::view-transition-new(*.sk-box) { animation: vt-rise .32s var(--arrive) both; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }  /* the rest of the page stays put */
+@keyframes vt-rise { from { opacity: 0; transform: translateY(8px); } }
 .sk-group { display: flex; flex-direction: column; gap: 8px; }
 .is-loading > :not(.sk-group) { display: none !important; }   /* what was there before waits out of sight */
 .sk-in { animation: fade-in .24s var(--arrive); }

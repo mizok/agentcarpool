@@ -58,10 +58,31 @@ async function loading(box, rows, task) {
     clearTimeout(t);
     if (shown) {
       await new Promise(r => setTimeout(r, 380 - (performance.now() - shown)));
-      group.remove(); box.classList.remove('is-loading'); box.removeAttribute('aria-busy');
-      replay(box, 'sk-in');
+      await reveal(box, () => { group.remove(); box.classList.remove('is-loading'); box.removeAttribute('aria-busy'); });
     }
   }
+}
+
+// The placeholders give way to the real content in a view transition: the box glides to its new height while
+// the placeholders fade out and the content rises in. Only this handover runs in a transition, never the load
+// itself (a transition freezes the screen until its update is done). Boxes finishing together share one.
+let revealing = null, vtSeq = 0;
+function reveal(box, unload) {
+  if (!document.startViewTransition || reducedMotion.matches) { unload(); replay(box, 'sk-in'); return Promise.resolve(); }
+  return new Promise(done => {
+    if (!revealing) {
+      const batch = revealing = [];
+      // the old picture is taken first; then the callback swaps, lets the caller draw (it resumes on `done`),
+      // and the new picture is taken a moment later, content included
+      const vt = document.startViewTransition(() => { revealing = null; batch.forEach(f => f()); return new Promise(r => setTimeout(r)); });
+      vt.finished.finally(() => batch.boxes.forEach(b => { b.style.viewTransitionName = ''; b.style.viewTransitionClass = ''; }));
+      batch.boxes = [];
+    }
+    box.style.viewTransitionName = 'sk-' + ++vtSeq;
+    box.style.viewTransitionClass = 'sk-box';
+    revealing.boxes.push(box);
+    revealing.push(() => { unload(); done(); });
+  });
 }
 const sk = (cls, css) => { const d = el('div', 'sk ' + (cls || '')); if (css) d.style.cssText = css; return d; };
 const skRows = (n, h) => () => Array.from({ length: n }, (_, i) => sk('', `height:${h}px; opacity:${1 - i * .18}`));
