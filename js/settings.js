@@ -126,7 +126,7 @@ function startApp() {
   }).catch(() => {});
   loadSkills();
   resyncPush();
-  loading(thread, chatSk, poll()).then(scrollToLatest);  // again once the placeholders have gone: heights are real now
+  loading(thread, chatSk, poll());
   if (wide.matches) openPast(false, true);
 }
 

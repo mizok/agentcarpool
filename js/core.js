@@ -17,6 +17,18 @@ function leave(node, done) {
   node.cancelLeave = stop;
 }
 const showEl = n => { n.cancelLeave?.(); n.hidden = false; };
+// A floating "to the end" button for a scrolling box, shown only while there's more below.
+function jumpButton(box, content, btn) {
+  const update = () => {
+    const more = box.scrollHeight - box.scrollTop - box.clientHeight > 80;
+    if (more) { if (btn.hidden || btn.classList.contains('is-leaving')) showEl(btn); }
+    else if (!btn.hidden) hideEl(btn);
+  };
+  box.addEventListener('scroll', update, { passive: true });
+  const ro = new ResizeObserver(update);
+  ro.observe(box); ro.observe(content);
+  btn.addEventListener('click', () => box.scrollTo({ top: box.scrollHeight, behavior: reducedMotion.matches ? 'auto' : 'smooth' }));
+}
 const hideEl = n => { if (!n.hidden) leave(n, () => { n.hidden = true; }); };
 // Any open dialog holds one history entry, so the phone's back gesture closes it instead of leaving the app.
 // One dialog handing over to the next (account menu → change PIN) keeps that entry: the close lands after the open.

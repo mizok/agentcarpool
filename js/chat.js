@@ -215,21 +215,8 @@ function build(m, ctx, fresh) {
 }
 
 const mainCtx = { lastTs: 0 };
-// Land on the start of the latest reply, with a little of what was asked above it: replies here are read, and a
-// long one read from its last line means scrolling back up to find where it began. When the reply fits, the
-// browser's clamp makes this the bottom. Anything else (their own message, still working) goes to the bottom.
-function placeLatest() {
-  const rows = [...thread.querySelectorAll('.row:not(#busy)')], lastRow = rows.pop();
-  if (!lastRow || !lastRow.classList.contains('bot') || !busy.hidden) { log.scrollTop = log.scrollHeight; return; }
-  const top = lastRow.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop;
-  log.scrollTop = top - 56;
-}
-// Content can still grow just after landing (a picture arriving late): keep the place for a moment, until they
-// touch the conversation themselves.
-let landed = 0;
-function scrollToLatest() { placeLatest(); landed = performance.now(); }
-new ResizeObserver(() => { if (performance.now() - landed < 1500) placeLatest(); }).observe(thread);
-['pointerdown', 'wheel', 'keydown'].forEach(t => log.addEventListener(t, () => { landed = 0; }, { passive: true }));
+// No scrolling on its own: a conversation opens at its start, and the floating button takes them to the end.
+jumpButton(log, thread, $('logJump'));
 
 function render(m) {
   build(m, mainCtx, booted).forEach(n => thread.insertBefore(n, busy));
@@ -263,11 +250,11 @@ async function poll() {
       thread.querySelectorAll('.row:not(#busy), .divider').forEach(n => n.remove());
       last = -1; mainCtx.lastTs = 0; booted = false;
       replay(thread, 'swap-in');
+      log.scrollTop = 0;  // another conversation: from its start
       return poll();
     }
     epoch = j.epoch;
     if ('trouble' in j) showTrouble(j.trouble);
-    const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 160, before = last;
     // a poll and the post-send fetch can return the same batch: skip ids already drawn
     for (const m of j.messages) { if (m.id <= last) continue; render(m); last = m.id; }
     // quick replies only make sense under the latest reply
@@ -287,10 +274,6 @@ async function poll() {
       busyStart = Date.now() - j.progress.elapsed * 1000; // the server's clock; the page only ticks between polls
       showElapsed();
       $('busyStep').textContent = j.progress.step || T('step_default');
-    }
-    if (!booted || ((j.messages.length || changed) && nearBottom)) {
-      if (!booted || j.messages.some(m => m.id > before && m.role === 'bot')) scrollToLatest();
-      else log.scrollTop = log.scrollHeight;  // their own message, or the working row: the bottom
     }
     booted = true;
   } catch (e) {

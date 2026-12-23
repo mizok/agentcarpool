@@ -33,6 +33,7 @@
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M11 6h10M11 12h10M11 18h10M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></symbol>
@@ -279,6 +280,7 @@
   <div id="pastBody">
     <div id="pastList" class="wrap"></div>
   </div>
+  <button class="jump" id="pastJump" type="button" hidden data-i18n-aria="to_bottom"><svg class="i"><use href="#i-down"/></svg></button>
   <div id="delFoot" hidden>
     <button id="delBtn" type="button" disabled data-i18n="delete"></button>
     <p data-i18n="delete_note"></p>
@@ -288,6 +290,7 @@
 <button id="quoteFab" type="button" hidden><svg class="i"><use href="#i-quote"/></svg><span data-i18n="quote"></span></button>
 
 <footer>
+  <button class="jump" id="logJump" type="button" hidden data-i18n-aria="to_bottom"><svg class="i"><use href="#i-down"/></svg></button>
   <div class="wrap">
     <div id="notice" role="alert" hidden></div>
     <div id="skillMenu" hidden><h3 id="skillMenuTitle" data-i18n="skills"></h3><div role="listbox" id="skillList" aria-labelledby="skillMenuTitle"></div></div>

@@ -70,7 +70,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 - Dec 23: "Things to remember about me" now comes first for how Kahpoo talks, but can't change how it works
 - Dec 23: (the person who runs Kahpoo) all usage now sits under "Usage" in Account and settings
 - Dec 23: "Clean up" in Account and settings clears unused files, drafts, or every chat
-- Dec 23: opening a chat lands on the start of the newest reply, not its end
+- Dec 23: a chat opens at its start and doesn't scroll by itself; when there's more below, a down arrow at the bottom takes you to the end (the chat list has one too)
 - Dec 23: give Kahpoo a nickname and picture ("Assistant settings" in Account and settings)
 - Dec 23: share photos and files to LINE or another app in one tap (the share icon on an enlarged photo or next to a file)
 - Dec 23: the top edge of the iPhone home-screen app is no longer blurry (delete the icon and add it to the Home Screen again to get it)

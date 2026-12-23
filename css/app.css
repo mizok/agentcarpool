@@ -166,6 +166,19 @@ header {
   border: 0; border-radius: 20px; background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600;
   box-shadow: 0 6px 20px rgb(0 0 0 / .25); cursor: pointer; transform: translateX(-50%); }
 #quoteFab svg.i { width: 16px; height: 16px; }
+/* "to the end": floats just above the composer (or the list's bottom), bobbing gently, only while there's more below */
+.jump { position: absolute; left: 50%; bottom: calc(100% + 12px); z-index: 5; display: grid; place-items: center;
+  width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 50%;
+  background: var(--surface); color: var(--text); box-shadow: 0 4px 14px rgb(0 0 0 / .14); cursor: pointer;
+  transform: translateX(-50%); animation: jump-in .22s var(--arrive), bob 2.4s ease-in-out .22s infinite; }
+.jump svg.i { width: 20px; height: 20px; }
+.jump:active { background: var(--line); }
+.jump.is-leaving { animation: jump-out .14s var(--leave) forwards; }
+#pastJump { bottom: calc(16px + env(safe-area-inset-bottom)); }
+#past:has(#delFoot:not([hidden])) #pastJump { display: none; }
+@keyframes bob { 50% { transform: translate(-50%, 3px); } }
+@keyframes jump-in { from { opacity: 0; transform: translate(-50%, 8px) scale(.9); } }
+@keyframes jump-out { to { opacity: 0; transform: translate(-50%, 8px) scale(.9); } }
 /* a form the helper sent (```form block): asks several things at once */
 .form-card { display: flex; flex-direction: column; gap: 14px; width: min(100%, 420px); margin-top: 8px; padding: 16px;
   border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 18px; background: var(--surface); }
@@ -639,7 +652,7 @@ button.attach { border: 0; background: none; padding: 0; font: inherit; }
 button.attach[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-ink); }
 
 /* ---------- composer ---------- */
-footer { flex: none; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+footer { position: relative; flex: none; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 #notice {
   margin: 10px 12px 0; padding: 10px 14px; border-radius: 14px;
   background: var(--danger-soft); color: var(--danger); font-size: 14px; line-height: 1.5;

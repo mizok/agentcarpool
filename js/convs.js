@@ -107,7 +107,7 @@ async function openConv(c) {
       await poll();
     })());
     refreshPast();
-    scrollToLatest();
+    log.scrollTop = 0;  // from its start; the floating button goes to the end
   } catch (e) {
     tell(T(e.message === '409' ? 'busy_switch' : 'failed_retry'));
   }
@@ -143,3 +143,4 @@ $('pastBack').addEventListener('click', () => {
   if (selecting) setSelecting(false);
   else closePast();
 });
+jumpButton($('pastBody'), $('pastList'), $('pastJump'));  // the list's own "to the end" button
