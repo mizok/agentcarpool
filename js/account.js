@@ -121,7 +121,7 @@ $('pwBtn').addEventListener('click', () => {
 });
 $('pinCancel').addEventListener('click', () => closeDlg($('pwDlg')));
 $('logoutBtn').addEventListener('click', async () => {
-  if (!confirm(T('logout_confirm'))) return;
+  if (!await ask(T('logout_confirm'), { ok: T('logout'), danger: true })) return;
   try { await pushOff(); } catch {} // the next person on this device shouldn't get this person's notifications
   try { await api('/api/logout', { method: 'POST' }); } catch {}
   localStorage.removeItem('helperToken');
@@ -144,7 +144,7 @@ $('pinForm').addEventListener('submit', async e => {
     KEY = j.token;
     localStorage.setItem('helperToken', KEY);
     closeDlg($('pwDlg'));
-    alert(T('pin_changed'));
+    tell(T('pin_changed'));
   } catch { pinFail(T('offline')); }
   finally { $('pinSave').disabled = false; }
 });
@@ -172,15 +172,15 @@ async function loadMembers() {
       const rename = el('button', 'tool', T('rename'));
       rename.type = 'button';
       rename.addEventListener('click', async () => {
-        const n = (prompt(T('rename_prompt', p.name), p.name) || '').trim();
+        const n = ((await ask(T('rename_prompt', p.name), { input: p.name, ok: T('save') })) || '').trim();
         if (!n || n === p.name) return;
-        try { await post('/api/admin/rename', { id: p.id, name: n }); loadMembers(); } catch { alert(T('failed_retry')); }
+        try { await post('/api/admin/rename', { id: p.id, name: n }); loadMembers(); } catch { tell(T('failed_retry')); }
       });
       acts.append(rename);
       if (p.id !== me) { // re-inviting yourself would sign you out of this very page
         const again = el('button', 'tool', T('reinvite'));
         again.type = 'button';
-        again.addEventListener('click', () => { if (confirm(T('reinvite_confirm', p.name))) invite(p.id, p.name, false); });
+        again.addEventListener('click', async () => { if (await ask(T('reinvite_confirm', p.name), { ok: T('reinvite'), danger: true })) invite(p.id, p.name, false); });
         acts.append(again);
       }
       row.append(text, acts);
@@ -203,7 +203,7 @@ async function invite(id, name, isNew) {
   } catch (e) {
     const err = e.body && e.body.error;
     if (isNew) fail(T(err === 'bad_id' || err === 'taken' ? err : 'failed_retry'));
-    else alert(T('failed_retry'));
+    else tell(T('failed_retry'));
     return false;
   }
 }
@@ -306,14 +306,21 @@ $('botBtn').addEventListener('click', () => {
   $('botImg').src = avatarUrl(botAvatar);
   openDlg($('botDlg'));
 });
+// the picture: a tap on it offers a new photo, or the original back (only when it isn't already)
+$('botFace').addEventListener('click', () => {
+  $('botReset').hidden = botPick === 'reset' || (!botPick && !botAvatar);
+  openDlg($('faceDlg'));
+});
+$('faceCancel').addEventListener('click', () => closeDlg($('faceDlg')));
 $('botFile').addEventListener('change', async () => {
   const f = $('botFile').files[0];
   $('botFile').value = '';
   if (!f) return;
+  closeDlg($('faceDlg'));
   try { botPick = await squareJpeg(f); $('botImg').src = URL.createObjectURL(botPick); botFail(''); }
   catch { botFail(T('bot_bad_img')); }
 });
-$('botReset').addEventListener('click', () => { botPick = 'reset'; $('botImg').src = '/icon.png'; });
+$('botReset').addEventListener('click', () => { botPick = 'reset'; $('botImg').src = '/icon.png'; botFail(''); closeDlg($('faceDlg')); });
 $('botCancel').addEventListener('click', () => closeDlg($('botDlg')));
 $('botForm').addEventListener('submit', async e => {
   e.preventDefault();

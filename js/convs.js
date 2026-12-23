@@ -92,7 +92,7 @@ $('delOk').addEventListener('click', async () => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids: [...picked2], files: $('delFiles').checked }),
     });
-  } catch { alert(T('delete_failed')); }
+  } catch { tell(T('delete_failed')); }
   $('delOk').disabled = false;
   closeDlg($('delDlg'));
   openPast();
@@ -109,7 +109,7 @@ async function openConv(c) {
     refreshPast();
     log.scrollTop = log.scrollHeight;
   } catch (e) {
-    alert(T(e.message === '409' ? 'busy_switch' : 'failed_retry'));
+    tell(T(e.message === '409' ? 'busy_switch' : 'failed_retry'));
   }
 }
 

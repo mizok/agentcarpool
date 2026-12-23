@@ -34,6 +34,33 @@ const closeDlg = d => {
 addEventListener('popstate', () => {
   if (history.state?.view !== 'dlg') document.querySelectorAll('dialog.dlg[open]').forEach(closeDlg);
 });
+// Our own alert / confirm / prompt, in the page's look: tell(text) · ask(text, {ok, danger}) · ask(text, {input: value}).
+// The answer comes the moment a button is pressed (so what follows still counts as that tap, e.g. a share sheet);
+// Esc or the back gesture answers "cancel". A newer question cancels one left unanswered.
+let askAnswer = null;
+function ask(text, { ok = T('ok'), danger = false, input = null, alert = false } = {}) {
+  askAnswer?.(input == null ? false : null);
+  const d = $('askDlg'), inp = $('askInput');
+  $('askText').textContent = text; $('askLabel').textContent = text;
+  inp.hidden = input == null; inp.value = input ?? '';
+  $('askNo').hidden = alert;
+  $('askYes').textContent = ok;
+  $('askYes').classList.toggle('is-danger', danger);
+  openDlg(d);
+  (input == null ? $('askYes') : inp).focus();
+  return new Promise(res => {
+    askAnswer = v => { askAnswer = null; res(v); };
+    d.cancelValue = input == null ? false : null;
+  });
+}
+const tell = text => ask(text, { alert: true });
+$('askForm').addEventListener('submit', e => {
+  e.preventDefault();
+  askAnswer?.($('askInput').hidden ? true : $('askInput').value);
+  closeDlg($('askDlg'));
+});
+$('askNo').addEventListener('click', () => { askAnswer?.($('askDlg').cancelValue); closeDlg($('askDlg')); });
+$('askDlg').addEventListener('close', () => askAnswer?.($('askDlg').cancelValue));
 const replay = (n, cls) => { n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); };
 document.querySelectorAll('dialog.dlg').forEach(d => d.addEventListener('cancel', e => { e.preventDefault(); closeDlg(d); })); // Esc
 const log = $('log'), thread = $('thread'), busy = $('busy'), input = $('input'),
@@ -131,12 +158,13 @@ function shareBlob(name) {
 }
 async function shareFile(name) {
   let f;
-  try { f = await shareBlob(name); } catch { return alert(T('share_failed')); }
-  if (!navigator.canShare({ files: [f] })) return alert(T('share_type'));
+  try { f = await shareBlob(name); } catch { return tell(T('share_failed')); }
+  if (!navigator.canShare({ files: [f] })) return tell(T('share_type'));
   try { await navigator.share({ files: [f] }); }
   catch (e) {  // AbortError: they closed the sheet
-    if (e.name === 'NotAllowedError') alert(T('share_again'));  // the download outlasted the tap; it's ready now
-    else if (e.name !== 'AbortError') alert(T('share_failed'));
+    // the download outlasted the tap: the dialog's button is a fresh one, which the share sheet accepts
+    if (e.name === 'NotAllowedError') { if (await ask(T('share_again'), { ok: T('share') })) navigator.share({ files: [f] }).catch(() => {}); }
+    else if (e.name !== 'AbortError') tell(T('share_failed'));
   }
 }
 

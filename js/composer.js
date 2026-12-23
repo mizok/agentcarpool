@@ -149,10 +149,10 @@ function closeMenu() {
 }
 
 async function deleteSkill(s) {
-  if (!confirm(T('skill_delete_confirm', s.title))) return;
+  if (!await ask(T('skill_delete_confirm', s.title), { ok: T('delete'), danger: true })) return;
   try {
     await api('/api/skills/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: s.name }) });
-  } catch { return alert(T('delete_failed')); }
+  } catch { return tell(T('delete_failed')); }
   if (skill && skill.name === s.name) { skill = null; showPicked(); }
   loadSkills();
 }
@@ -235,11 +235,11 @@ $('form').addEventListener('submit', async e => {
 });
 
 $('newBtn').addEventListener('click', async () => {
-  if (!confirm(T('new_confirm'))) return;
+  if (!await ask(T('new_confirm'), { ok: T('new_topic') })) return;
   try { await api('/api/new', { method: 'POST' }); await poll(); refreshPast(); }
   catch (e) {
     if (e.body && e.body.error === 'full') {
-      alert(T('full_alert'));
+      await tell(T('full_alert'));
       return openPast(true);
     }
     showNotice(T(e.message === '409' ? 'busy_new' : 'new_failed'));

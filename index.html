@@ -139,17 +139,26 @@
   </form>
 </dialog>
 
+<dialog tabindex="-1" id="askDlg" class="dlg" aria-labelledby="askText">
+  <form id="askForm">
+    <p id="askText"></p>
+    <label for="askInput" class="sr-only" id="askLabel"></label>
+    <input id="askInput" hidden autocomplete="off" enterkeyhint="done">
+    <div class="dlg-actions">
+      <button id="askNo" type="button" data-i18n="cancel"></button>
+      <button id="askYes" type="submit"></button>
+    </div>
+  </form>
+</dialog>
+
 <dialog tabindex="-1" id="botDlg" class="dlg" aria-labelledby="botTitle">
   <h2 id="botTitle" data-i18n="bot_title"></h2>
   <p class="dlg-sub" data-i18n="bot_sub"></p>
   <form id="botForm">
-    <div class="bot-face">
-      <div class="avatar"><img id="botImg" src="/icon.png" alt=""></div>
-      <div class="bot-face__acts">
-        <label class="tool bot-pick"><svg class="i"><use href="#i-image"/></svg><span data-i18n="bot_pick"></span><input id="botFile" type="file" accept="image/*" class="sr-only"></label>
-        <button id="botReset" class="tool" type="button" data-i18n="bot_reset"></button>
-      </div>
-    </div>
+    <button id="botFace" class="bot-face" type="button" data-i18n-aria="bot_face">
+      <span class="avatar"><img id="botImg" src="/icon.png" alt=""></span>
+      <span class="bot-face__badge" aria-hidden="true"><svg class="i"><use href="#i-pen"/></svg></span>
+    </button>
     <label for="botName" data-i18n="bot_name"></label>
     <input id="botName" maxlength="12" autocomplete="off" enterkeyhint="done">
     <p id="botError" role="alert" hidden></p>
@@ -158,6 +167,15 @@
       <button id="botSave" type="submit" data-i18n="save"></button>
     </div>
   </form>
+</dialog>
+
+<dialog tabindex="-1" id="faceDlg" class="dlg" aria-labelledby="faceTitle">
+  <h2 id="faceTitle" data-i18n="bot_face"></h2>
+  <div class="dlg-menu">
+    <label class="dlg-row" id="botPick"><span data-i18n="bot_pick"></span><svg class="i"><use href="#i-image"/></svg><input id="botFile" type="file" accept="image/*" class="sr-only"></label>
+    <button id="botReset" class="dlg-row" type="button"><span data-i18n="bot_reset"></span></button>
+  </div>
+  <div class="dlg-actions"><button id="faceCancel" type="button" data-i18n="cancel"></button></div>
 </dialog>
 
 <dialog tabindex="-1" id="settingsDlg" class="dlg" aria-labelledby="settingsTitle">
