@@ -13,6 +13,7 @@ their own conversations, files and agent workspace. Python standard library only
 """
 import argparse
 import base64
+import ctypes
 import hashlib
 import hmac
 import json
@@ -142,6 +143,8 @@ TEXT = {
         "files_note": "[Files just sent: {}]",
         "deleted_note": "[Note from Kahpoo, not from them: since your last turn in this chat these files you made or left were deleted (cleaned up to free space): {}. They're gone; if you need one, rebuild it from the finished files or get it again, and don't treat its absence as an error.]",
         "and_more": " and {} more",
+        "restored": "Put back the earlier version of {} (from {}). The one it replaced is still in its version history.",
+        "restored_note": "[Note from Kahpoo, not from them: since your last turn in this chat they put back an earlier version of these files: {}. Read them again before changing them; what you remember of them is out of date.]",
         "skill": "Please use the {} skill for the following request.",
         "sent_files": "(sent files)",
         "empty": "(empty)",
@@ -177,6 +180,8 @@ TEXT = {
         "files_note": "[剛傳來的檔案：{}]",
         "deleted_note": "[卡噗系統說明，不是對方說的：自從你上次在這段對話做事以後，你做的或留下的這些檔案已經被刪除（清理空間）：{}。它們已經不在了；需要的話從成品重做或重新取得，不要把找不到當成出錯。]",
         "and_more": "，另外還有 {} 個",
+        "restored": "已經把 {} 換回 {} 的版本。被換掉的那版也還在「版本紀錄」裡。",
+        "restored_note": "[卡噗系統說明，不是對方說的：自從你上次在這段對話做事以後，對方把這些檔案換回了之前的版本：{}。要改之前請重新讀一次，你記得的內容已經不是現在的樣子。]",
         "skill": "請使用 {} 這個 skill 來完成以下需求。",
         "sent_files": "（傳了檔案）",
         "empty": "（沒有內容）",
@@ -306,13 +311,116 @@ def save(u):
 
 
 def add(u, role, text, files=(), skill=None):
+    staged = {n: stage_version(u, u["files"] / n) for n in files}  # outside the lock: hashing a big file takes a while
     with lock:
+        vers = {n: keep_version(u, *s) for n, s in staged.items() if s}
         msgs = u["conv"]["messages"]
         m = {"id": len(msgs), "role": role, "text": text, "files": list(files), "ts": int(time.time())}
+        if vers:  # which content each file had, so this message keeps showing it after the agent changes the file
+            m["vers"] = vers
         if skill:
             m["skill"] = skill
         msgs.append(m)
         save(u)
+        if vers:
+            gc_versions(u)
+
+
+# ---------- file versions ----------
+# Each message records the content (SHA-256) of every file it shows, and that content is kept in
+# users/<id>/versions/<sha256>, outside the workspace, where the agent can't write. A chat's messages are the
+# version list: the same name shown with a new content is a new version. No index of its own to keep in step.
+
+VER_KEEP = 5  # versions of one file in one chat, the current one included
+_clonefile = getattr(ctypes.CDLL(None), "clonefile", None)  # macOS only
+_hashes = {}  # path -> (size, mtime_ns, sha256), so the quota doesn't hash an unchanged file again
+
+
+def sha256_of(f):
+    d = hashlib.sha256()
+    with open(f, "rb") as fh:
+        for b in iter(lambda: fh.read(1 << 20), b""):
+            d.update(b)
+    return d.hexdigest()
+
+
+def file_hash(f):
+    st = f.stat()
+    got = _hashes.get(str(f))
+    if not got or got[:2] != (st.st_size, st.st_mtime_ns):
+        got = _hashes[str(f)] = (st.st_size, st.st_mtime_ns, sha256_of(f))
+    return got[2]
+
+
+def clone(src, dst):
+    """APFS copy-on-write: instant, and no extra space until one of the two changes. Elsewhere a plain copy.
+    Either way a new file, never a link: the agent rewriting its file in place can't reach the copy."""
+    if not (_clonefile and _clonefile(os.fsencode(src), os.fsencode(dst), 1) == 0):  # 1: CLONE_NOFOLLOW
+        shutil.copyfile(src, dst, follow_symlinks=False)
+
+
+def stage_version(u, f):
+    """A copy of the file as it is now, hashed; keep_version files it under its hash. None for a link or a folder."""
+    if f.is_symlink() or not f.is_file() or u["files"].resolve() not in f.resolve().parents:
+        return None
+    d = u["dir"] / "versions"
+    d.mkdir(exist_ok=True)
+    tmp = d / f".new-{secrets.token_hex(8)}"  # hashed after copying: the copy is what's kept, whatever the file does next
+    try:
+        clone(f, tmp)
+        if tmp.is_symlink() or not tmp.is_file():
+            raise OSError("not a file")
+        return tmp, sha256_of(tmp)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        return None
+
+
+def keep_version(u, tmp, h):  # under the lock, with the message that names it, so gc_versions never sees it unnamed
+    dst = u["dir"] / "versions" / h
+    if dst.exists():
+        tmp.unlink()
+    else:
+        os.replace(tmp, dst)
+    return h
+
+
+def all_convs(u):
+    return [u["conv"]] + [read_conv(p) for p in (u["dir"] / "convs").glob("*.json") if p.stem != u["conv"]["id"]]
+
+
+def version_rows(c, name):
+    """This file's versions in one chat, oldest first: each message that showed it with a different content."""
+    rows = []
+    for m in c.get("messages", []):
+        h = (m.get("vers") or {}).get(name)
+        if h and (not rows or rows[-1]["v"] != h):
+            rows.append({"v": h, "ts": m["ts"]})
+    return rows
+
+
+def gc_versions(u, keep=VER_KEEP):
+    """Keep each file's last `keep` versions in each chat (a content another chat still keeps stays); drop the rest,
+    and copies a crash left half made. Messages that showed a dropped version say it was cleared. Returns bytes freed."""
+    d = u["dir"] / "versions"
+    if not d.is_dir():
+        return 0
+    with lock:
+        need = set()
+        for c in all_convs(u):
+            for name in {n for m in c.get("messages", []) for n in m.get("vers") or {}}:
+                need |= {r["v"] for r in version_rows(c, name)[-keep:]}
+        freed = 0
+        for b in d.iterdir():
+            try:
+                st = b.lstat()
+                if b.name in need or (b.name.startswith(".") and st.st_mtime > time.time() - 3600):  # one being copied
+                    continue
+                remove_file(b)
+                freed += st.st_size
+            except OSError:
+                pass
+    return freed
 
 
 def conv_count(u):
@@ -351,6 +459,7 @@ def delete_convs(u, ids, with_files=False):
         else:  # no chat shows it now: orphan_days from today
             marks[str(f.relative_to(root))] = int(time.time())
     write_json(u["dir"] / "orphans.json", marks)
+    gc_versions(u)
     return n
 
 
@@ -395,9 +504,10 @@ def clean_files(u, now_please=False, at_once=False):
 
 
 def clean_up(u, what):
-    """The one-tap clean-up, with no job running. files: what no conversation shows; drafts: all scratch work;
+    """The one-tap clean-up, with no job running. files: what no conversation shows; drafts: all scratch work; versions:
+    every file's earlier versions;
     all: every conversation with its files, then both, leaving one blank chat. Returns the bytes freed."""
-    size = lambda: sum(f.lstat().st_size for d in (u["files"], u["ws"] / "tmp") for f in d.rglob("*") if not f.is_dir())
+    size = lambda: sum(f.lstat().st_size for d in (u["files"], u["ws"] / "tmp", u["dir"] / "versions") for f in d.rglob("*") if not f.is_dir())
     before = size()
     if what == "all":
         if u["conv"]["messages"]:
@@ -408,6 +518,8 @@ def clean_up(u, what):
         clean_files(u, at_once=True)
     if what in ("drafts", "all"):
         clean_tmp(u, at_once=True)
+    if what == "versions":  # earlier versions only: every file stays as it is now
+        gc_versions(u, keep=1)
     return max(0, before - size())
 
 
@@ -435,7 +547,18 @@ def log_deleted(u, paths, why):
 
 
 def used_bytes(u):
-    return sum(f.stat().st_size for f in u["files"].rglob("*") if f.is_file())
+    """Their files plus the earlier versions kept for them. A kept copy whose content is still the file itself costs
+    nothing on APFS (a clone shares its blocks until one changes), so it isn't counted twice.
+    ponytail: on a disk without clones (not APFS) that copy is a real one this leaves out."""
+    files = [f for f in u["files"].rglob("*") if f.is_file()]
+    n = sum(f.stat().st_size for f in files)
+    d = u["dir"] / "versions"
+    kept = {b.name: b.lstat().st_size for b in d.iterdir()} if d.is_dir() else {}
+    if kept:
+        sizes = set(kept.values())  # only a file of the same size can be the same content
+        now = {file_hash(f) for f in files if not f.is_symlink() and f.stat().st_size in sizes}
+        n += sum(size for h, size in kept.items() if h not in now)
+    return n
 
 
 def space_full(u):
@@ -1040,13 +1163,16 @@ def worker():
             if told:
                 more = len(untold) - len(told)
                 prompt = tr(uid, "deleted_note").format(", ".join(d["path"] for d in told) + (tr(uid, "and_more").format(more) if more > 0 else "")) + "\n\n" + prompt
+            back = [d for d in u["conv"].get("restored") or [] if not d.get("told")]
+            if back:
+                prompt = tr(uid, "restored_note").format(", ".join(sorted({d["path"] for d in back}))) + "\n\n" + prompt
             before, scratch = snapshot(u["files"]), drafts(u)
             try:
                 u["turn_ok"] = False
                 reply = run_agent(u, prompt, images)
-                if u["turn_ok"] and told:  # only once the agent has had the turn (a failed one heard nothing)
+                if u["turn_ok"] and (told or back):  # only once the agent has had the turn (a failed one heard nothing)
                     with lock:
-                        for d in told:
+                        for d in told + back:
                             d["told"] = True
                         save(u)
             finally:
@@ -1191,12 +1317,22 @@ class Handler(BaseHTTPRequestHandler):
                     u["seen"] = time.time()
                     u["seen_by"] = device_kind(self.headers.get("User-Agent", ""))  # only for the log line saying why no push went out
             progress = {"elapsed": int(time.time() - u["started"]), "step": u["step"]} if busy and u["started"] else None
+            vd = u["dir"] / "versions"
+            new = [dict(m, gone=gone) if (gone := [n for n, h in (m.get("vers") or {}).items() if not (vd / h).exists()]) else m
+                   for m in new]  # a version the clean-up or the limit dropped: the page says so instead of showing another
             body = {"messages": new, "epoch": conv["id"], "busy": busy, "progress": progress}
             if load_cfg()[u["id"]].get("owner"):  # what stops everyone: the host's to fix
                 if trouble.get("until") and trouble["until"] < time.time():
                     set_trouble(None)  # the quota window has reset
                 body["trouble"] = dict(trouble, agent=AGENT) if trouble else None
             return self.send(200, body)
+        if path == "/api/versions":  # one file's versions in the open chat, newest first
+            name, vd = q.get("name", [""])[0], u["dir"] / "versions"
+            with lock:
+                rows = version_rows(u["conv"], name)[-VER_KEEP:]
+            out = [dict(r, size=(vd / r["v"]).stat().st_size if (vd / r["v"]).is_file() else None, current=i == len(rows) - 1)
+                   for i, r in enumerate(rows)]
+            return self.send(200, {"versions": out[::-1]})
         if path == "/api/push/key":
             return self.send(200, {"key": vapid_key()})
         if path == "/api/conversations":
@@ -1273,10 +1409,16 @@ class Handler(BaseHTTPRequestHandler):
     def file(self, u, path, q):
         files = u["files"].resolve()  # ponytail: check-then-read; a link swapped in between would need a job running and exact timing
         f = (files / urllib.parse.unquote(path[len("/files/"):])).resolve()
-        if files not in f.parents or not f.is_file():  # no ../ out of your own files/
-            return self.send(404, {"error": "not_found"})
         name = f.name
-        if q.get("thumb") and f.suffix.lower() in IMAGE_EXT:
+        v = q.get("v", [""])[0]
+        if v:  # the version a message showed, kept by its content; the name only labels it
+            f = u["dir"] / "versions" / v
+            if not re.fullmatch(r"[0-9a-f]{64}", v) or f.is_symlink() or not f.is_file():
+                return self.send(410, {"error": "version_gone"})
+        elif files not in f.parents or not f.is_file():  # no ../ out of your own files/
+            return self.send(404, {"error": "not_found"})
+        ext = Path(name).suffix.lower()
+        if q.get("thumb") and ext in IMAGE_EXT:
             f = thumb(f)
         st = f.stat()
         etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
@@ -1286,10 +1428,10 @@ class Handler(BaseHTTPRequestHandler):
             for k, v in cache:
                 self.send_header(k, v)
             return self.end_headers()
-        ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+        ctype = mimetypes.guess_type(f.name if f.parent == THUMBS else name)[0] or "application/octet-stream"
         disp = "inline; filename*=UTF-8''" + urllib.parse.quote(name)
         safe = [("X-Content-Type-Options", "nosniff")]
-        if f.suffix.lower() in (".html", ".htm", ".xhtml", ".svg", ".xml"):
+        if ext in (".html", ".htm", ".xhtml", ".svg", ".xml"):
             # a page the agent made may run scripts, but in a sealed-off origin: it can't read this site's sign-in
             safe.append(("Content-Security-Policy", "sandbox allow-scripts allow-forms allow-popups allow-modals"))
         self.send(200, f.read_bytes(), ctype, [("Content-Disposition", disp), *safe, *cache])
@@ -1458,7 +1600,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         if path == "/api/clean":
             what = self.body().get("what")
-            if what not in ("files", "drafts", "all"):
+            if what not in ("files", "drafts", "versions", "all"):
                 return self.send(400, {"error": "bad_request"})
             with lock:
                 if u["pending"]:
@@ -1466,6 +1608,28 @@ class Handler(BaseHTTPRequestHandler):
                 freed = clean_up(u, what)
             log(f"[{u['id']}] cleaned up ({what}): {freed} bytes")
             return self.send(200, {"ok": True, "freed": freed})
+        if path == "/api/versions/restore":  # put an earlier version back; the one it replaces stays a version too
+            b = self.body()
+            name, v = str(b.get("name", "")), str(b.get("v", ""))
+            with lock:
+                if u["pending"]:
+                    return self.send(409, {"error": "busy"})  # the agent may be writing that file right now
+                row = next((r for r in version_rows(u["conv"], name) if r["v"] == v), None)
+                src, root = u["dir"] / "versions" / v, u["files"].resolve()
+                dest = u["files"] / name
+                if not row or root not in dest.resolve().parents:
+                    return self.send(404, {"error": "not_found"})
+                if src.is_symlink() or not src.is_file():
+                    return self.send(410, {"error": "version_gone"})
+                tmp = dest.with_name(f".restore-{secrets.token_hex(8)}")
+                dest.parent.mkdir(parents=True, exist_ok=True)  # its folder may have been cleaned up since
+                clone(src, tmp)
+                os.replace(tmp, dest)  # a new file in its place: a link at that name is replaced, never followed
+                u["conv"]["restored"] = (u["conv"].get("restored") or []) + [{"path": "files/" + name, "ts": row["ts"]}]
+                when = time.strftime("%m/%d %H:%M", time.localtime(row["ts"]))
+                add(u, "bot", tr(u["id"], "restored").format(name, when), [name])
+            log(f"[{u['id']}] restored a version")
+            return self.send(200, {"ok": True})
         if path == "/api/conversations/delete":
             b = self.body()
             ids = b.get("ids") if isinstance(b.get("ids"), list) else []

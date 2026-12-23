@@ -160,10 +160,25 @@ function build(m, ctx, fresh) {
     b.append(document.createTextNode((q ? text.slice(q[0].length) : text).trim()));
     row.append(b);
   }
-  const files = (m.files || []).filter(n => !pics.has(n));
+  const files = (m.files || []).filter(n => !pics.has(n)), vers = m.vers || {}, gone = new Set(m.gone || []);
+  // a file this chat has shown with more than one content gets a way to its earlier versions
+  const hist = files.filter(n => {
+    if (!vers[n]) return false;
+    const r = ctx.vers[n] ||= { v: null, n: 0 };
+    if (r.v !== vers[n]) { r.v = vers[n]; r.n++; }
+    return r.n > 1;
+  });
   if (files.length) {
     const box = el('div', 'attachments');
-    files.forEach(n => box.append(attachment(n)));
+    files.forEach(n => box.append(attachment(n, vers[n], gone.has(n))));
+    hist.forEach(n => {
+      const b = el('button', 'ver-btn');
+      b.type = 'button';
+      b.innerHTML = icon('i-history');
+      b.append(el('span', null, hist.length > 1 ? T('versions_of', n.split('/').pop()) : T('versions')));
+      b.addEventListener('click', () => openVersions(n));
+      box.append(b);
+    });
     row.append(box);
   }
   if (pics.size) {  // the sample pictures: hidden while they are options, shown as ordinary pictures once those go
@@ -214,7 +229,46 @@ function build(m, ctx, fresh) {
   return nodes;
 }
 
-const mainCtx = { lastTs: 0 };
+const mainCtx = { lastTs: 0, vers: {} };
+
+// ---------- a file's versions: see, open or put back an earlier one ----------
+async function openVersions(name) {
+  $('verName').textContent = name.split('/').pop();
+  const list = $('verList');
+  list.replaceChildren(el('li', 'ver sk'), el('li', 'ver sk'));
+  openDlg($('verDlg'));
+  let vs;
+  try { vs = (await api('/api/versions?name=' + encodeURIComponent(name))).versions; }
+  catch { closeDlg($('verDlg')); return tell(T('failed_retry')); }
+  list.replaceChildren(...vs.map(r => verRow(name, r)));
+}
+function verRow(name, r) {
+  const li = el('li', 'ver' + (r.current ? ' is-current' : '')), url = fileUrl(name, r.v);
+  const pic = /\.(jpe?g|png|gif|webp)$/i.test(name) && r.size != null;
+  const look = el(pic ? 'a' : 'span', 'ver__look');
+  if (pic) {
+    look.href = url; look.target = '_blank'; look.setAttribute('aria-label', T('open_photo', name));
+    const i = new Image(); i.src = url + '&thumb=1'; i.alt = ''; i.loading = 'lazy'; look.append(i);
+    look.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); openLightbox(url, name); });
+  } else look.innerHTML = icon(r.size == null ? 'i-history' : 'i-file');
+  const txt = el('span', 'ver__text');
+  txt.append(el('b', null, when(r.ts)), el('small', null, r.size == null ? T('ver_gone') : size(r.size) + (r.current ? ' · ' + T('ver_current') : '')));
+  li.append(look, txt);
+  if (r.size == null) return li;
+  if (!pic) { const o = el('a', 'ghost ver__act', T('ver_open')); o.href = url; o.target = '_blank'; li.append(o); }
+  if (!r.current) {
+    const b = el('button', 'ver__act', T('ver_restore'));
+    b.type = 'button';
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await post('/api/versions/restore', { name, v: r.v }); closeDlg($('verDlg')); await poll(); }
+      catch (e) { tell(T(e.message === '409' ? 'busy_restore' : e.message === '410' ? 'ver_gone' : 'failed_retry')); b.disabled = false; }
+    });
+    li.append(b);
+  }
+  return li;
+}
+$('verClose').addEventListener('click', () => closeDlg($('verDlg')));
 // No scrolling on its own: a conversation opens at its start, and the floating button takes them to the end.
 jumpButton(log, thread, $('logJump'));
 
@@ -248,7 +302,7 @@ async function poll() {
     if (epoch !== null && j.epoch !== epoch) { // switched conversation (maybe on another device): redraw everything
       epoch = j.epoch;
       thread.querySelectorAll('.row:not(#busy), .divider').forEach(n => n.remove());
-      last = -1; mainCtx.lastTs = 0; booted = false;
+      last = -1; mainCtx.lastTs = 0; mainCtx.vers = {}; booted = false;
       replay(thread, 'swap-in');
       log.scrollTop = 0;  // another conversation: from its start
       return poll();

@@ -138,8 +138,9 @@ async function api(url, opts = {}) {
   return r.json();
 }
 
-function fileUrl(name) {
-  return '/files/' + name.split('/').map(encodeURIComponent).join('/') + '?k=' + encodeURIComponent(KEY);
+// v: the version a message showed (its content's hash); without it, the file as it is now
+function fileUrl(name, v) {
+  return '/files/' + name.split('/').map(encodeURIComponent).join('/') + '?k=' + encodeURIComponent(KEY) + (v ? '&v=' + v : '');
 }
 
 function when(ts) {
@@ -163,17 +164,17 @@ const CAN_SHARE = !!(navigator.canShare && navigator.canShare({ files: [new File
 // Only the photo viewer keeps one, fetched when it opens so the tap shares at once; everything else fetches
 // afresh, since the agent often rewrites a file under the same name.
 const shareFiles = new Map();
-function shareBlob(name, fresh = true) {
-  if (fresh) shareFiles.delete(name);
-  if (!shareFiles.has(name)) shareFiles.set(name, fetch(fileUrl(name), { cache: 'no-store' })
+function shareBlob(name, fresh = true, url = fileUrl(name)) {
+  if (fresh) shareFiles.delete(url);
+  if (!shareFiles.has(url)) shareFiles.set(url, fetch(url, { cache: 'no-store' })
     .then(r => r.ok ? r.blob() : Promise.reject(new Error(r.status)))
     .then(b => new File([b], name.split('/').pop(), { type: b.type }))
-    .catch(e => { shareFiles.delete(name); throw e; }));
-  return shareFiles.get(name);
+    .catch(e => { shareFiles.delete(url); throw e; }));
+  return shareFiles.get(url);
 }
-async function shareFile(name, prefetched = false) {
+async function shareFile(name, prefetched = false, url = fileUrl(name)) {
   let f;
-  try { f = await shareBlob(name, !prefetched); } catch { return tell(T('share_failed')); }
+  try { f = await shareBlob(name, !prefetched, url); } catch { return tell(T('share_failed')); }
   if (!navigator.canShare({ files: [f] })) return tell(T('share_type'));
   try { await navigator.share({ files: [f] }); }
   catch (e) {  // AbortError: they closed the sheet
@@ -192,20 +193,28 @@ function openLightbox(url, name) {
   const full = new Image();
   full.onload = () => { if (img.alt === name) img.src = url; };
   full.src = url;
-  lbShown = { name, full };
+  lbShown = { name, full, url };
   endMark();
   $('lbOpen').href = url;
   $('lbShare').hidden = !CAN_SHARE;
-  if (CAN_SHARE) shareBlob(name).catch(() => {});  // ready before the tap, and fresh each time it opens
+  if (CAN_SHARE) shareBlob(name, true, url).catch(() => {});  // ready before the tap, and fresh each time it opens
   $('lightbox').setAttribute('aria-label', name);
   openDlg($('lightbox'));
 }
 
-function attachment(name) {
+function attachment(name, v, gone) {
   const ext = (name.split('.').pop() || '').toLowerCase();
+  if (gone) {  // that version was cleared: say so, never show another version in its place
+    const d = el('div', 'file is-gone');
+    d.innerHTML = `<span class="file__icon">${icon('i-history')}</span>`;
+    const txt = el('span', 'file__text');
+    txt.append(el('span', 'file__name', name.split('/').pop()), el('span', 'file__meta', T('ver_gone')));
+    d.append(txt);
+    return d;
+  }
   if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
     const a = el('a', 'photo');
-    a.href = fileUrl(name); a.target = '_blank'; a.setAttribute('aria-label', T('open_photo', name));
+    a.href = fileUrl(name, v); a.target = '_blank'; a.setAttribute('aria-label', T('open_photo', name));
     const img = new Image(); img.src = a.href + '&thumb=1'; img.alt = ''; img.loading = 'lazy'; // thumbnails in the chat; the original opens on tap
     if (!img.complete) { a.classList.add('sk'); img.onload = img.onerror = () => a.classList.remove('sk'); }
     a.append(img);
@@ -217,7 +226,7 @@ function attachment(name) {
     return a;
   }
   const a = el('a', 'file');
-  a.href = fileUrl(name); a.target = '_blank';
+  a.href = fileUrl(name, v); a.target = '_blank';
   a.innerHTML = `<span class="file__icon">${icon('i-file')}</span>`;
   const txt = el('span', 'file__text');
   txt.append(el('span', 'file__name', name.split('/').pop()), el('span', 'file__meta', (ext ? ext.toUpperCase() + ' · ' : '') + T('tap_open')));
@@ -226,7 +235,7 @@ function attachment(name) {
   const row = el('div', 'file-row'), sh = el('button', 'file__share');
   sh.type = 'button'; sh.innerHTML = icon('i-share');
   sh.setAttribute('aria-label', T('share_file', name.split('/').pop())); sh.title = T('share');
-  sh.addEventListener('click', () => shareFile(name));
+  sh.addEventListener('click', () => shareFile(name, false, a.href));
   row.append(a, sh);
   return row;
 }

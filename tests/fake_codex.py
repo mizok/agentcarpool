@@ -3,12 +3,13 @@
 
 Prompt keywords trigger side effects: MAKEFILE writes a result and some hidden scratch work, MAKEDRAFT leaves
 a draft in tmp/, ECHOALL replies with the whole prompt (not just its last line),
-MAKEIMG drops an image where the real image tool would, MAKESKILL saves a private skill,
+MAKEIMG drops an image where the real image tool would, WRITE:name=text (over)writes files/name, MAKESKILL saves a private skill,
 FAILLOGIN / FAILQUOTA fail the way an expired sign-in or a used-up allowance does.
 Every call is appended to $FAKE_CODEX_LOG with the HOME and skills the agent saw.
 """
 import json
 import os
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -40,6 +41,8 @@ if "MAKEFILE" in prompt:
     Path("files/made.txt").write_text("result")
     Path("files/.scratch").mkdir(exist_ok=True)
     Path("files/.scratch/layer.png").write_text("scratch")
+for name, text in re.findall(r"WRITE:(\S+?)=(\S+)", prompt):
+    Path("files", name).write_text(text)
 if "MAKEDRAFT" in prompt:
     Path("tmp/poster").mkdir(parents=True, exist_ok=True)
     Path("tmp/poster/layer.png").write_text("layer")

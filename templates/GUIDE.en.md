@@ -27,6 +27,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 - Tap a photo to enlarge it; "Open original" is there too, and the share icon sends it to LINE or another app
 - To change part of a photo: enlarge it, tap "Mark what to change", draw around the spot, tap "Done", and Kahpoo knows where to work
+- No harm in a change you don't like: a photo or file Kahpoo changed has "Versions" under it, where you can see earlier ones and tap "Use this one" to go back (the current one stays too). Each file keeps its last 5 versions in a chat, and earlier replies keep showing the version they had
 
 ## Special tools (remembered ways of doing things)
 
@@ -44,7 +45,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
   - Each phone and computer turns it on separately
 - **Change PIN**: afterwards, other phones and computers need the new PIN to sign in
 - **Sign out of this device**
-- The top of the window shows how much space they're using; "Clean up" next to it clears the files no chat uses, Kahpoo's working drafts (finished files stay, Kahpoo is told what went, "change that again" may take longer), or every chat with its files (can't be undone)
+- The top of the window shows how much space they're using; "Clean up" next to it clears the files no chat uses, Kahpoo's working drafts (finished files stay, Kahpoo is told what went, "change that again" may take longer), earlier versions (every file stays as it is now), or every chat with its files (can't be undone)
 
 ## Chats (the sidebar icon, top left)
 
@@ -69,8 +70,8 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## What's new
 
+- Dec 23: files Kahpoo changes keep their earlier versions; "Versions" under the file takes you back to one, and earlier replies keep showing the version they had
 - Dec 23: text buttons like "Clean up" are easier to read in dark mode; changing the theme colour quickly no longer jumps back to an earlier one
-- Dec 23: fixed: a notification now arrives even when Kahpoo replies within seconds of leaving the screen
 - Dec 23: adding Kahpoo to the Home Screen gives the icon the current theme colour (one already there: delete it and add it again)
 - Dec 23: "Theme colour" moved to its own window; "Tell me when a reply is ready" only shows in the Home Screen app
 - Dec 23: a new logo; pick a "Theme colour" in Account and settings for the buttons and your own chat bubbles (an icon already on the Home Screen keeps the old look: delete it and add it again)
@@ -79,7 +80,6 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 - Dec 23: (the person who runs Kahpoo) all usage now sits under "Usage" in Account and settings
 - Dec 23: "Clean up" in Account and settings clears unused files, drafts, or every chat
 - Dec 23: give Kahpoo a nickname and picture ("Assistant settings" in Account and settings)
-- Dec 23: a notification when a reply is ready (turn it on in Account and settings)
 - Dec 23: renamed to Kahpoo; grey placeholders while loading so the screen jumps less
 - Dec 22: quote part of a reply, or your own message
 - Dec 22: Kahpoo can offer a short form, buttons you can tick several of, or sample pictures to pick from

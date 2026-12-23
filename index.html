@@ -170,6 +170,7 @@ try { const t = localStorage.getItem('kahpooTheme'); if (t && t !== 'slate') { d
       <legend class="sr-only" data-i18n="clean"></legend>
       <label class="clean-opt"><input type="radio" name="cleanWhat" value="files" checked><span><b data-i18n="clean_files"></b><small data-i18n="clean_files_sub"></small></span></label>
       <label class="clean-opt"><input type="radio" name="cleanWhat" value="drafts"><span><b data-i18n="clean_drafts"></b><small data-i18n="clean_drafts_sub"></small></span></label>
+      <label class="clean-opt"><input type="radio" name="cleanWhat" value="versions"><span><b data-i18n="clean_versions"></b><small data-i18n="clean_versions_sub"></small></span></label>
       <label class="clean-opt clean-opt--danger"><input type="radio" name="cleanWhat" value="all"><span><b data-i18n="clean_all"></b><small data-i18n="clean_all_sub"></small></span></label>
     </fieldset>
     <p id="cleanError" role="alert" hidden></p>
@@ -218,6 +219,14 @@ try { const t = localStorage.getItem('kahpooTheme'); if (t && t !== 'slate') { d
     <p id="settingsMsg" role="status" hidden></p>
     <button id="settingsSave" class="btn-primary" type="submit" form="settingsForm" data-i18n="save"></button>
   </div>
+</dialog>
+
+<dialog tabindex="-1" id="verDlg" class="dlg" aria-labelledby="verTitle">
+  <button id="verClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
+  <h2 id="verTitle" data-i18n="versions"></h2>
+  <p class="dlg-sub" id="verName"></p>
+  <ul class="vers" id="verList"></ul>
+  <p class="dlg-hint" data-i18n="ver_hint"></p>
 </dialog>
 
 <dialog tabindex="-1" id="themeDlg" class="dlg" aria-labelledby="themeTitle">
