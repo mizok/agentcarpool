@@ -67,6 +67,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## What's new
 
+- Dec 23: the top edge of the iPhone home-screen app is no longer blurry (delete the icon and add it to the Home Screen again to get it)
 - Dec 23: a notification when a reply is ready (turn it on in Account and settings)
 - Dec 23: when something goes wrong Kahpoo says why, e.g. when the allowance comes back
 - Dec 23: renamed to Kahpoo; grey placeholders while loading so the screen jumps less
