@@ -499,8 +499,9 @@ header {
 .set-num input[type=checkbox] + span, .set-num input[type=checkbox]:only-child { margin-right: 2.6em; }
 .set-row.is-bad { border-color: var(--danger); }
 .set-num input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); }
-#acctWrap { margin-bottom: 14px; }
-#acctWrap h3 { margin: 0 4px 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+#usageDlg { width: min(440px, calc(100% - 32px)); max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; }
+#usageDlg h3 { margin: 18px 4px 8px; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+#usageMsg { margin: 12px 4px 0; color: var(--danger); font-size: 14px; }
 .acct { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface); font-size: 14px; }
 .acct__row { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .acct__row span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }

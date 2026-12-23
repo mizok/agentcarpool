@@ -41,6 +41,10 @@ function renderSettings(j) {
       form.append(row);
     }
   }
+}
+// usage (owner): the account's windows and who used how much, all in one place
+function renderUsage(j) {
+  renderAccount(j.account, j.gate);
   const ub = $('usageBox');
   if (!j.usage.length) return ub.replaceChildren(el('p', 'acct__empty', T('usage_empty')));
   const t = el('table', 'usage'), hr = el('tr');
@@ -49,6 +53,16 @@ function renderSettings(j) {
   j.usage.forEach(p => { const tr = el('tr'); [p.name, p.requests, p.images, p.minutes].forEach(x => tr.append(el('td', '', String(x)))); t.append(tr); });
   ub.replaceChildren(t);
 }
+$('usageBtn').addEventListener('click', async () => {
+  $('usageMsg').hidden = true;
+  openDlg($('usageDlg'));
+  const get = api('/api/admin/usage');
+  try {
+    if ($('acctBox').childElementCount) renderUsage(await get);
+    else { const [j] = await Promise.all([get, loading($('acctBox'), skRows(2, 38), get), loading($('usageBox'), skRows(3, 36), get)]); renderUsage(j); }
+  } catch { $('usageMsg').textContent = T('load_failed'); $('usageMsg').hidden = false; }
+});
+$('usageClose').addEventListener('click', () => closeDlg($('usageDlg')));
 const settingsMsg = (key, cls) => { const m = $('settingsMsg'); m.textContent = key ? T(key) : ''; m.className = cls || ''; m.hidden = !key; };
 $('settingsBtn').addEventListener('click', async () => {
   settingsMsg('');
@@ -107,7 +121,7 @@ function startApp() {
   api('/api/me').then(j => {
     $('hi').textContent = T('hi', j.name);
     $('accountTitle').textContent = T('account_of', j.name);
-    $('membersBtn').hidden = $('settingsBtn').hidden = !j.owner;
+    $('usageBtn').hidden = $('membersBtn').hidden = $('settingsBtn').hidden = !j.owner;
     applyBot(j.bot);
   }).catch(() => {});
   loadSkills();

@@ -96,12 +96,12 @@
   <button id="accountClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
   <h2 id="accountTitle" data-i18n="my_account"></h2>
   <div class="used-row"><p class="dlg-sub" id="usedLine" hidden></p><button id="cleanBtn" class="link-btn" type="button" data-i18n="clean"></button></div>
-  <div id="acctWrap" hidden><h3 data-i18n="acct_now"></h3><div class="acct" id="acctBox"></div></div>
   <div class="dlg-menu">
     <button id="botBtn" class="dlg-row" type="button"><span data-i18n="bot_title"></span><svg class="i"><use href="#i-chevron"/></svg></button>
     <button id="notifyBtn" class="dlg-row" type="button"><span data-i18n="notify"></span><span class="dlg-state" id="notifyState"></span></button>
     <p class="dlg-hint" id="notifyHint" hidden></p>
     <button id="pwBtn" class="dlg-row" type="button"><span data-i18n="change_pin"></span><svg class="i"><use href="#i-chevron"/></svg></button>
+    <button id="usageBtn" class="dlg-row" type="button" hidden><span data-i18n="usage_title"></span><svg class="i"><use href="#i-chevron"/></svg></button>
     <button id="membersBtn" class="dlg-row" type="button" hidden><span data-i18n="members"></span><svg class="i"><use href="#i-chevron"/></svg></button>
     <button id="settingsBtn" class="dlg-row" type="button" hidden><span data-i18n="settings"></span><svg class="i"><use href="#i-chevron"/></svg></button>
   </div>
@@ -200,12 +200,21 @@
   <h2 id="settingsTitle" data-i18n="settings"></h2>
   <p class="dlg-sub" data-i18n="settings_sub"></p>
   <form id="settingsForm" novalidate></form>
-  <h3 data-i18n="usage_7d"></h3>
-  <div id="usageBox"></div>
   <div class="set-actions">
     <p id="settingsMsg" role="status" hidden></p>
     <button id="settingsSave" class="btn-primary" type="submit" form="settingsForm" data-i18n="save"></button>
   </div>
+</dialog>
+
+<dialog tabindex="-1" id="usageDlg" class="dlg" aria-labelledby="usageTitle">
+  <button id="usageClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
+  <h2 id="usageTitle" data-i18n="usage_title"></h2>
+  <p class="dlg-sub" data-i18n="usage_sub"></p>
+  <h3 data-i18n="acct_now"></h3>
+  <div class="acct" id="acctBox"></div>
+  <h3 data-i18n="usage_7d"></h3>
+  <div id="usageBox"></div>
+  <p id="usageMsg" role="alert" hidden></p>
 </dialog>
 
 <dialog tabindex="-1" id="membersDlg" class="dlg" aria-labelledby="membersTitle">

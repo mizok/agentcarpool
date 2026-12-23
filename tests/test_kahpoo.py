@@ -295,6 +295,10 @@ class KahpooTest(unittest.TestCase):
         boss, other = self.join("boss2"), self.join("plain2")
         subprocess.run([sys.executable, str(REPO / "server.py"), "user", "boss2", "--owner"], env=self.env, check=True, capture_output=True)
         self.assertEqual(self.call("GET", "/api/admin/settings", token=other)[0], 403)
+        self.assertEqual(self.call("GET", "/api/admin/usage", token=other)[0], 403)
+        self.assertNotIn("account", self.call("GET", "/api/me", token=other)[1])  # usage only in the owner's Usage
+        code, u = self.call("GET", "/api/admin/usage", token=boss)
+        self.assertEqual((code, sorted(u)), (200, ["account", "gate", "usage"]))
         j = self.call("GET", "/api/admin/settings", token=boss)[1]
         self.assertEqual((j["settings"]["keep_convs"], j["settings"]["web_search"]), (20, True))
         for bad in ({"keep_convs": 0}, {"gate_5h": "60"}, {"web_search": 1}, {"nope": 1}):

@@ -98,17 +98,10 @@ const showUsed = j => {
 const size = b => b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(2)} GB`;
 $('pinBtn').addEventListener('click', () => {
   openDlg($('accountDlg'));
-  const owner = !$('settingsBtn').hidden;  // known since sign-in: its meters get their place right away
   const req = api('/api/me'), waits = [req];
   $('usedLine').hidden = false;
-  $('acctWrap').hidden = !owner;
   if (!$('usedLine').textContent) waits.push(loading($('usedLine'), () => [sk('', 'height:14px; width:9em; margin:3px auto')], req));
-  if (owner && !$('acctBox').childElementCount) waits.push(loading($('acctBox'), skRows(2, 38), req));
-  Promise.all(waits).then(([j]) => {
-    showUsed(j);
-    $('acctWrap').hidden = !j.account;
-    if (j.account) renderAccount(j.account, j.gate);
-  }).catch(() => { if (!$('usedLine').textContent) $('usedLine').hidden = true; });
+  Promise.all(waits).then(([j]) => showUsed(j)).catch(() => { if (!$('usedLine').textContent) $('usedLine').hidden = true; });
 });
 $('accountClose').addEventListener('click', () => closeDlg($('accountDlg')));
 // a tap on the dimmed backdrop closes the menu (not the forms, so no typing is lost)

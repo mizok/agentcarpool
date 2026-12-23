@@ -62,11 +62,12 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## Only for the person who runs Kahpoo
 
-- "Account right now", "People" (invite someone, rename, new invite link) and "Settings" (space, quota, how Kahpoo works) in the account window
+- "Usage" (the AI account right now, who used how much in the last 7 days), "People" (invite someone, rename, new invite link) and "Settings" (space, quota, how Kahpoo works) in the account window
 - A red banner at the top of the screen when something is wrong
 
 ## What's new
 
+- Dec 23: (the person who runs Kahpoo) all usage now sits under "Usage" in Account and settings
 - Dec 23: "Clean up" in Account and settings clears unused files, or every chat
 - Dec 23: opening a chat lands on the start of the newest reply, not its end
 - Dec 23: give Kahpoo a nickname and picture ("Assistant settings" in Account and settings)

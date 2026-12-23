@@ -1090,9 +1090,6 @@ class Handler(BaseHTTPRequestHandler):
             av = u["dir"] / "avatar.jpg"
             me["bot"] = {"name": "" if bot_name(u) == tr(u["id"], "bot_default") else bot_name(u),
                          "avatar": int(av.stat().st_mtime) if av.exists() else 0}  # the page busts its cache with this
-            if c.get("owner"):  # the account's windows and where others pause: the host's business only
-                me["account"] = {k: {"used": w.get("used_percent"), "resets_at": w.get("resets_at")} for k, w in limits.items()}
-                me["gate"] = gate()
             return self.send(200, me)
         if path.startswith("/api/admin/"):
             return self.api_admin(u, path[len("/api/admin/"):])
@@ -1227,12 +1224,12 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send(400, {"error": "bad_value", "keys": bad})
                     write_json(SETTINGS_FILE, cur)
                 log(f"[{u['id']}] changed settings: {', '.join(b)}")
-            us = usage_summary(7)
+            return self.send(200, {"settings": all_settings(), "ranges": {k: [v[1], v[2]] for k, v in SETTINGS.items()}})
+        if self.command == "GET" and action == "usage":  # all the usage in one place: the account's windows, who used what
             names = {k: c.get("name", k) for k, c in cfg.items()}
             return self.send(200, {
-                "settings": all_settings(), "ranges": {k: [v[1], v[2]] for k, v in SETTINGS.items()},
                 "account": {k: {"used": w.get("used_percent"), "resets_at": w.get("resets_at")} for k, w in limits.items()},
-                "usage": [dict(p, name=names.get(p["user"], p["user"])) for p in us["people"]]})
+                "gate": gate(), "usage": [dict(p, name=names.get(p["user"], p["user"])) for p in usage_summary(7)["people"]]})
         if self.command == "GET" and action == "people":
             return self.send(200, {"me": u["id"], "people": [
                 {"id": k, "name": c.get("name", k), "owner": bool(c.get("owner")), "joined": bool(c.get("pin")),
