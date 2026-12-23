@@ -160,11 +160,14 @@ function build(m, ctx, fresh) {
     b.append(document.createTextNode((q ? text.slice(q[0].length) : text).trim()));
     row.append(b);
   }
-  const files = (m.files || []).filter(n => !pics.has(n)), vers = m.vers || {}, gone = new Set(m.gone || []);
-  for (const n of files) if (vers[n]) ctx.vers[n] = vers[n];  // each file's newest version in this chat
+  const files = (m.files || []).filter(n => !pics.has(n)), vers = m.vers || {};
   if (files.length) {
     const box = el('div', 'attachments');
-    files.forEach(n => box.append(attachment(n, vers[n], gone.has(n))));
+    files.forEach(n => {
+      const a = attachment(n, vers[n], goneVers.has(vers[n]));
+      if (vers[n] && !goneVers.has(vers[n])) { a.dataset.name = n; a.dataset.v = vers[n]; }  // for syncFiles
+      box.append(a);
+    });
     row.append(box);
   }
   if (pics.size) {  // the sample pictures: hidden while they are options, shown as ordinary pictures once those go
@@ -215,12 +218,17 @@ function build(m, ctx, fresh) {
   return nodes;
 }
 
-const mainCtx = { lastTs: 0, vers: {} };
+const mainCtx = { lastTs: 0 };
 
 // ---------- an earlier version of a file: carry on from it ----------
-// Every reply keeps showing the version it had. Picking an earlier one makes it the file the agent works on again.
-const isOld = (name, v) => !!v && mainCtx.vers[name] !== v;
-function syncUseVer() {  // a newer version may have arrived since these were drawn
+// Every reply keeps showing the version it had. Picking one that isn't the file as it is now (another reply, or
+// another chat with a file of the same name, may have changed it) makes it the file the agent works on again.
+let fileNow = {}, goneVers = new Set();  // from every poll: each versioned file's content now, and cleared versions
+const isOld = (name, v) => !!v && fileNow[name] !== v;
+function syncFiles() {  // replies already drawn: a version cleared since, or a file changed since
+  thread.querySelectorAll('.attachments > [data-v]').forEach(a => {
+    if (goneVers.has(a.dataset.v)) a.replaceWith(attachment(a.dataset.name, a.dataset.v, true));
+  });
   thread.querySelectorAll('.use-ver').forEach(b => { b.hidden = !isOld(b.dataset.name, b.dataset.v); });
 }
 async function useVersion(name, v, btn) {
@@ -266,7 +274,7 @@ async function poll() {
     if (epoch !== null && j.epoch !== epoch) { // switched conversation (maybe on another device): redraw everything
       epoch = j.epoch;
       thread.querySelectorAll('.row:not(#busy), .divider').forEach(n => n.remove());
-      last = -1; mainCtx.lastTs = 0; mainCtx.vers = {}; booted = false;
+      last = -1; mainCtx.lastTs = 0; booted = false;
       replay(thread, 'swap-in');
       log.scrollTop = 0;  // another conversation: from its start
       return poll();
@@ -274,8 +282,9 @@ async function poll() {
     epoch = j.epoch;
     if ('trouble' in j) showTrouble(j.trouble);
     // a poll and the post-send fetch can return the same batch: skip ids already drawn
+    fileNow = j.now || {}; goneVers = new Set(j.gone || []);
     for (const m of j.messages) { if (m.id <= last) continue; render(m); last = m.id; }
-    syncUseVer();
+    syncFiles();
     // quick replies only make sense under the latest reply
     const lastRow = [...thread.querySelectorAll('.row:not(#busy)')].pop();
     thread.querySelectorAll('.row > .choices, .form-card').forEach(c => {

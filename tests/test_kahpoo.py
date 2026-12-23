@@ -207,12 +207,19 @@ class KahpooTest(unittest.TestCase):
         j = self.call("GET", "/api/messages?after=-1", token=t)[1]
         self.assertEqual(get("poster.txt", v2)[0], 410)                   # 7 versions: the 2 oldest went
         self.assertEqual(get("poster.txt", v1)[0], 200)                   # copy.txt's only version
-        self.assertEqual({str(m.get("gone")) for m in j["messages"] if (m.get("vers") or {}).get("poster.txt") == v2}, {"['poster.txt']"})
+        self.assertIn(v2, j["gone"])                                      # every poll says so, for replies already drawn too
+        self.assertNotIn(v1, j["gone"])
 
-        # another chat's poster.txt is its own history
+        # another chat's poster.txt is its own history; back in the first chat, the page learns the file changed
+        first, mine = j["epoch"], rows("poster.txt")[0]
         self.call("POST", "/api/new", token=t)
-        self.say(t, "WRITE:poster.txt=fresh")
-        self.assertEqual(rows("poster.txt"), [last(self.call("GET", "/api/messages?after=-1", token=t)[1])["vers"]["poster.txt"]])
+        fresh = last(self.say(t, "WRITE:poster.txt=fresh"))["vers"]["poster.txt"]
+        self.assertEqual(rows("poster.txt"), [fresh])
+        second = self.call("GET", "/api/messages?after=-1", token=t)[1]["epoch"]
+        self.assertEqual(self.call("POST", f"/api/conversations/{first}/open", token=t)[0], 200)
+        self.assertEqual(self.call("GET", "/api/messages?after=-1", token=t)[1]["now"]["poster.txt"], fresh)  # not `mine`:
+        self.assertNotEqual(fresh, mine)                                  # so the page offers to carry on from `mine`
+        self.assertEqual(self.call("POST", f"/api/conversations/{second}/open", token=t)[0], 200)
 
         # clearing earlier versions keeps every file as it is now, and versions count toward the space used
         used = lambda: self.call("GET", "/api/me", token=t)[1]["used"]
@@ -631,7 +638,7 @@ sys.path.insert(0, sys.argv[1])
 import server
 sent = []
 server.send_push = lambda s: sent.append(s["endpoint"][-1]) or True
-u = server.user_state("push2"); u["seen"] = 0
+u = server.user_state("push2"); u["seen"] = {}
 server.notify(u); time.sleep(.5)
 print(json.dumps(sent))
 """

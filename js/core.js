@@ -203,7 +203,7 @@ function openLightbox(url, name, v) {
   openDlg($('lightbox'));
 }
 
-// shown while this is an earlier version of the file than its newest in the chat (syncUseVer keeps it right)
+// shown while this version isn't the file as it is now (syncFiles keeps it right)
 function useBtn(name, v) {
   const b = el('button', 'use-ver', T('ver_use'));
   b.type = 'button'; b.dataset.name = name; b.dataset.v = v; b.hidden = true;

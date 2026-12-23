@@ -354,7 +354,8 @@ def file_hash(f):
 
 def clone(src, dst):
     """APFS copy-on-write: instant, and no extra space until one of the two changes. Elsewhere a plain copy.
-    Either way a new file, never a link: the agent rewriting its file in place can't reach the copy."""
+    Either way a new file, never a link: the agent rewriting its file in place can't reach the copy.
+    ponytail: a clone failing on a Mac (another disk, not APFS) falls back to a copy the quota thinks is free."""
     if not (_clonefile and _clonefile(os.fsencode(src), os.fsencode(dst), 1) == 0):  # 1: CLONE_NOFOLLOW
         shutil.copyfile(src, dst, follow_symlinks=False)
 
@@ -397,6 +398,23 @@ def version_rows(c, name):
         if h and (not rows or rows[-1]["v"] != h):
             rows.append({"v": h, "ts": m["ts"]})
     return rows
+
+
+def file_state(u, c):
+    """For the page, on every poll (so replies already drawn stay right): what each file this chat versioned is now in
+    files/ (another chat may have changed it since), and which versions it showed are gone."""
+    vd, now, gone = u["dir"] / "versions", {}, set()
+    for m in c.get("messages", []):
+        for n, h in (m.get("vers") or {}).items():
+            if n not in now:
+                f = u["files"] / n
+                try:
+                    now[n] = None if f.is_symlink() else file_hash(f)
+                except OSError:  # deleted
+                    now[n] = None
+            if not (vd / h).exists():
+                gone.add(h)
+    return {"now": now, "gone": sorted(gone)}
 
 
 def gc_versions(u, keep=VER_KEEP):
@@ -547,14 +565,18 @@ def log_deleted(u, paths, why):
 
 
 def used_bytes(u):
-    """Their files plus the earlier versions kept for them. A kept copy whose content is still the file itself costs
-    nothing on APFS (a clone shares its blocks until one changes), so it isn't counted twice.
-    ponytail: on a disk without clones (not APFS) that copy is a real one this leaves out."""
+    """Their files plus the earlier versions kept for them. On APFS a kept copy whose content is still the file itself
+    costs nothing (a clone shares its blocks until one changes), so it isn't counted twice; without clones (Linux)
+    every copy is a real one and counts.
+    ponytail: on APFS a file rewritten with the very same content no longer shares its copy's blocks; this counts that
+    copy as free. Rare enough; count by st_blocks against the clone's if it ever matters."""
     files = [f for f in u["files"].rglob("*") if f.is_file()]
     n = sum(f.stat().st_size for f in files)
     d = u["dir"] / "versions"
     kept = {b.name: b.lstat().st_size for b in d.iterdir()} if d.is_dir() else {}
-    if kept:
+    if kept and not _clonefile:
+        n += sum(kept.values())
+    elif kept:
         sizes = set(kept.values())  # only a file of the same size can be the same content
         now = {file_hash(f) for f in files if not f.is_symlink() and f.stat().st_size in sizes}
         n += sum(size for h, size in kept.items() if h not in now)
@@ -1064,9 +1086,11 @@ def device_kind(ua):
 
 def notify(u):
     """A reply landed: tell this person's devices, unless they are looking at the page right now."""
-    ago = time.time() - u.get("seen", 0)
-    if ago < 8:  # the page polls every 3 s while it's visible
-        log(f"[{u['id']}] reply ready, no push: in use on {u.get('seen_by', 'a device')} {ago:.0f}s ago")
+    now = time.time()
+    using = [(now - t, kind) for t, kind in (u.get("seen") or {}).values() if now - t < 8]  # the page polls every 3 s while visible
+    if using:
+        ago, kind = min(using)
+        log(f"[{u['id']}] reply ready, no push: in use on {kind} {ago:.0f}s ago")
         return
     def run():
         with lock:
@@ -1314,13 +1338,10 @@ class Handler(BaseHTTPRequestHandler):
                 new = conv["messages"][after + 1:]
                 busy = u["pending"] > 0
                 if q.get("look") == ["1"]:  # a page in use right now (focused, not just an open tab): no push needed
-                    u["seen"] = time.time()
-                    u["seen_by"] = device_kind(self.headers.get("User-Agent", ""))  # only for the log line saying why no push went out
+                    # per device: leaving on one must not end "in use" on another; the kind only names it in the log
+                    u.setdefault("seen", {})[sha(self.token(q))] = (time.time(), device_kind(self.headers.get("User-Agent", "")))
             progress = {"elapsed": int(time.time() - u["started"]), "step": u["step"]} if busy and u["started"] else None
-            vd = u["dir"] / "versions"
-            new = [dict(m, gone=gone) if (gone := [n for n, h in (m.get("vers") or {}).items() if not (vd / h).exists()]) else m
-                   for m in new]  # a version the clean-up or the limit dropped: the page says so instead of showing another
-            body = {"messages": new, "epoch": conv["id"], "busy": busy, "progress": progress}
+            body = {"messages": new, "epoch": conv["id"], "busy": busy, "progress": progress, **file_state(u, conv)}
             if load_cfg()[u["id"]].get("owner"):  # what stops everyone: the host's to fix
                 if trouble.get("until") and trouble["until"] < time.time():
                     set_trouble(None)  # the quota window has reset
@@ -1498,7 +1519,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_admin(u, path[len("/api/admin/"):])
         if path == "/api/away":  # the page went to the background or closed: a reply from now on is pushed
             with lock:
-                u["seen"] = 0
+                (u.get("seen") or {}).pop(sha(self.token(q)), None)
             return self.send(200, {"ok": True})
         if path == "/api/stop":  # this person's running job, and anything they sent that is still waiting
             with lock:
