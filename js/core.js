@@ -47,7 +47,7 @@ function ask(text, { ok = T('ok'), danger = false, input = null, alert = false }
   $('askYes').textContent = ok;
   $('askYes').classList.toggle('is-danger', danger);
   openDlg(d);
-  (input == null ? $('askYes') : inp).focus();
+  if (input != null) inp.focus();  // otherwise the dialog holds focus: no ring on OK, and Enter can't confirm by accident
   return new Promise(res => {
     askAnswer = v => { askAnswer = null; res(v); };
     d.cancelValue = input == null ? false : null;

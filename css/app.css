@@ -186,7 +186,7 @@ header {
 .form-card__color span { font-variant-numeric: tabular-nums; color: var(--muted); }
 .form-card .choices { margin-top: 0; }
 .form-card .choices[data-single] .choice::before { border-radius: 50%; }  /* pick one: round, like a radio button */
-.form-card__go { height: 46px; border: 0; border-radius: 23px; background: var(--accent); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.form-card__go { height: 46px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
 .form-card__go:disabled { opacity: .5; }
 .form-card__err { margin: -4px 0 0; color: var(--danger); font-size: 14px; }
 /* picture options ([[files/a.png=Label|...]]) */
@@ -346,7 +346,7 @@ header {
 #gateForm input:focus { outline: none; border-color: var(--accent); }
 #gateError { margin: 0; color: var(--danger); font-size: 14px; }
 #gateBtn {
-  height: 52px; margin-top: 4px; border: 0; border-radius: 26px; background: var(--accent); color: #fff;
+  height: 52px; margin-top: 4px; border: 0; border-radius: 16px; background: var(--accent); color: #fff;
   font: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
 }
 #gateBtn:active { background: var(--accent-press); }
@@ -391,11 +391,15 @@ header {
 #askInput:focus, #botName:focus { outline: none; border-color: var(--accent); }
 #pinError, #botError { margin: 0; color: var(--danger); font-size: 14px; text-align: center; }
 .dlg .dlg-actions { display: flex; gap: 10px; margin-top: 6px; }
-.dlg .dlg-actions button { flex: 1; height: 48px; border-radius: 24px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+/* Buttons take the corners of the fields and cards around them (14 in dialogs), not a pill: a pill there is a
+   different shape, rounder than the dialog itself. Save is filled; cancel is quiet text, never a white box that
+   reads as one more field. */
+.dlg .dlg-actions button { flex: 1; height: 48px; border-radius: 14px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
 .dlg .dlg-sub { margin: -8px 0 14px; font-size: 13px; color: var(--muted); text-align: center; text-wrap: pretty; }
 .dlg-logout { display: flex; justify-content: center; margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--line); }
 #logoutBtn { color: var(--danger); }
-#pinCancel, #botCancel, #askNo { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+#pinCancel, #botCancel, #askNo, #delCancel { border: 0; background: transparent; color: var(--muted); }
+#pinCancel:active, #botCancel:active, #askNo:active, #delCancel:active { background: var(--line); }
 #pinSave, #botSave, #askYes { border: 0; background: var(--accent); color: #fff; }
 #botSave:disabled { opacity: .5; }
 #askYes.is-danger { background: var(--danger); }
@@ -502,10 +506,10 @@ header {
 #inviteLink { font-size: 14px !important; color: var(--muted) !important; }
 .field-hint { margin: 0 4px; font-size: 13px; color: var(--muted); text-wrap: pretty; }
 .dlg-error { margin: 0; color: var(--danger); font-size: 14px; text-align: center; }
-.btn-primary, .btn-secondary { height: 48px; border-radius: 24px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.btn-primary, .btn-secondary { height: 48px; border-radius: 14px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
 .btn-primary { border: 0; background: var(--accent); color: #fff; }
 .btn-primary:disabled { opacity: .5; }
-.btn-secondary { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.btn-secondary { border: 0; background: var(--accent-soft); color: var(--accent-ink); }  /* a real second choice: tinted, not a white box */
 .invite-done { align-self: center; }
 /* dragging files over the page */
 body.is-dropping::after {
@@ -569,7 +573,7 @@ body.is-dropping::after {
 #pastQuota.is-full .meter > span { background: var(--danger); }
 #pastEdit { margin-left: auto; }
 #delBtn {
-  width: 100%; max-width: 420px; height: 48px; border: 0; border-radius: 24px;
+  width: 100%; max-width: 420px; height: 48px; border: 0; border-radius: 16px;
   background: var(--danger); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
 }
 #delBtn:disabled { opacity: .4; }
@@ -577,7 +581,6 @@ body.is-dropping::after {
   border-radius: 14px; background: var(--surface); font-size: 15px; line-height: 1.4; cursor: pointer; }
 .check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--danger); }
 .check small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
-#delCancel { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 #delOk { border: 0; background: var(--danger); color: #fff; }
 #delOk:disabled { opacity: .5; }
 .past-empty { padding: 18vh 24px 0; text-align: center; color: var(--muted); font-size: 15px; text-wrap: pretty; }
