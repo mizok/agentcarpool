@@ -934,6 +934,11 @@ def send_push(sub):
     return True
 
 
+def device_kind(ua):
+    """A rough label for the log: which kind of device, never which one. iPads ask for desktop sites, so they read as Mac."""
+    return next((n for k, n in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Macintosh", "Mac/iPad"), ("Windows", "Windows")) if k in ua), "other")
+
+
 def notify(u):
     """A reply landed: tell this person's devices, unless they are looking at the page right now."""
     ago = time.time() - u.get("seen", 0)
@@ -946,7 +951,7 @@ def notify(u):
             signed_in = set(load_cfg().get(u["id"], {}).get("devices") or [])
         # only devices still signed in: a new PIN, a new invite or signing out ends that device's notifications too
         keep = [x for x in subs if x.get("dev") in signed_in and send_push(x)]
-        log(f"[{u['id']}] reply ready, push sent to {len(keep)} of {len(subs)} device(s)")
+        log(f"[{u['id']}] reply ready, push sent to {len(keep)} of {len(subs)} device(s): " + (", ".join(x.get("kind", "unknown") for x in keep) or "none"))
         if len(keep) != len(subs):
             with lock:
                 gone = {x["endpoint"] for x in subs} - {x["endpoint"] for x in keep}
@@ -1184,8 +1189,7 @@ class Handler(BaseHTTPRequestHandler):
                 busy = u["pending"] > 0
                 if q.get("look") == ["1"]:  # a page in use right now (focused, not just an open tab): no push needed
                     u["seen"] = time.time()
-                    ua = self.headers.get("User-Agent", "")  # only for the log line saying why no push went out
-                    u["seen_by"] = next((n for k, n in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Macintosh", "Mac"), ("Windows", "Windows")) if k in ua), "a browser")
+                    u["seen_by"] = device_kind(self.headers.get("User-Agent", ""))  # only for the log line saying why no push went out
             progress = {"elapsed": int(time.time() - u["started"]), "step": u["step"]} if busy and u["started"] else None
             body = {"messages": new, "epoch": conv["id"], "busy": busy, "progress": progress}
             if load_cfg()[u["id"]].get("owner"):  # what stops everyone: the host's to fix
@@ -1371,7 +1375,9 @@ class Handler(BaseHTTPRequestHandler):
             log(f"[{u['id']}] stopped")
             return self.send(200, {"ok": True})
         if path in ("/api/push/subscribe", "/api/push/unsubscribe"):
-            ep = str(self.body().get("endpoint", ""))
+            b = self.body()
+            ep = str(b.get("endpoint", ""))
+            kind = device_kind(self.headers.get("User-Agent", "")) + (" app" if b.get("app") is True else " browser")  # for the log
             if path.endswith("/subscribe") and not push_ok(ep):
                 return self.send(400, {"error": "push_endpoint"})
             host = self.headers.get("Host", "localhost")
@@ -1380,7 +1386,7 @@ class Handler(BaseHTTPRequestHandler):
                 signed_in = set(load_cfg().get(u["id"], {}).get("devices") or [])
                 subs = [x for x in load_subs(u) if x["endpoint"] != ep and x.get("dev") in signed_in]
                 if path.endswith("/subscribe"):  # tied to this device's sign-in: it ends when that does
-                    subs = (subs + [{"endpoint": ep, "origin": origin, "dev": sha(self.token(q))}])[-10:]  # ponytail: 10 devices each is plenty
+                    subs = (subs + [{"endpoint": ep, "origin": origin, "dev": sha(self.token(q)), "kind": kind}])[-10:]  # ponytail: 10 devices each is plenty
                 write_json(push_file(u), subs)
             return self.send(200, {"ok": True})
         if path == "/api/logout":  # this device only

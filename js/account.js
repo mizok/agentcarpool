@@ -248,7 +248,7 @@ $('notifyBtn').addEventListener('click', async () => {
       const { key } = await api('/api/push/key');
       const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
       const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
-      await postJSON('/api/push/subscribe', { endpoint: s.endpoint });
+      await postJSON('/api/push/subscribe', { endpoint: s.endpoint, app: installed });
     }
     await renderNotify();
   } catch { await renderNotify(true); }
@@ -260,7 +260,7 @@ $('pinBtn').addEventListener('click', () => renderNotify());
 async function resyncPush() {
   if (!pushOK || Notification.permission !== 'granted') return;
   const s = await pushSub();
-  if (s) postJSON('/api/push/subscribe', { endpoint: s.endpoint }).catch(() => {});
+  if (s) postJSON('/api/push/subscribe', { endpoint: s.endpoint, app: installed }).catch(() => {});  // also fills in the device kind for the log
 }
 
 // ---------- the owner's banner: what stops everyone, and the command that fixes it ----------

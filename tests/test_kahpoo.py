@@ -557,9 +557,10 @@ class KahpooTest(unittest.TestCase):
             self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": bad}, t)[0], 400, bad)
         ep = "https://fcm.googleapis.com/fcm/send/abc"
         self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": ep}, t)[0], 200)
-        self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": ep}, t)[0], 200)  # again: still one
+        self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": ep, "app": True}, t)[0], 200)  # again: still one
         subs = json.loads((self.data / "users/push1/push.json").read_text())
         self.assertEqual([s["endpoint"] for s in subs], [ep])
+        self.assertTrue(subs[0]["kind"].endswith(" app"))                              # a rough label for the log
         self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": "https://wns2-par02p.notify.windows.com/w/?token=1"}, t)[0], 200)
         self.call("POST", "/api/push/unsubscribe", {"endpoint": ep}, t)
         self.call("POST", "/api/push/unsubscribe", {"endpoint": "https://wns2-par02p.notify.windows.com/w/?token=1"}, t)
