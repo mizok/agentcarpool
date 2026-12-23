@@ -278,7 +278,7 @@ server.py            the whole server and command line (Python standard library 
 index.html           the web app's page (English or Chinese from the browser language)
 css/, js/            its styles and scripts (plain files, no build step)
 sw.js, manifest.webmanifest  notifications, and installing to the Home Screen
-templates/           AGENTS.md per language, Codex config template
+templates/           AGENTS.md and GUIDE.md (how Kahpoo works, what's new) per language, Codex config template
 docs/                README screenshots
 tests/               end-to-end tests
 --- created at runtime, never committed ---
@@ -286,7 +286,7 @@ users.json           accounts: names, languages, PIN and device hashes
 settings.json        what the owner changed on the Settings page
 vapid.pem            this server's key for sending notifications
 users/<id>/          convs/ (one JSON per conversation), prompt.md (things to remember),
-                     workspace/ (files/, tmp/, skills/, AGENTS.md)
+                     workspace/ (files/, tmp/, skills/, AGENTS.md, KAHPOO.md)
 codex-home/          Kahpoo's Codex config, login, skills (shared by both agents) and session logs
 claude-home/         with AGENT=claude: its settings and session logs (login in the keychain)
 ```

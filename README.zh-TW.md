@@ -280,7 +280,7 @@ server.py            整個伺服器和指令列工具（只用 Python 標準函
 index.html           網頁介面的頁面（依瀏覽器語言切換中英文）
 css/、js/            它的樣式和程式（一般檔案，不需要建置）
 sw.js、manifest.webmanifest  通知，以及加到主畫面
-templates/           各語言的 AGENTS.md、Codex 設定範本
+templates/           各語言的 AGENTS.md、GUIDE.md（卡噗使用說明和最近更新）、Codex 設定範本
 docs/                README 截圖
 tests/               端對端測試
 --- 執行時產生，不會進 git ---
@@ -288,7 +288,7 @@ users.json           帳號：名字、語言、密碼和裝置的雜湊
 settings.json        站長在「設定」頁改過的數值
 vapid.pem            這台伺服器發送通知用的金鑰
 users/<帳號>/        convs/（每段對話一個 JSON）、prompt.md（請卡噗記住的事）、
-                     workspace/（files/、tmp/、skills/、AGENTS.md）
+                     workspace/（files/、tmp/、skills/、AGENTS.md、KAHPOO.md）
 codex-home/          卡噗的 Codex 設定、登入、skills（兩種 agent 共用）、session 紀錄
 claude-home/         AGENT=claude 時：它的設定和 session 紀錄（登入資料在鑰匙圈）
 ```

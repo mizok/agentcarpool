@@ -141,6 +141,9 @@ TEXT = {
         "sent_files": "(sent files)",
         "empty": "(empty)",
         "prompt_heading": "## What {} asked you to keep in mind",
+        "guide_now": "## Right now, for {name}\n\n- Role: {role}\n- Notifications: {notify}\n- Things to remember: {prompt}\n- Special tools: {skills}\n",
+        "guide_owner": "runs Kahpoo (can invite people, change settings, see the account's usage)", "guide_member": "member",
+        "guide_notify": "on for {} device(s)", "guide_off": "not on yet", "guide_set": "written", "guide_none": "none yet",
         "lost_thread": "(I can no longer read what we said earlier in this conversation, so I started fresh this time.)",
         "og_title": "Kahpoo",
         "og_desc": "An AI to share, along for the ride",
@@ -168,6 +171,9 @@ TEXT = {
         "sent_files": "（傳了檔案）",
         "empty": "（沒有內容）",
         "prompt_heading": "## {} 請你記住的事",
+        "guide_now": "## {name} 的現況\n\n- 身分：{role}\n- 通知：{notify}\n- 請卡噗記住的事：{prompt}\n- 特別功能：{skills}\n",
+        "guide_owner": "管理卡噗的人（可以邀請人、改設定、看帳號用量）", "guide_member": "一般成員",
+        "guide_notify": "已在 {} 台裝置開啟", "guide_off": "還沒開啟", "guide_set": "有寫", "guide_none": "還沒有",
         "lost_thread": "（之前這段對話的內容我讀不到了，這次先從頭開始。）",
         "og_title": "卡噗 Kahpoo",
         "og_desc": "順路，幫你一把。和家人朋友共用的 AI。",
@@ -462,6 +468,22 @@ def list_skills(lang, u):
                      for d in skill_dirs(u["ws"] / "skills") if d.name not in taken]
 
 
+def write_guide(u, name, has_prompt):
+    """KAHPOO.md: how the app works and what's new, plus this person's state. Read only when they ask about Kahpoo."""
+    uid = u["id"]
+    lang = lang_of(uid)
+    tpl = TEMPLATES / f"GUIDE.{lang}.md"
+    if not tpl.exists():
+        return
+    t, n = TEXT[lang], len(load_subs(u))
+    skills = [s["title"] for s in list_skills(lang, u)]
+    now = t["guide_now"].format(
+        name=name, role=t["guide_owner"] if load_cfg().get(uid, {}).get("owner") else t["guide_member"],
+        notify=t["guide_notify"].format(n) if n else t["guide_off"], prompt=t["guide_set"] if has_prompt else t["guide_none"],
+        skills=("、" if lang == "zh-TW" else ", ").join(skills) or t["guide_none"])
+    no_link(u["ws"] / "KAHPOO.md").write_text(tpl.read_text() + "\n" + now)
+
+
 def prepare_workspace(u):
     """Before each job: rebuild AGENTS.md (template + personal instructions) and publish private skills.
     The agent may edit both inside its workspace, so the server's copies are the source of truth."""
@@ -477,6 +499,7 @@ def prepare_workspace(u):
     if AGENT == "claude":
         text += "\n\n" + tr(uid, "no_imagegen") + "\n"
     no_link(ws / "AGENTS.md").write_text(text)
+    write_guide(u, name, bool(mine))
     if AGENT == "claude":
         # Nothing the agent leaves in .claude/ or a CLAUDE.md may outlive the job: a settings file there could loosen
         # its own permissions next time. (Project settings aren't loaded anyway: --setting-sources user.)

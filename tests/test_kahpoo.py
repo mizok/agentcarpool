@@ -338,6 +338,12 @@ class KahpooTest(unittest.TestCase):
         self.assertIn("skills/", text)  # where to save skills it creates
         self.assertNotIn("scribbled", text)
         self.assertEqual(self.call("GET", "/api/prompt", token=t)[1]["text"].strip(), "回答簡短一點")
+        guide = (self.data / "users/prefs/workspace/KAHPOO.md").read_text()  # how the app works, read when asked
+        self.assertIn("最近更新", guide)
+        self.assertIn("請卡噗記住的事：有寫", guide)
+        self.assertIn("通知：還沒開啟", guide)
+        self.assertIn("身分：一般成員", guide)
+        self.assertIn("KAHPOO.md", text)
 
     def test_private_skills(self):
         (self.data / "codex-home/skills/shared-one").mkdir(parents=True, exist_ok=True)

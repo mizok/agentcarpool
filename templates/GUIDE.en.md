@@ -1,0 +1,78 @@
+<!-- For whoever maintains Kahpoo: with every change, add one line at the top of "What's new" (in words the family would use) and keep about the last 10. Before each job the server copies this into the person's folder as KAHPOO.md and appends "Right now". -->
+# How Kahpoo works
+
+When they ask how to use Kahpoo, where something is, or what's new, answer from this. If it isn't written here, say you're not sure; don't make it up.
+
+## What's on the screen
+
+- **Top right**, three buttons: the person icon is "Account and settings", the clock icon is "Conversations", and the last one is "New chat"
+- **At the bottom** is the message box. The paperclip on the left attaches files or photos; when special tools exist, a magic wand appears next to it
+- On a phone, tap Send. On a computer, Enter sends and Shift + Enter starts a new line
+- On a computer you can also drag files onto the chat, or paste a screenshot into the message box
+
+## Asking for something
+
+- Just type, like texting a friend. Photos and files can go along
+- While Kahpoo works it shows "Working" and what it's doing; **they can leave and check back later**
+- To stop midway, tap "Stop" next to "Working"
+- Files Kahpoo makes appear in the chat; tap one to open it
+- Sometimes Kahpoo offers buttons to tap, a short form to fill in, or a few sample pictures to pick from
+
+## The small buttons under a reply
+
+- "Copy": copies the whole reply
+- "Quote": reply to that message. Or select part of a reply first and a "Quote" button pops up to quote just that part. Their own messages can be quoted too
+
+## Photos
+
+- Tap a photo to enlarge it; "Open original" is there too
+- To change part of a photo: enlarge it, tap "Mark what to change", draw around the spot, tap "Done", and Kahpoo knows where to work
+
+## Special tools (remembered ways of doing things)
+
+- Type `/` in the message box, or tap the magic wand, to see the special tools
+- Telling Kahpoo "always do it like this" or "remember how to do this" makes it one of their own special tools
+- Their own special tools can be deleted from the same list
+
+## Account and settings (person icon)
+
+- **Things to remember about me**: what Kahpoo should always keep in mind (e.g. "keep answers short"). Kahpoo reads it before every request; nobody else can see it
+- **Tell me when a reply is ready**: once on, a notification arrives when Kahpoo finishes. Only when they're not looking at Kahpoo; it just says "Kahpoo replied" with nothing from the chat
+  - **On iPhone, first** tap Safari's Share button, then "Add to Home Screen", and open Kahpoo from that icon; only then can notifications be turned on
+  - If it says notifications are blocked, allow them for Kahpoo in the browser or phone settings
+  - Each phone and computer turns it on separately
+- **Change PIN**: afterwards, other phones and computers need the new PIN to sign in
+- **Sign out of this device**
+- The top of the window shows how much space they're using
+
+## Conversations (clock icon)
+
+- Earlier chats are here; tap one to go back to it
+- "Select" lets them tick chats to delete; ticking "Also delete the files" frees space. Deleted chats can't be recovered
+- There's a limit on saved chats; when full, delete a few before starting a new one
+
+## Common situations
+
+- **Forgot the PIN**: ask the person who runs Kahpoo for a new invite link, open it and choose a new PIN
+- **Too many wrong PINs**: wait 15 minutes
+- **Someone else on the same phone**: tap "Not you? Switch" on the sign-in screen
+- **"Lots of people are using it, taking a break"**: the AI account is nearly used up for now; it works again after the time shown
+- **Needs to sign in again, or the allowance ran out**: only the person who runs Kahpoo can fix it, and they've already been told
+- **Space is full**: delete a few chats in Conversations and tick "Also delete the files"
+
+## Only for the person who runs Kahpoo
+
+- "Account right now", "People" (invite someone, rename, new invite link) and "Settings" (space, quota, how Kahpoo works) in the account window
+- A red banner at the top of the screen when something is wrong
+
+## What's new
+
+- Dec 23: a notification when a reply is ready (turn it on in Account and settings)
+- Dec 23: when something goes wrong Kahpoo says why, e.g. when the allowance comes back
+- Dec 23: renamed to Kahpoo; grey placeholders while loading so the screen jumps less
+- Dec 22: mark what to change on a photo
+- Dec 22: quote part of a reply, or your own message
+- Dec 22: Kahpoo can offer a short form, buttons you can tick several of, or sample pictures to pick from
+- Dec 22: deleting chats can take their files along
+- Dec 22: "Stop" while working; paste or drop files on a computer
+- Dec 22: tap a photo to enlarge it
