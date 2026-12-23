@@ -1,5 +1,6 @@
 """End-to-end tests: a real server process with a fake agent. Run: python3 -m unittest -v"""
 import json
+import shutil
 import os
 import socket
 import subprocess
@@ -196,6 +197,43 @@ class AgentCarpoolTest(unittest.TestCase):
         self.say(t, "next job")
         self.assertFalse((tmp / "old").exists())                  # scratch older than a week, and its empty folders
         self.assertTrue((tmp / "fresh.png").exists())
+
+    def test_links_the_agent_leaves_lead_nowhere(self):
+        """Whatever the agent can write may be a symlink out; the (unsandboxed) server must not follow it."""
+        t = self.join("linker")
+        self.say(t, "hi")
+        ws = self.data / "users/linker/workspace"
+        out = self.data / "outside"
+        out.mkdir()
+        (out / "old.txt").write_text("keep")
+        os.utime(out / "old.txt", (time.time() - 30 * 86400,) * 2)
+        (out / "mine.txt").write_text("keep")
+        os.symlink(self.data / "users.json", ws / "files/secret.txt")       # a file link
+        self.assertEqual(self.call("GET", "/files/secret.txt", token=t)[0], 404)
+        os.symlink(out / "planted.png", ws / "files/up.png")                  # a dangling link, then an upload by that name
+        code, j = self.call("PUT", "/api/upload?name=up.png", token=t, raw=b"x")
+        self.assertEqual(code, 200)
+        self.assertNotEqual(j["name"], "up.png")
+        self.assertFalse((out / "planted.png").exists())
+        (ws / "skills/evil").mkdir(parents=True)                              # a skill carrying a link to a secret
+        (ws / "skills/evil/SKILL.md").write_text("---\nname: evil\ndescription: x\n---\n")
+        os.symlink(self.data / "users.json", ws / "skills/evil/leak.json")
+        shutil.rmtree(ws / "tmp")
+        os.symlink(out, ws / "tmp")                                           # scratch folder pointed elsewhere
+        (ws / "AGENTS.md").unlink()
+        os.symlink(out / "mine.txt", ws / "AGENTS.md")                        # the server rewrites AGENTS.md
+        self.say(t, "next")
+        self.assertTrue((ws / ".agents/skills/evil/SKILL.md").exists())
+        self.assertFalse((ws / ".agents/skills/evil/leak.json").exists())
+        self.assertTrue((out / "old.txt").exists())                           # scratch cleanup stayed home
+        self.assertEqual((out / "mine.txt").read_text(), "keep")
+        self.assertFalse((ws / "tmp").is_symlink())
+        shutil.rmtree(ws / "files")
+        os.symlink(self.data, ws / "files")                                   # the whole files/ folder pointed elsewhere
+        self.assertEqual(self.call("GET", "/files/users.json", token=t)[0], 404)
+        (ws / "files/page.html").write_text("<script>1</script>")
+        r = urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{self.port}/files/page.html", headers={"X-Key": t}))
+        self.assertIn("sandbox", r.headers["Content-Security-Policy"])        # agent-made pages can't read the sign-in
 
     def test_settings_page(self):
         boss, other = self.join("boss2"), self.join("plain2")

@@ -121,6 +121,7 @@ TEXT = {
     "en": {
         "timeout": "This took too long (over 30 minutes), so I stopped. Could you split it into smaller steps?",
         "stopped": "(Stopped.)",
+        "paused": "Lots of people are using it right now, so I'm taking a break. Please try again after {}.",
         "failed": "Sorry, something went wrong and I couldn't finish. Please try again, or try later.",
         "error": "Sorry, something went wrong on my end.",
         "done": "Done.",
@@ -141,6 +142,7 @@ TEXT = {
     "zh-TW": {
         "timeout": "這件事做太久了（超過 30 分鐘），我先停下來。可以把它拆小一點再交給我嗎？",
         "stopped": "（已停止。）",
+        "paused": "現在大家用得比較多，卡噗先休息一下，{} 之後再來。",
         "failed": "抱歉，我這邊出了點問題，沒做完。可以再說一次，或晚點再試。",
         "error": "抱歉，我這邊出了點問題。",
         "done": "做完了。",
@@ -287,6 +289,7 @@ def conv_files(c):
 def delete_convs(u, ids, with_files=False):
     """Delete conversations and the agent's session logs for them; the open one can't be deleted.
     with_files: also the files they made or were sent, unless a remaining conversation still shows them."""
+    fence(u)
     gone = set()
     for cid in ids:
         p = conv_path(u["dir"], str(cid))
@@ -393,7 +396,30 @@ def list_convs(u):
 
 
 def skill_dirs(root):
-    return [d for d in sorted(root.iterdir()) if not d.name.startswith(".") and (d / "SKILL.md").is_file()] if root.exists() else []
+    return [d for d in sorted(root.iterdir()) if not d.name.startswith(".") and not d.is_symlink()
+            and (d / "SKILL.md").is_file() and not (d / "SKILL.md").is_symlink()] if root.exists() else []
+
+
+# The agent can write its workspace, so anything there may be a symlink pointing out of it. The server isn't
+# sandboxed: following one would read, write or delete outside the workspace on the agent's behalf.
+def no_link(p):
+    """p as a real path again: drop it if the agent turned it into a symlink."""
+    if p.is_symlink():
+        p.unlink()
+    return p
+
+
+def fence(u):
+    """The workspace folders the server works in are real folders, not links out. Before and after every job,
+    and before the server touches files/ for a request."""
+    for name in ("files", "tmp", "skills", ".claude", ".agents"):
+        no_link(u["ws"] / name)
+    u["files"].mkdir(exist_ok=True)
+    (u["ws"] / "tmp").mkdir(exist_ok=True)
+
+
+# copying skills: leave out hidden files and anything that is a link (a link could point at a secret)
+SKIP = lambda d, names: [n for n in names if n.startswith(".") or os.path.islink(os.path.join(d, n))]
 
 
 def front(d, key):
@@ -431,7 +457,7 @@ def prepare_workspace(u):
         text += "\n\n" + tr(uid, "prompt_heading").format(name) + "\n\n" + mine + "\n"
     if AGENT == "claude":
         text += "\n\n" + tr(uid, "no_imagegen") + "\n"
-    (ws / "AGENTS.md").write_text(text)
+    no_link(ws / "AGENTS.md").write_text(text)
     if AGENT == "claude":
         # Nothing the agent leaves in .claude/ or a CLAUDE.md may outlive the job: a settings file there could loosen
         # its own permissions next time. (Project settings aren't loaded anyway: --setting-sources user.)
@@ -442,14 +468,14 @@ def prepare_workspace(u):
         pub = pub / "skills"
         for d in skill_dirs(SKILLS) + skill_dirs(ws / "skills"):  # shared first: they win a name clash
             if not (pub / d.name).exists():
-                shutil.copytree(d, pub / d.name, symlinks=False, ignore=shutil.ignore_patterns(".*"))
+                shutil.copytree(d, pub / d.name, ignore=SKIP)
         return
     # Codex finds skills in <workspace>/.agents/skills, which its sandbox won't let the agent write.
     # The agent writes skills/ instead and the server copies it over.
     pub = ws / ".agents" / "skills"
     shutil.rmtree(pub, ignore_errors=True)
     if (ws / "skills").is_dir():
-        shutil.copytree(ws / "skills", pub, symlinks=False, ignore=shutil.ignore_patterns(".*"))
+        shutil.copytree(ws / "skills", pub, ignore=SKIP)
 
 
 def agent_env(ws):
@@ -627,10 +653,11 @@ def run_agent(u, prompt, images):
 def stash_generated(u):
     """Move this job's generated images into the person's own tmp/generated/.
     Only one job runs at a time, so the shared folder only ever holds the current person's images."""
-    dest = u["ws"] / "tmp" / "generated"
+    fence(u)
+    dest = no_link(u["ws"] / "tmp" / "generated")
     for d in GENERATED.iterdir() if GENERATED.exists() else []:
         dest.mkdir(parents=True, exist_ok=True)
-        target = dest / d.name
+        target = no_link(dest / d.name)
         if target.exists():
             for f in d.iterdir():
                 f.replace(target / f.name)
@@ -702,6 +729,10 @@ def worker():
             if seq <= u.get("stop_seq", 0):  # sent before they pressed Stop, still waiting its turn
                 add(u, "bot", tr(uid, "stopped"))
                 continue
+            until = paused_until(uid)  # the job ahead may have pushed the account past a gate while this one waited
+            if until:
+                add(u, "bot", tr(uid, "paused").format(time.strftime("%m/%d %H:%M", time.localtime(until))))
+                continue
             prompt = text or tr(uid, "files_only")
             if names:
                 prompt += "\n\n" + tr(uid, "files_note").format(", ".join(f"files/{n}" for n in names))
@@ -710,6 +741,7 @@ def worker():
             if skill == CREATOR:
                 prompt += "\n\n" + tr(uid, "create_note")
             images = [u["files"] / n for n in names if Path(n).suffix.lower() in IMAGE_EXT]
+            fence(u)
             before = snapshot(u["files"])
             prepare_workspace(u)
             try:
@@ -888,7 +920,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, {"token": token})
 
     def file(self, u, path, q):
-        files = u["files"].resolve()
+        fence(u)
+        files = u["files"].resolve()  # ponytail: check-then-read; a link swapped in between would need a job running and exact timing
         f = (files / urllib.parse.unquote(path[len("/files/"):])).resolve()
         if files not in f.parents or not f.is_file():  # no ../ out of your own files/
             return self.send(404, {"error": "not_found"})
@@ -905,7 +938,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.end_headers()
         ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
         disp = "inline; filename*=UTF-8''" + urllib.parse.quote(name)
-        self.send(200, f.read_bytes(), ctype, [("Content-Disposition", disp), *cache])
+        safe = [("X-Content-Type-Options", "nosniff")]
+        if f.suffix.lower() in (".html", ".htm", ".xhtml", ".svg", ".xml"):
+            # a page the agent made may run scripts, but in a sealed-off origin: it can't read this site's sign-in
+            safe.append(("Content-Security-Policy", "sandbox allow-scripts allow-forms allow-popups allow-modals"))
+        self.send(200, f.read_bytes(), ctype, [("Content-Disposition", disp), *safe, *cache])
 
     def api_admin(self, u, action):
         """Managing people, for the owner only: list them, invite (or re-invite) someone, rename someone."""
@@ -1070,11 +1107,16 @@ class Handler(BaseHTTPRequestHandler):
         name = Path(q.get("name", ["file"])[0]).name or "file"
         if name.startswith("."):  # no "..", no hidden files
             name = "_" + name
+        fence(u)
         dest = u["files"] / name
-        if dest.exists():
+        if dest.exists() or dest.is_symlink():
             dest = u["files"] / f"{time.strftime('%Y%m%d-%H%M%S')}_{name}"
         left = size
-        with open(dest, "wb") as f:
+        try:  # a new file only: never write through a link the agent left in files/
+            fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+        except OSError:
+            return self.send(409, {"error": "exists"})
+        with os.fdopen(fd, "wb") as f:
             while left > 0:
                 chunk = self.rfile.read(min(1 << 16, left))
                 if not chunk:
