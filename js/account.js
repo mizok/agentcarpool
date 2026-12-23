@@ -387,8 +387,24 @@ applyTheme(localStorage.getItem('kahpooTheme') || 'slate');
 $('themeBtn').addEventListener('click', () => openDlg($('themeDlg')));  // on top of the menu: closing comes back to it
 $('themeDone').addEventListener('click', () => closeDlg($('themeDlg')));
 $('themeClose').addEventListener('click', () => closeDlg($('themeDlg')));
+// one save at a time, always of the latest pick: quick taps can't land out of order and leave the server on an
+// older colour, and a failure only undoes the pick if nothing newer came after it
+let themeWant = null, themeSaved = null, themeSaving = false;
+async function saveTheme() {
+  if (themeSaving) return;
+  themeSaving = true;
+  while (themeWant !== themeSaved) {
+    const t = themeWant;
+    try { await post('/api/theme', { theme: t }); themeSaved = t; }
+    catch {
+      if (themeWant === t) { applyTheme(themeSaved); themeWant = themeSaved; tell(T('theme_failed')); }
+    }
+  }
+  themeSaving = false;
+}
 $('themes').addEventListener('change', e => {
-  const t = e.target.value, was = localStorage.getItem('kahpooTheme') || 'slate';
-  applyTheme(t);  // show it at once; put it back if the server says no
-  post('/api/theme', { theme: t }).catch(() => { applyTheme(was); tell(T('theme_failed')); });
+  themeSaved ??= localStorage.getItem('kahpooTheme') || 'slate';  // what the server has (/api/me set it on start)
+  themeWant = e.target.value;
+  applyTheme(themeWant);  // show it at once
+  saveTheme();
 });

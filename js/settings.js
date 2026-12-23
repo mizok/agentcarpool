@@ -123,7 +123,7 @@ function startApp() {
     $('accountTitle').textContent = T('account_of', j.name);
     $('usageBtn').hidden = $('membersBtn').hidden = $('settingsBtn').hidden = !j.owner;
     applyBot(j.bot);
-    applyTheme(j.theme);
+    if (!themeSaving) { themeSaved = j.theme || 'slate'; applyTheme(themeSaved); }  // the server's copy, unless a pick is being saved
   }).catch(() => {});
   loadSkills();
   resyncPush();

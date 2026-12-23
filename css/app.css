@@ -406,7 +406,7 @@ header {
   background: var(--face); color: #fff; font-size: 32px; font-weight: 600; line-height: 1;
 }
 .person__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.link-btn { align-self: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; cursor: pointer; }
+.link-btn { align-self: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 15px; cursor: pointer; }
 
 /* change PIN */
 .dlg { width: min(340px, calc(100% - 32px)); padding: 22px 20px 16px; border: 0; border-radius: 20px; background: var(--raised); color: var(--text); box-shadow: var(--lift-modal); }

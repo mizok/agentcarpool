@@ -1433,7 +1433,7 @@ class Handler(BaseHTTPRequestHandler):
             t = str(self.body().get("theme", ""))
             if t not in THEMES:
                 return self.send(400, {"error": "bad_theme"})
-            (u["dir"] / "theme.json").write_text(json.dumps({"theme": t}))
+            write_json(u["dir"] / "theme.json", {"theme": t})
             return self.send(200, {"ok": True})
         if path == "/api/bot/avatar/reset":
             (u["dir"] / "avatar.jpg").unlink(missing_ok=True)
