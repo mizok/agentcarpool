@@ -211,6 +211,7 @@ $('lightbox').addEventListener('close', () => getSelection()?.removeAllRanges())
 // iPhone only offers push to a site added to the Home Screen; elsewhere the browser asks for permission once.
 const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const iosTab = /iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.standalone;
+const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let pushOn = false; // known before the tap, so the permission prompt can run inside the tap (Safari insists)
 const postJSON = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const pushSub = async () => { const r = pushOK && await navigator.serviceWorker.getRegistration('/'); return r ? r.pushManager.getSubscription() : null; };
@@ -230,7 +231,9 @@ async function renderNotify(failed) {
   $('notifyState').toggleAttribute('data-on', pushOn);
   $('notifyBtn').setAttribute('aria-pressed', pushOn);
   $('notifyHint').textContent = hint;
-  $('notifyHint').hidden = !hint;
+  // only the Home Screen app offers it: a browser tab gets no row (one already on stays, so it can be turned off)
+  $('notifyBtn').hidden = !installed && !pushOn;
+  $('notifyHint').hidden = !hint || $('notifyBtn').hidden;
 }
 
 $('notifyBtn').addEventListener('click', async () => {
@@ -375,10 +378,14 @@ function applyTheme(t) {
   try { localStorage.setItem('kahpooTheme', t); } catch {}
   const r = document.querySelector(`#themes input[value="${t}"]`);
   if (r) r.checked = true;
+  $('themeName').textContent = T('theme_' + t);
 }
 $('themes').insertAdjacentHTML('beforeend', Object.entries(THEMES).map(([t, c]) =>
-  `<label class="theme-dot" style="--dot:${c}" title="${T('theme_' + t)}"><input type="radio" name="theme" value="${t}" aria-label="${T('theme_' + t)}"></label>`).join(''));
+  `<label class="theme-opt" style="--dot:${c}"><input type="radio" name="theme" value="${t}"><i></i><span>${T('theme_' + t)}</span></label>`).join(''));
 applyTheme(localStorage.getItem('kahpooTheme') || 'slate');
+$('themeBtn').addEventListener('click', () => openDlg($('themeDlg')));  // on top of the menu: closing comes back to it
+$('themeDone').addEventListener('click', () => closeDlg($('themeDlg')));
+$('themeClose').addEventListener('click', () => closeDlg($('themeDlg')));
 $('themes').addEventListener('change', e => {
   const t = e.target.value, was = localStorage.getItem('kahpooTheme') || 'slate';
   applyTheme(t);  // show it at once; put it back if the server says no

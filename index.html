@@ -15,7 +15,7 @@
 <link rel="icon" href="/icon.png">
 <meta property="og:title" content="{{og_title}}">
 <meta property="og:description" content="{{og_desc}}">
-<meta property="og:image" content="{{origin}}/apple-touch-icon.png?v=3"> <!-- bump v when the logo changes: chat apps cache previews by image URL -->
+<meta property="og:image" content="{{origin}}/apple-touch-icon.png?v=4"> <!-- bump v when the logo changes: chat apps cache previews by image URL -->
 <title>Kahpoo</title>
 <link rel="stylesheet" href="/css/app.css">
 </head>
@@ -78,7 +78,7 @@
 
 <section id="gate" hidden aria-labelledby="gateTitle">
   <div class="gate__box">
-    <img class="gate__icon" src="/icon.png" alt="">
+    <img class="gate__icon" src="/logo.svg" alt="">
     <h1 id="gateTitle" data-i18n="app"></h1>
     <p class="gate__tag" data-i18n="tagline"></p>
     <p id="gateHint"></p>
@@ -101,7 +101,7 @@
   <div class="used-row"><p class="dlg-sub" id="usedLine" hidden></p><button id="cleanBtn" class="link-btn" type="button" data-i18n="clean"></button></div>
   <div class="dlg-menu">
     <button id="botBtn" class="dlg-row" type="button"><span data-i18n="bot_title"></span><svg class="i"><use href="#i-chevron"/></svg></button>
-    <fieldset class="themes" id="themes"><legend data-i18n="theme"></legend></fieldset>
+    <button id="themeBtn" class="dlg-row" type="button"><span data-i18n="theme"></span><span class="theme-now"><i></i><span id="themeName"></span><svg class="i"><use href="#i-chevron"/></svg></span></button>
     <button id="notifyBtn" class="dlg-row" type="button"><span data-i18n="notify"></span><span class="dlg-state" id="notifyState"></span></button>
     <p class="dlg-hint" id="notifyHint" hidden></p>
     <button id="pwBtn" class="dlg-row" type="button"><span data-i18n="change_pin"></span><svg class="i"><use href="#i-chevron"/></svg></button>
@@ -209,6 +209,15 @@
     <p id="settingsMsg" role="status" hidden></p>
     <button id="settingsSave" class="btn-primary" type="submit" form="settingsForm" data-i18n="save"></button>
   </div>
+</dialog>
+
+<dialog tabindex="-1" id="themeDlg" class="dlg" aria-labelledby="themeTitle">
+  <button id="themeClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
+  <h2 id="themeTitle" data-i18n="theme"></h2>
+  <p class="dlg-sub" data-i18n="theme_sub"></p>
+  <div class="theme-preview" aria-hidden="true"><span class="avatar"><img src="/logo.svg" alt=""></span><span class="theme-preview__bubble" data-i18n="theme_sample"></span></div>
+  <fieldset class="themes" id="themes"><legend class="sr-only" data-i18n="theme"></legend></fieldset>
+  <div class="dlg-actions"><button id="themeDone" type="button" data-i18n="done"></button></div>
 </dialog>
 
 <dialog tabindex="-1" id="usageDlg" class="dlg" aria-labelledby="usageTitle">
