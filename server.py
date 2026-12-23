@@ -805,6 +805,7 @@ def run_agent(u, prompt, images):
                 return trouble_text(u["id"], kind)
             return (reply if AGENT != "claude" else "") or tr(u["id"], "failed")  # a Claude error text isn't for them
         set_trouble(None)
+        u["turn_ok"] = True  # the agent took this turn: what the prompt told it, it now knows
         if got.get("thread") and got["thread"] != thread:
             with lock:
                 u["conv"]["thread"] = got["thread"]
@@ -1015,18 +1016,20 @@ def worker():
                 prompt += "\n\n" + tr(uid, "create_note")
             images = [u["files"] / n for n in names if Path(n).suffix.lower() in IMAGE_EXT]
             prepare_workspace(u)  # its own clean-up is logged before the note below is written
-            with lock:
-                told = [d for d in u["conv"].get("deleted") or [] if not d.get("told")]
-                for d in told:
-                    d["told"] = True
-                save(u)
+            untold = [d for d in u["conv"].get("deleted") or [] if not d.get("told")]
+            told = untold[:20]  # the ones named; the rest are named at the next turns
             if told:
-                paths = [d["path"] for d in told]
-                more = len(paths) - 20
-                prompt = tr(uid, "deleted_note").format(", ".join(paths[:20]) + (tr(uid, "and_more").format(more) if more > 0 else "")) + "\n\n" + prompt
+                more = len(untold) - len(told)
+                prompt = tr(uid, "deleted_note").format(", ".join(d["path"] for d in told) + (tr(uid, "and_more").format(more) if more > 0 else "")) + "\n\n" + prompt
             before, scratch = snapshot(u["files"]), drafts(u)
             try:
+                u["turn_ok"] = False
                 reply = run_agent(u, prompt, images)
+                if u["turn_ok"] and told:  # only once the agent has had the turn (a failed one heard nothing)
+                    with lock:
+                        for d in told:
+                            d["told"] = True
+                        save(u)
             finally:
                 stash_generated(u)
             # ponytail: a file uploaded while the job runs also counts as a result; exclude it if that ever bites

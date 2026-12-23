@@ -216,10 +216,22 @@ class KahpooTest(unittest.TestCase):
         self.say(t, "ECHOALL in B")
         self.assertNotIn("layer.png", self.texts(t)[-1])               # B never had it
         self.call("POST", f"/api/conversations/{a}/open", token=t)
+        self.say(t, "FAILLOGIN in A")                                 # a failed turn heard nothing
+        self.assertFalse(conv(a)["deleted"][0].get("told"))
         self.say(t, "ECHOALL in A")
         self.assertIn("tmp/poster/layer.png", self.texts(t)[-1])       # A hears it, once
         self.say(t, "ECHOALL again")
         self.assertNotIn("layer.png", self.texts(t)[-1])
+        many = conv(a)
+        many["deleted"] = [{"path": f"tmp/p{i}.png", "ts": 1, "why": "clean"} for i in range(25)]
+        (self.data / "users/told/convs" / f"{a}.json").write_text(json.dumps(many))
+        self.call("POST", f"/api/conversations/{a}/open", token=t)  # read it back from disk
+        self.say(t, "ECHOALL many")
+        self.assertIn("tmp/p19.png", self.texts(t)[-1])
+        self.assertIn("5 more", self.texts(t)[-1])
+        self.assertEqual([d["path"] for d in conv(a)["deleted"] if not d.get("told")], [f"tmp/p{i}.png" for i in range(20, 25)])
+        self.say(t, "ECHOALL rest")
+        self.assertIn("tmp/p24.png", self.texts(t)[-1])                # the five not named last time
 
     def test_delete_with_files_and_scratch_cleanup(self):
         t = self.join("tidy")
