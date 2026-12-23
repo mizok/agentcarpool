@@ -401,6 +401,7 @@ class KahpooTest(unittest.TestCase):
         text = agents.read_text()
         self.assertIn("請你記住的事", text)
         self.assertIn("回答簡短一點", text)
+        self.assertLess(text.index("以下面寫的為準"), text.index("回答簡短一點"))  # which wins, said before their words
         self.assertIn("skills/", text)  # where to save skills it creates
         self.assertNotIn("scribbled", text)
         self.assertEqual(self.call("GET", "/api/prompt", token=t)[1]["text"].strip(), "回答簡短一點")
