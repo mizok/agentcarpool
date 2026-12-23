@@ -14,9 +14,22 @@ You may already use an AI tool like [Codex](https://developers.openai.com/codex)
 
 The catch: the people you'd share it with can't type commands, and they aren't sitting at your computer.
 
-Kahpoo (say "carpool" with an accent) puts a chat page in front of it. Family or friends open a web address on their own phone, **types like they're texting**, and Kahpoo does the job and sends the result back in the chat.
+Kahpoo (say "carpool" with an accent) puts a chat page in front of it. Family or friends open a web address on their own phone, **type like they're texting**, and Kahpoo does the job and sends the result back in the chat.
 
-The name says it: your AI tool is running anyway, so let the people around you ride along in the empty seats.
+## What is an agent carpool?
+
+One person drives and the people going the same way ride along. Kahpoo is built around that picture:
+
+| Carpool | Kahpoo |
+|---|---|
+| 🚗 The car | Your computer and the AI account you're already signed in to |
+| 🔑 The driver | You. It's your car: you decide who gets in and how the fuel is shared |
+| 💺 A seat each | Everyone has their own folder, chats and things to remember. Nobody else can see or touch them |
+| ⛽ The tank | The AI account's usage allowance, shared by everyone |
+| 🛑 Stop before it runs dry | Once usage reaches the line you set, everyone else pauses so some is left for you |
+| 🙋 Riders don't need a car | Family and friends need no subscription and nothing to install, just a phone |
+
+It's a **carpool, not a ride-hailing service**: you're driving people you know, not strangers. Whether one subscription may be shared this way depends on your AI provider's terms, so check them first.
 
 ## What can they ask for?
 
