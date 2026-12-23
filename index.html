@@ -309,7 +309,27 @@
   .step-in { animation: pop-in .22s var(--arrive); }
   .swap-in { animation: fade-in .22s var(--arrive); }
   .chip.is-in { animation: chip-in .18s var(--arrive); transform-origin: left center; }
+  /* loading placeholders: only when a load takes a moment (see loading()); the sweep says "still on its way" */
+  .sk { position: relative; overflow: hidden; background: var(--line); border-radius: 12px; }
+  .sk::after {
+    content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / .5), transparent);
+    animation: sweep 1.4s linear infinite;
+  }
+  @media (prefers-color-scheme: dark) { .sk::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / .07), transparent); } }
+  @keyframes sweep { to { transform: translateX(100%); } }
+  .sk-group { display: flex; flex-direction: column; gap: 8px; }
+  .is-loading > :not(.sk-group) { display: none !important; }   /* what was there before waits out of sight */
+  .sk-in { animation: fade-in .24s var(--arrive); }
+  #thread > .sk-group { gap: 10px; margin-top: 4px; }
+  .sk-bubble { height: 44px; border-radius: var(--radius); }
+  .sk-bubble.me { align-self: flex-end; width: 52%; }
+  .sk-bubble.bot { align-self: flex-start; width: 74%; height: 92px; }
+  #people > .sk-group { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 14px; }
+  .photo.sk img { opacity: 0; }
+  .photo img { transition: opacity .24s var(--arrive); }
   @media (prefers-reduced-motion: reduce) {
+    .sk::after { display: none; }
     *, *::before { animation: none !important; transition: none !important; }
     dialog::backdrop { animation: none !important; }
     .dots i { opacity: .7; }
@@ -654,7 +674,7 @@
 
 <main id="log">
   <div id="thread" class="wrap" aria-live="polite">
-    <section id="empty">
+    <section id="empty" hidden>
       <div class="avatar" aria-hidden="true"><img src="/icon.png" alt=""></div>
       <h2 id="hi" data-i18n="hi_anon"></h2>
       <p data-i18n-html="empty_sub"></p>
@@ -1088,6 +1108,30 @@
 
   const icon = id => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
 
+  // A load that takes a moment shows placeholders in box: not before 120 ms (a quick one never flashes),
+  // and once shown, for at least 380 ms (no strobe). What was in box waits hidden, and comes back if it fails.
+  async function loading(box, rows, task) {
+    let shown = 0, group;
+    const t = setTimeout(() => {
+      group = el('div', 'sk-group'); group.setAttribute('aria-hidden', 'true');
+      group.append(...rows());
+      box.append(group); box.classList.add('is-loading'); box.setAttribute('aria-busy', 'true');
+      shown = performance.now();
+    }, 120);
+    try { return await task; }
+    finally {
+      clearTimeout(t);
+      if (shown) {
+        await new Promise(r => setTimeout(r, 380 - (performance.now() - shown)));
+        group.remove(); box.classList.remove('is-loading'); box.removeAttribute('aria-busy');
+        replay(box, 'sk-in');
+      }
+    }
+  }
+  const sk = (cls, css) => { const d = el('div', 'sk ' + (cls || '')); if (css) d.style.cssText = css; return d; };
+  const skRows = (n, h) => () => Array.from({ length: n }, (_, i) => sk('', `height:${h}px; opacity:${1 - i * .18}`));
+  const chatSk = () => [sk('sk-bubble me'), sk('sk-bubble bot'), sk('sk-bubble me', 'width:38%')];
+
   async function api(url, opts = {}) {
     const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), 'X-Key': KEY } });
     if (r.status === 403) logout();
@@ -1141,6 +1185,7 @@
       const a = el('a', 'photo');
       a.href = fileUrl(name); a.target = '_blank'; a.setAttribute('aria-label', T('open_photo', name));
       const img = new Image(); img.src = a.href + '&thumb=1'; img.alt = ''; img.loading = 'lazy'; // thumbnails in the chat; the original opens on tap
+      if (!img.complete) { a.classList.add('sk'); img.onload = img.onerror = () => a.classList.remove('sk'); }
       a.append(img);
       a.addEventListener('click', e => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
@@ -1849,9 +1894,10 @@
     }
     showEl($('past'));
     const list = $('pastList');
-    if (!list.childElementCount) list.replaceChildren(el('p', 'past-empty', T('loading')));
     try {
-      const { conversations, limit } = await api('/api/conversations');
+      const get = api('/api/conversations');  // a list already on screen just refreshes in place
+      const { conversations, limit } = await (list.childElementCount ? get
+        : loading(list, () => [sk('', 'height:10px; width:40%; margin:4px 4px 10px'), ...skRows(5, 60)()], get));
       pastFull = conversations.length >= limit;
       list.replaceChildren();
       const q = el('div');
@@ -1920,9 +1966,11 @@
   async function openConv(c) {
     if (c.current) return closePast();
     try {
-      await api(`/api/conversations/${encodeURIComponent(c.id)}/open`, { method: 'POST' });
-      closePast();
-      await poll();
+      await loading(thread, chatSk, (async () => {
+        await api(`/api/conversations/${encodeURIComponent(c.id)}/open`, { method: 'POST' });
+        closePast();
+        await poll();
+      })());
       refreshPast();
       log.scrollTop = log.scrollHeight;
     } catch (e) {
@@ -1986,7 +2034,8 @@
     const box = $('people');
     box.replaceChildren(); box.hidden = false;
     try {
-      const { people } = await (await fetch('/api/people')).json();
+      const { people } = await loading(box, () => [sk('', 'width:132px; height:142px; border-radius:20px'), sk('', 'width:132px; height:142px; border-radius:20px')],
+        fetch('/api/people').then(r => r.json()));
       const saved = localStorage.getItem('helperUser');
       const pick = (p, tapped) => {
         person = p; localStorage.setItem('helperUser', p.id); showGate('login');
@@ -2052,12 +2101,18 @@
   const size = b => b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(2)} GB`;
   $('pinBtn').addEventListener('click', () => {
     openDlg($('accountDlg'));
-    api('/api/me').then(j => {
+    const owner = !$('settingsBtn').hidden;  // known since sign-in: its meters get their place right away
+    const req = api('/api/me'), waits = [req];
+    $('usedLine').hidden = false;
+    $('acctWrap').hidden = !owner;
+    if (!$('usedLine').textContent) waits.push(loading($('usedLine'), () => [sk('', 'height:14px; width:9em; margin:3px auto')], req));
+    if (owner && !$('acctBox').childElementCount) waits.push(loading($('acctBox'), skRows(2, 38), req));
+    Promise.all(waits).then(([j]) => {
       $('usedLine').textContent = j.quota_mb ? T('used_of', size(j.used || 0), j.quota_mb) : T('used', size(j.used || 0));
       $('usedLine').hidden = false;
       $('acctWrap').hidden = !j.account;
       if (j.account) renderAccount(j.account, j.gate);
-    }).catch(() => {});
+    }).catch(() => { if (!$('usedLine').textContent) $('usedLine').hidden = true; });
   });
   $('accountClose').addEventListener('click', () => closeDlg($('accountDlg')));
   // a tap on the dimmed backdrop closes the menu (not the forms, so no typing is lost)
@@ -2113,7 +2168,8 @@
   async function loadMembers() {
     const list = $('memberList');
     try {
-      const { me, people } = await api('/api/admin/people');
+      const get = api('/api/admin/people');
+      const { me, people } = await (list.childElementCount ? get : loading(list, skRows(3, 58), get));
       list.replaceChildren(...people.map(p => {
         const row = el('div', 'member'), text = el('div', 'member__text'), name = el('span', 'member__name', p.name);
         if (p.owner) name.append(el('span', 'member__badge', T('owner_badge')));
@@ -2291,7 +2347,11 @@
     closeDlg($('accountDlg'));
     settingsMsg('');
     openDlg($('settingsDlg'));
-    try { renderSettings(await api('/api/admin/settings')); } catch { settingsMsg('load_failed', 'is-bad'); }
+    const form = $('settingsForm');
+    try {
+      const get = api('/api/admin/settings');
+      renderSettings(await (form.childElementCount ? get : loading(form, skRows(6, 62), get)));
+    } catch { settingsMsg('load_failed', 'is-bad'); }
   });
   $('settingsClose').addEventListener('click', () => closeDlg($('settingsDlg')));
   $('settingsForm').addEventListener('input', () => settingsMsg(''));
@@ -2366,7 +2426,7 @@
       $('membersBtn').hidden = $('settingsBtn').hidden = !j.owner;
     }).catch(() => {});
     loadSkills();
-    poll();
+    loading(thread, chatSk, poll());
     if (wide.matches) openPast(false, true);
   }
 
