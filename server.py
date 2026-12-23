@@ -1157,7 +1157,8 @@ class Handler(BaseHTTPRequestHandler):
                 conv = u["conv"]
                 new = conv["messages"][after + 1:]
                 busy = u["pending"] > 0
-                u["seen"] = time.time()  # the page only polls while it's on screen: no push needed now
+                if q.get("look") == ["1"]:  # a page in use right now (focused, not just an open tab): no push needed
+                    u["seen"] = time.time()
             progress = {"elapsed": int(time.time() - u["started"]), "step": u["step"]} if busy and u["started"] else None
             body = {"messages": new, "epoch": conv["id"], "busy": busy, "progress": progress}
             if load_cfg()[u["id"]].get("owner"):  # what stops everyone: the host's to fix
