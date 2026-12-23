@@ -56,6 +56,7 @@ $('switchBtn').addEventListener('click', () => {
 });
 function logout() {
   KEY = '';
+  applyBot();
   localStorage.removeItem('helperToken');
   $('past').hidden = $('pastScrim').hidden = true;
   showGate('login');
@@ -275,3 +276,54 @@ function showTrouble(t) {
   $('troubleCmd').hidden = !cmds[t.kind];
 }
 $('lbShare').addEventListener('click', () => lbShown && shareFile(lbShown.name));
+
+// ---------- the assistant's name and picture: each person's own ----------
+let botAvatar = 0, botPick = null;  // botPick: a JPEG to upload, 'reset', or null (unchanged)
+const avatarUrl = v => v ? `/api/bot/avatar?k=${encodeURIComponent(KEY)}&v=${v}` : '/icon.png';
+function applyBot(b = {}) {
+  BOT_NAME = b.name || ''; botAvatar = b.avatar || 0;
+  applyI18n();
+  document.querySelectorAll('.avatar img:not(#botImg)').forEach(i => { i.src = avatarUrl(botAvatar); });
+  // the notification's title (sw.js): pushes carry nothing, so the worker reads the name from here
+  self.caches?.open('kahpoo').then(c => c.put('/bot-name', new Response(T('app')))).catch(() => {});
+}
+// a centred square, 256 px, as JPEG: small enough to send, and the server only takes JPEG
+async function squareJpeg(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
+    c.width = c.height = 256;
+    c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 256, 256);
+    return await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(), 'image/jpeg', .85));
+  } finally { URL.revokeObjectURL(url); }
+}
+const botFail = msg => { $('botError').textContent = msg || ''; $('botError').hidden = !msg; };
+$('botBtn').addEventListener('click', () => {
+  closeDlg($('accountDlg'));
+  botPick = null; botFail('');
+  $('botName').value = BOT_NAME; $('botName').placeholder = I18N[LANG].app;
+  $('botImg').src = avatarUrl(botAvatar);
+  openDlg($('botDlg'));
+});
+$('botFile').addEventListener('change', async () => {
+  const f = $('botFile').files[0];
+  $('botFile').value = '';
+  if (!f) return;
+  try { botPick = await squareJpeg(f); $('botImg').src = URL.createObjectURL(botPick); botFail(''); }
+  catch { botFail(T('bot_bad_img')); }
+});
+$('botReset').addEventListener('click', () => { botPick = 'reset'; $('botImg').src = '/icon.png'; });
+$('botCancel').addEventListener('click', () => closeDlg($('botDlg')));
+$('botForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('botSave').disabled = true;
+  try {
+    if (botPick === 'reset') await post('/api/bot/avatar/reset', {});
+    else if (botPick) await api('/api/bot/avatar', { method: 'PUT', body: botPick });
+    await post('/api/bot', { name: $('botName').value });
+    applyBot((await api('/api/me')).bot);
+    closeDlg($('botDlg'));
+  } catch { botFail(T('failed_retry')); }
+  finally { $('botSave').disabled = false; }
+});

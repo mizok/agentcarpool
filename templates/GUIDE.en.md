@@ -36,6 +36,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## Account and settings (person icon)
 
+- **Name and picture**: give Kahpoo another name and picture (a pet, a favourite cartoon…); only they see it
 - **Things to remember about me**: what Kahpoo should always keep in mind (e.g. "keep answers short"). Kahpoo reads it before every request; nobody else can see it
 - **Tell me when a reply is ready**: once on, a notification arrives when Kahpoo finishes. Only when they're not looking at Kahpoo; it just says "Kahpoo replied" with nothing from the chat
   - **On iPhone, first** tap Safari's Share button, then "Add to Home Screen", and open Kahpoo from that icon; only then can notifications be turned on
@@ -67,6 +68,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## What's new
 
+- Dec 23: give Kahpoo your own name and picture ("Name and picture" in Account and settings)
 - Dec 23: share photos and files to LINE or another app in one tap (the share icon on an enlarged photo or next to a file)
 - Dec 23: the top edge of the iPhone home-screen app is no longer blurry (delete the icon and add it to the Home Screen again to get it)
 - Dec 23: a notification when a reply is ready (turn it on in Account and settings)

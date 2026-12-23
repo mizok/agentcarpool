@@ -78,7 +78,7 @@ const I18N = {
     member_id_ph: 'e.g. grandma', member_id_hint: 'Lowercase letters, digits, - and _, starting with a letter. Only used behind the scenes.',
     make_invite: 'Make invite link', invite_for: n => `Invite link for ${n}`,
     invite_note: 'Send it to them. It works once: they open it and choose their own PIN.', share: 'Share', done: 'Done',
-    bad_id: 'The account ID can only use lowercase letters, digits, - and _, starting with a letter.', taken: 'That account ID is already taken.', paused: t => `Lots of people are using it right now, so it's taking a break. Try again after ${t}.`, code: 'Code', choices: 'Quick replies', send_choices: 'Send', list_sep: ', ', mark: 'Mark what to change', mark_undo: 'Undo', mark_done: 'Done', mark_hint: 'Draw around what to change', mark_suffix: '-marked', mark_text: 'Please change the parts I circled: ', share: 'Share', share_file: n => `Share ${n}`, share_again: 'The file is ready. Tap Share again.', share_failed: "Couldn't share it. Please try again.", share_type: "This kind of file can't be shared from here. Open it and share from there.", quote: 'Quote', quote_remove: 'Remove quote', optional: 'optional', form_missing: s => `Still to fill in: ${s}`, form_colon: ': ',
+    bad_id: 'The account ID can only use lowercase letters, digits, - and _, starting with a letter.', taken: 'That account ID is already taken.', paused: t => `Lots of people are using it right now, so it's taking a break. Try again after ${t}.`, code: 'Code', choices: 'Quick replies', send_choices: 'Send', list_sep: ', ', mark: 'Mark what to change', mark_undo: 'Undo', mark_done: 'Done', mark_hint: 'Draw around what to change', mark_suffix: '-marked', mark_text: 'Please change the parts I circled: ', bot_title: 'Name and picture', bot_sub: 'Only you see these. Whatever its name, it says “I”.', bot_pick: 'Choose a picture', bot_reset: 'Use the original', bot_name: 'Name', bot_bad_img: "That picture couldn't be used. Try another one.", share_file: n => `Share ${n}`, share_again: 'The file is ready. Tap Share again.', share_failed: "Couldn't share it. Please try again.", share_type: "This kind of file can't be shared from here. Open it and share from there.", quote: 'Quote', quote_remove: 'Remove quote', optional: 'optional', form_missing: s => `Still to fill in: ${s}`, form_colon: ': ',
     skill_remove: t => `Don't use “${t}”`, file_remove: n => `Remove ${n}`,
     too_large: 'That file is too big. Try a smaller one.',
     send_failed: "Didn't send. The connection seems shaky. Your text is still here; just press Send again.",
@@ -175,7 +175,7 @@ const I18N = {
     member_id_ph: '例如：grandma', member_id_hint: '英文小寫開頭，後面可以接小寫英文、數字、- 和 _。只在背後使用，對方看不到。',
     make_invite: '產生邀請連結', invite_for: n => `給 ${n} 的邀請連結`,
     invite_note: '傳給對方就好。這個連結只能用一次，對方打開後自己設定密碼。', share: '分享', done: '完成',
-    bad_id: '帳號代號只能用英文小寫開頭，後面接小寫英文、數字、- 和 _。', taken: '這個帳號代號已經有人用了。', paused: t => `現在大家用得比較多，卡噗先休息一下，${t} 之後再來。`, code: '程式碼', choices: '可以直接點的回覆', send_choices: '送出', list_sep: '、', mark: '圈出要改的地方', mark_undo: '上一步', mark_done: '完成', mark_hint: '用手指圈出要改的地方', mark_suffix: '-圈選', mark_text: '幫我改圈起來的地方：', share: '分享', share_file: n => `分享 ${n}`, share_again: '檔案準備好了，請再按一次「分享」。', share_failed: '分享沒有成功，請再試一次。', share_type: '這種檔案沒辦法直接分享，請先打開它，再從那裡分享。', quote: '引用', quote_remove: '取消引用', optional: '可不填', form_missing: s => `還沒填：${s}`, form_colon: '：',
+    bad_id: '帳號代號只能用英文小寫開頭，後面接小寫英文、數字、- 和 _。', taken: '這個帳號代號已經有人用了。', paused: t => `現在大家用得比較多，卡噗先休息一下，${t} 之後再來。`, code: '程式碼', choices: '可以直接點的回覆', send_choices: '送出', list_sep: '、', mark: '圈出要改的地方', mark_undo: '上一步', mark_done: '完成', mark_hint: '用手指圈出要改的地方', mark_suffix: '-圈選', mark_text: '幫我改圈起來的地方：', bot_title: '名字和頭像', bot_sub: '只有你看得到。不管叫什麼名字，它都會用「我」自稱。', bot_pick: '換一張頭像', bot_reset: '用原本的', bot_name: '名字', bot_bad_img: '這張圖用不了，換一張試試。', share_file: n => `分享 ${n}`, share_again: '檔案準備好了，請再按一次「分享」。', share_failed: '分享沒有成功，請再試一次。', share_type: '這種檔案沒辦法直接分享，請先打開它，再從那裡分享。', quote: '引用', quote_remove: '取消引用', optional: '可不填', form_missing: s => `還沒填：${s}`, form_colon: '：',
     skill_remove: t => `不用「${t}」`, file_remove: n => `移除 ${n}`,
     too_large: '檔案太大了，換小一點的檔案再試一次。',
     send_failed: '沒送出去，網路好像不太穩。你打的字還在，再按一次「送出」就好。',
@@ -201,15 +201,21 @@ const I18N = {
     old_pin_wrong: '目前的密碼不對。',
   },
 };
+// The name someone gave their assistant replaces the default in the lines about the assistant itself
+// (not in the ones about the app: its folder, its home-screen icon, signing in to it).
+let BOT_NAME = '';
+const ABOUT_BOT = new Set(['app', 'my_prompt', 'prompt_sub', 'del_files_note', 'acct_empty', 'set_work', 'paused', 'busy_new', 'busy_switch', 'offline']);
 const T = (k, ...a) => {
-  const v = I18N[LANG][k] ?? I18N.en[k];
-  return typeof v === 'function' ? v(...a) : v;
+  let v = I18N[LANG][k] ?? I18N.en[k];
+  v = typeof v === 'function' ? v(...a) : v;
+  return BOT_NAME && ABOUT_BOT.has(k) && typeof v === 'string' ? v.replaceAll(I18N[LANG].app, BOT_NAME) : v;
 };
 document.documentElement.lang = LANG === 'zh-TW' ? 'zh-Hant' : 'en';
 document.title = T('doc_title');
 document.body.dataset.drop = T('drop_here');
 $('appTitle').content = T('app');
-document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = T(e.dataset.i18n); });
+const applyI18n = () => document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = T(e.dataset.i18n); });
+applyI18n();
 document.querySelectorAll('[data-i18n-html]').forEach(e => { e.innerHTML = T(e.dataset.i18nHtml); }); // our own strings only
 document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = T(e.dataset.i18nPh); });
 document.querySelectorAll('[data-i18n-title]').forEach(e => { e.title = T(e.dataset.i18nTitle); });

@@ -118,6 +118,8 @@ def gate():
 os.environ["CODEX_HOME"] = str(CODEX_HOME)
 PY_USERBASE = site.getuserbase()  # pip --user packages (e.g. Pillow), found again after HOME moves
 MAX_PROMPT = 4000                 # characters of personal instructions
+BOT_NAME_MAX = 12                 # characters of the name someone gives their assistant
+AVATAR_MAX = 300_000              # bytes; the page sends a 256 px JPEG
 CREATOR = "skill-creator"         # Codex system skill that writes new skills
 
 # Text the server itself writes into a chat or a prompt, in the account's language.
@@ -128,11 +130,11 @@ TEXT = {
         "paused": "Lots of people are using it right now, so I'm taking a break. Please try again after {}.",
         "failed": "Sorry, something went wrong and I couldn't finish. Please try again, or try later.",
         "error": "Sorry, something went wrong on my end.",
-        "fail_login": "Kahpoo's AI account needs to sign in again, so I can't do anything until that's fixed. I've let the person who runs Kahpoo know.",
+        "fail_login": "My AI account needs to sign in again, so I can't do anything until that's fixed. I've let the person who runs this know.",
         "fail_login_owner": "The AI account's sign-in has expired. In the Kahpoo folder on this computer, run:\n\n```\n{}\n```\n\nThen everyone can carry on.",
         "fail_quota": "The AI's usage allowance has run out for now. It comes back after {}, so please try again then.",
         "fail_quota_later": "The AI's usage allowance has run out for now. Please try again later.",
-        "fail_missing": "Kahpoo can't find its AI program, so I can't do anything until that's fixed. I've let the person who runs Kahpoo know.",
+        "fail_missing": "I can't find my AI program, so I can't do anything until that's fixed. I've let the person who runs this know.",
         "fail_missing_owner": "Kahpoo can't find the AI program (`{}`). An upgrade may have moved it. In the Kahpoo folder run `python3 server.py install-service`, then `python3 server.py check-sandbox`.",
         "done": "Done.",
         "files_only": "(Only files were sent, with no request. Ask what they would like done.)",
@@ -141,8 +143,10 @@ TEXT = {
         "sent_files": "(sent files)",
         "empty": "(empty)",
         "prompt_heading": "## What {} asked you to keep in mind",
-        "guide_now": "## Right now, for {name}\n\n- Role: {role}\n- Notifications: {notify}\n- Things to remember: {prompt}\n- Special tools: {skills}\n",
+        "bot_default": "Kahpoo",
+        "guide_now": "## Right now, for {name}\n\n- Your name: {bot}\n- Role: {role}\n- Notifications: {notify}\n- Things to remember: {prompt}\n- Special tools: {skills}\n",
         "guide_owner": "runs Kahpoo (can invite people, change settings, see the account's usage)", "guide_member": "member",
+        "guide_alias": " (they named you; wherever this guide says Kahpoo, it means you)",
         "guide_notify": "on for {} device(s)", "guide_off": "not on yet", "guide_set": "written", "guide_none": "none yet",
         "lost_thread": "(I can no longer read what we said earlier in this conversation, so I started fresh this time.)",
         "og_title": "Kahpoo",
@@ -155,14 +159,14 @@ TEXT = {
     "zh-TW": {
         "timeout": "這件事做太久了（超過 30 分鐘），我先停下來。可以把它拆小一點再交給我嗎？",
         "stopped": "（已停止。）",
-        "paused": "現在大家用得比較多，卡噗先休息一下，{} 之後再來。",
+        "paused": "現在大家用得比較多，我先休息一下，{} 之後再來。",
         "failed": "抱歉，我這邊出了點問題，沒做完。可以再說一次，或晚點再試。",
         "error": "抱歉，我這邊出了點問題。",
-        "fail_login": "卡噗的 AI 帳號需要重新登入，處理好之前我暫時沒辦法做事。已經通知管理卡噗的人了。",
+        "fail_login": "我的 AI 帳號需要重新登入，處理好之前暫時沒辦法做事。已經通知管理的人了。",
         "fail_login_owner": "AI 帳號的登入過期了。在這台電腦的卡噗資料夾裡執行：\n\n```\n{}\n```\n\n登入好，大家就能繼續用。",
         "fail_quota": "這段時間的 AI 用量額度用完了，{} 之後會恢復，到時候再試試。",
         "fail_quota_later": "這段時間的 AI 用量額度用完了，請晚點再試試。",
-        "fail_missing": "卡噗找不到 AI 程式，處理好之前我暫時沒辦法做事。已經通知管理卡噗的人了。",
+        "fail_missing": "我找不到 AI 程式，處理好之前暫時沒辦法做事。已經通知管理的人了。",
         "fail_missing_owner": "卡噗找不到 AI 程式（`{}`），可能是升級後換了位置。在卡噗資料夾執行 `python3 server.py install-service`，再執行 `python3 server.py check-sandbox` 確認。",
         "done": "做完了。",
         "files_only": "（只傳了檔案沒說要做什麼，請先問一下要做什麼）",
@@ -171,8 +175,10 @@ TEXT = {
         "sent_files": "（傳了檔案）",
         "empty": "（沒有內容）",
         "prompt_heading": "## {} 請你記住的事",
-        "guide_now": "## {name} 的現況\n\n- 身分：{role}\n- 通知：{notify}\n- 請卡噗記住的事：{prompt}\n- 特別功能：{skills}\n",
+        "bot_default": "卡噗",
+        "guide_now": "## {name} 的現況\n\n- 你的名字：{bot}\n- 身分：{role}\n- 通知：{notify}\n- 請卡噗記住的事：{prompt}\n- 特別功能：{skills}\n",
         "guide_owner": "管理卡噗的人（可以邀請人、改設定、看帳號用量）", "guide_member": "一般成員",
+        "guide_alias": "（對方幫你取的；說明裡的「卡噗」指的就是你）",
         "guide_notify": "已在 {} 台裝置開啟", "guide_off": "還沒開啟", "guide_set": "有寫", "guide_none": "還沒有",
         "lost_thread": "（之前這段對話的內容我讀不到了，這次先從頭開始。）",
         "og_title": "卡噗 Kahpoo",
@@ -468,6 +474,15 @@ def list_skills(lang, u):
                      for d in skill_dirs(u["ws"] / "skills") if d.name not in taken]
 
 
+def bot_name(u):
+    """What this person calls their assistant (users/<id>/bot.json, outside the workspace); the default otherwise."""
+    try:
+        n = json.loads((u["dir"] / "bot.json").read_text()).get("name", "")
+    except (OSError, ValueError):
+        n = ""
+    return n or TEXT[lang_of(u["id"])]["bot_default"]
+
+
 def write_guide(u, name, has_prompt):
     """KAHPOO.md: how the app works and what's new, plus this person's state. Read only when they ask about Kahpoo."""
     uid = u["id"]
@@ -478,7 +493,7 @@ def write_guide(u, name, has_prompt):
     t, n = TEXT[lang], len(load_subs(u))
     skills = [s["title"] for s in list_skills(lang, u)]
     now = t["guide_now"].format(
-        name=name, role=t["guide_owner"] if load_cfg().get(uid, {}).get("owner") else t["guide_member"],
+        bot=bot_name(u) + ("" if bot_name(u) == t["bot_default"] else t["guide_alias"]), name=name, role=t["guide_owner"] if load_cfg().get(uid, {}).get("owner") else t["guide_member"],
         notify=t["guide_notify"].format(n) if n else t["guide_off"], prompt=t["guide_set"] if has_prompt else t["guide_none"],
         skills=("、" if lang == "zh-TW" else ", ").join(skills) or t["guide_none"])
     no_link(u["ws"] / "KAHPOO.md").write_text(tpl.read_text() + "\n" + now)
@@ -492,7 +507,7 @@ def prepare_workspace(u):
     clean_files(u)
     tpl = TEMPLATES / f"AGENTS.{lang_of(uid)}.md"
     name = load_cfg().get(uid, {}).get("name", uid)
-    text = tpl.read_text().replace("{name}", name) if tpl.exists() else ""
+    text = tpl.read_text().replace("{name}", name).replace("{bot}", bot_name(u)) if tpl.exists() else ""
     mine = (u["dir"] / "prompt.md").read_text().strip() if (u["dir"] / "prompt.md").exists() else ""
     if mine:
         text += "\n\n" + tr(uid, "prompt_heading").format(name) + "\n\n" + mine + "\n"
@@ -1038,6 +1053,9 @@ class Handler(BaseHTTPRequestHandler):
             c = load_cfg()[u["id"]]
             me = {"name": c.get("name", u["id"]), "owner": bool(c.get("owner")), "used": used_bytes(u),
                   "quota_mb": 0 if c.get("owner") else setting("quota_mb")}
+            av = u["dir"] / "avatar.jpg"
+            me["bot"] = {"name": "" if bot_name(u) == tr(u["id"], "bot_default") else bot_name(u),
+                         "avatar": int(av.stat().st_mtime) if av.exists() else 0}  # the page busts its cache with this
             if c.get("owner"):  # the account's windows and where others pause: the host's business only
                 me["account"] = {k: {"used": w.get("used_percent"), "resets_at": w.get("resets_at")} for k, w in limits.items()}
                 me["gate"] = gate()
@@ -1069,6 +1087,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"text": f.read_text() if f.exists() else "", "limit": MAX_PROMPT})
         if path.startswith("/files/"):
             return self.file(u, path, q)
+        if path == "/api/bot/avatar":
+            av = u["dir"] / "avatar.jpg"
+            if not av.exists():
+                return self.send(404, {"error": "not_found"})
+            return self.send(200, av.read_bytes(), "image/jpeg", [("Cache-Control", "private, max-age=31536000"),
+                                                                ("X-Content-Type-Options", "nosniff")])
         self.send(404, {"error": "not_found"})
 
     def api_setup(self):
@@ -1270,6 +1294,16 @@ class Handler(BaseHTTPRequestHandler):
             (u["dir"] / "prompt.md").write_text(text + "\n" if text else "")
             log(f"[{u['id']}] updated personal instructions ({len(text)} chars)")
             return self.send(200, {"ok": True})
+        if path == "/api/bot":  # the name they give their assistant; empty brings back the default
+            name = " ".join(str(self.body().get("name", "")).split())  # one line, no control characters
+            if len(name) > BOT_NAME_MAX:
+                return self.send(400, {"error": "too_long"})
+            (u["dir"] / "bot.json").write_text(json.dumps({"name": name}, ensure_ascii=False))
+            log(f"[{u['id']}] named the assistant ({len(name)} chars)")
+            return self.send(200, {"ok": True})
+        if path == "/api/bot/avatar/reset":
+            (u["dir"] / "avatar.jpg").unlink(missing_ok=True)
+            return self.send(200, {"ok": True})
         if path == "/api/skills/delete":  # only this person's own skills; shared ones are the host's
             name = str(self.body().get("name", ""))
             d = u["ws"] / "skills" / name
@@ -1313,6 +1347,15 @@ class Handler(BaseHTTPRequestHandler):
         u = self.who(q)
         if not u:
             return self.send(403, {"error": "signed_out"})
+        if path == "/api/bot/avatar":
+            size = int(self.headers.get("Content-Length", 0))
+            if not 0 < size <= AVATAR_MAX:
+                return self.send(413, {"error": "too_large"})
+            data = self.rfile.read(size)
+            if not data.startswith(b"\xff\xd8\xff"):  # JPEG only: served as image/jpeg, never sniffed
+                return self.send(400, {"error": "not_jpeg"})
+            (u["dir"] / "avatar.jpg").write_bytes(data)
+            return self.send(200, {"ok": True})
         if path != "/api/upload":
             return self.send(404, {"error": "not_found"})
         size = int(self.headers.get("Content-Length", 0))

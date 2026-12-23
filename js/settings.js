@@ -131,6 +131,7 @@ function startApp() {
     $('hi').textContent = T('hi', j.name);
     $('accountTitle').textContent = T('account_of', j.name);
     $('membersBtn').hidden = $('settingsBtn').hidden = !j.owner;
+    applyBot(j.bot);
   }).catch(() => {});
   loadSkills();
   resyncPush();

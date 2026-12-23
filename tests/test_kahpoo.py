@@ -97,7 +97,7 @@ class KahpooTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/setup", {"invite": t, "pin": "12ab"}), (400, {"error": "pin_format"}))
         code, j = self.call("POST", "/api/setup", {"invite": t, "pin": "135790"})
         self.assertEqual(code, 200)
-        self.assertEqual(self.call("GET", "/api/me", token=j["token"])[1], {"name": "Ann", "owner": False, "used": 0, "quota_mb": 0})
+        self.assertEqual(self.call("GET", "/api/me", token=j["token"])[1], {"name": "Ann", "owner": False, "used": 0, "quota_mb": 0, "bot": {"name": "", "avatar": 0}})
         self.assertEqual(self.call("POST", "/api/setup", {"invite": t, "pin": "111111"}), (403, {"error": "invite_invalid"}))
         self.assertIn({"id": "ann", "name": "Ann"}, self.call("GET", "/api/people")[1]["people"])
         self.assertEqual(self.call("POST", "/api/login", {"user": "ann", "pin": "000000"})[0], 401)
@@ -344,6 +344,33 @@ class KahpooTest(unittest.TestCase):
         self.assertIn("通知：還沒開啟", guide)
         self.assertIn("身分：一般成員", guide)
         self.assertIn("KAHPOO.md", text)
+
+    def test_assistant_name_and_picture(self):
+        t = self.join("named", lang="zh-TW")
+        self.assertEqual(self.call("GET", "/api/me", token=t)[1]["bot"], {"name": "", "avatar": 0})
+        self.assertEqual(self.call("POST", "/api/bot", {"name": "x" * 13}, t), (400, {"error": "too_long"}))
+        self.assertEqual(self.call("POST", "/api/bot", {"name": " 小米\n "}, t)[0], 200)
+        self.say(t, "hi")
+        ws = self.data / "users/named/workspace"
+        self.assertIn("你叫「小米」", (ws / "AGENTS.md").read_text())
+        self.assertIn("不要拿自己的名字當主詞", (ws / "AGENTS.md").read_text())
+        guide = (ws / "KAHPOO.md").read_text()
+        self.assertIn("你的名字：小米（對方幫你取的", guide)
+        # the picture: JPEG only, kept outside the workspace, served back as image/jpeg
+        self.assertEqual(self.call("PUT", "/api/bot/avatar", token=t, raw=b"<svg onload=alert(1)>")[0], 400)
+        self.assertEqual(self.call("PUT", "/api/bot/avatar", token=t, raw=b"\xff\xd8\xff" + b"0" * 300_000)[0], 413)
+        self.assertEqual(self.call("PUT", "/api/bot/avatar", token=t, raw=b"\xff\xd8\xffjpeg")[0], 200)
+        bot = self.call("GET", "/api/me", token=t)[1]["bot"]
+        self.assertEqual(bot["name"], "小米")
+        self.assertGreater(bot["avatar"], 0)
+        self.assertEqual(self.call("GET", "/api/bot/avatar", token=t), (200, b"\xff\xd8\xffjpeg"))
+        self.assertEqual(self.call("GET", "/api/bot/avatar")[0], 403)
+        self.assertTrue((self.data / "users/named/avatar.jpg").exists())
+        self.assertEqual(self.call("POST", "/api/bot/avatar/reset", {}, t)[0], 200)
+        self.assertEqual(self.call("GET", "/api/bot/avatar", token=t)[0], 404)
+        self.assertEqual(self.call("POST", "/api/bot", {"name": ""}, t)[0], 200)  # back to the default
+        self.say(t, "again")
+        self.assertIn("你叫「卡噗」", (ws / "AGENTS.md").read_text())
 
     def test_private_skills(self):
         (self.data / "codex-home/skills/shared-one").mkdir(parents=True, exist_ok=True)
