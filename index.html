@@ -99,7 +99,6 @@
   <div id="acctWrap" hidden><h3 data-i18n="acct_now"></h3><div class="acct" id="acctBox"></div></div>
   <div class="dlg-menu">
     <button id="botBtn" class="dlg-row" type="button"><span data-i18n="bot_title"></span><svg class="i"><use href="#i-chevron"/></svg></button>
-    <button id="promptBtn" class="dlg-row" type="button"><span data-i18n="my_prompt"></span><svg class="i"><use href="#i-chevron"/></svg></button>
     <button id="notifyBtn" class="dlg-row" type="button"><span data-i18n="notify"></span><span class="dlg-state" id="notifyState"></span></button>
     <p class="dlg-hint" id="notifyHint" hidden></p>
     <button id="pwBtn" class="dlg-row" type="button"><span data-i18n="change_pin"></span><svg class="i"><use href="#i-chevron"/></svg></button>
@@ -159,7 +158,10 @@
       <span class="bot-face__badge" aria-hidden="true"><svg class="i"><use href="#i-pen"/></svg></span>
     </button>
     <label for="botName" data-i18n="bot_name"></label>
-    <input id="botName" maxlength="12" autocomplete="off" enterkeyhint="done">
+    <input id="botName" maxlength="12" autocomplete="off" enterkeyhint="next">
+    <label for="promptText" data-i18n="my_prompt"></label>
+    <textarea id="promptText" data-i18n-ph="prompt_ph"></textarea>
+    <p id="promptCount" aria-live="polite"></p>
     <p id="botError" role="alert" hidden></p>
     <div class="dlg-actions">
       <button id="botCancel" type="button" data-i18n="cancel"></button>
@@ -237,21 +239,6 @@
   </div>
   <canvas id="lbCanvas" hidden></canvas>
   <p class="lb-hint" id="lbHint" hidden data-i18n="mark_hint"></p>
-</dialog>
-
-<dialog tabindex="-1" id="promptDlg" class="dlg" aria-labelledby="promptTitle">
-  <h2 id="promptTitle" data-i18n="my_prompt"></h2>
-  <p class="dlg-sub" data-i18n="prompt_sub"></p>
-  <form id="promptForm">
-    <label for="promptText" class="sr-only" data-i18n="my_prompt"></label>
-    <textarea id="promptText" data-i18n-ph="prompt_ph"></textarea>
-    <p id="promptCount" aria-live="polite"></p>
-    <p id="promptError" role="alert" hidden></p>
-    <div class="dlg-actions">
-      <button id="promptCancel" type="button" data-i18n="cancel"></button>
-      <button id="promptSave" type="submit" data-i18n="save"></button>
-    </div>
-  </form>
 </dialog>
 
 <div id="pastScrim" hidden></div>

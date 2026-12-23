@@ -104,27 +104,6 @@ $('inviteDone').addEventListener('click', () => {
   loadMembers();
 });
 
-$('promptBtn').addEventListener('click', async () => {
-  closeDlg($('accountDlg'));
-  promptFail(''); $('promptText').value = ''; $('promptCount').textContent = T('loading'); $('promptSave').disabled = true;
-  openDlg($('promptDlg'));
-  try {
-    const j = await api('/api/prompt');
-    $('promptText').value = j.text; promptLimit = j.limit; promptCount();
-    $('promptSave').disabled = false;
-  } catch { promptFail(T('load_failed')); }
-});
-$('promptCancel').addEventListener('click', () => closeDlg($('promptDlg')));
-$('promptForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  if ($('promptText').value.length > promptLimit) return promptFail(T('too_long'));
-  $('promptSave').disabled = true;
-  try {
-    await api('/api/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: $('promptText').value }) });
-    closeDlg($('promptDlg'));
-  } catch { promptFail(T('failed_retry')); }
-  finally { $('promptSave').disabled = false; }
-});
 
 function startApp() {
   api('/api/me').then(j => {

@@ -388,15 +388,15 @@ header {
 #askText { margin: 6px 4px 10px; font-size: 16px; line-height: 1.6; text-align: center; text-wrap: pretty; white-space: pre-line; }
 #askInput, #botName { height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; }
 #askInput:focus, #botName:focus { outline: none; border-color: var(--accent); }
-#pinError, #promptError, #botError { margin: 0; color: var(--danger); font-size: 14px; text-align: center; }
+#pinError, #botError { margin: 0; color: var(--danger); font-size: 14px; text-align: center; }
 .dlg .dlg-actions { display: flex; gap: 10px; margin-top: 6px; }
 .dlg .dlg-actions button { flex: 1; height: 48px; border-radius: 24px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
 .dlg .dlg-sub { margin: -8px 0 14px; font-size: 13px; color: var(--muted); text-align: center; text-wrap: pretty; }
 .dlg-logout { display: flex; justify-content: center; margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--line); }
 #logoutBtn { color: var(--danger); }
-#pinCancel, #promptCancel, #botCancel, #askNo { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
-#pinSave, #promptSave, #botSave, #askYes { border: 0; background: var(--accent); color: #fff; }
-#promptSave:disabled { opacity: .5; }
+#pinCancel, #botCancel, #askNo { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+#pinSave, #botSave, #askYes { border: 0; background: var(--accent); color: #fff; }
+#botSave:disabled { opacity: .5; }
 #askYes.is-danger { background: var(--danger); }
 .dlg-row {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px;
@@ -417,7 +417,7 @@ header {
 .trouble p { margin: 0; font-size: 14.5px; line-height: 1.45; text-wrap: pretty; }
 .trouble code { display: block; margin-top: 6px; padding: 6px 9px; border-radius: 8px; background: var(--surface); color: var(--text);
   font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; user-select: all; }
-#promptDlg { width: min(460px, calc(100% - 32px)); }
+#botDlg { width: min(460px, calc(100% - 32px)); max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; }
 /* opening a dialog focuses the dialog itself, so no button wears a focus ring a finger never asked for */
 .dlg:focus, #past:focus { outline: none; }
 /* photo lightbox */
@@ -513,7 +513,7 @@ body.is-dropping::after {
   color: var(--accent-ink); font-size: 18px; font-weight: 600;
 }
 #promptText {
-  min-height: 180px; max-height: 50vh; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px;
+  min-height: 140px; max-height: 40vh; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px;
   background: var(--surface); color: var(--text); font: inherit; font-size: 16px; line-height: 1.5; resize: vertical;
 }
 #promptText::placeholder { color: var(--muted); }

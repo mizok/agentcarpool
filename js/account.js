@@ -151,7 +151,6 @@ $('pinForm').addEventListener('submit', async e => {
 
 // ---------- things to remember about me ----------
 let promptLimit = 4000;
-const promptFail = msg => { $('promptError').textContent = msg || ''; $('promptError').hidden = !msg; };
 const promptCount = () => {
   const n = $('promptText').value.length;
   $('promptCount').textContent = T('prompt_count', n, promptLimit);
@@ -299,12 +298,19 @@ async function squareJpeg(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 const botFail = msg => { $('botError').textContent = msg || ''; $('botError').hidden = !msg; };
-$('botBtn').addEventListener('click', () => {
+// assistant settings: its picture and nickname, and the things to remember (personal instructions)
+$('botBtn').addEventListener('click', async () => {
   closeDlg($('accountDlg'));
   botPick = null; botFail('');
   $('botName').value = BOT_NAME; $('botName').placeholder = I18N[LANG].app;
   $('botImg').src = avatarUrl(botAvatar);
+  $('promptText').value = ''; $('promptCount').textContent = T('loading'); $('botSave').disabled = true;
   openDlg($('botDlg'));
+  try {
+    const j = await api('/api/prompt');
+    $('promptText').value = j.text; promptLimit = j.limit; promptCount();
+    $('botSave').disabled = false;
+  } catch { botFail(T('load_failed')); }
 });
 // the picture: a tap on it offers a new photo, or the original back (only when it isn't already)
 $('botFace').addEventListener('click', () => {
@@ -324,11 +330,13 @@ $('botReset').addEventListener('click', () => { botPick = 'reset'; $('botImg').s
 $('botCancel').addEventListener('click', () => closeDlg($('botDlg')));
 $('botForm').addEventListener('submit', async e => {
   e.preventDefault();
+  if ($('promptText').value.length > promptLimit) return botFail(T('too_long'));
   $('botSave').disabled = true;
   try {
     if (botPick === 'reset') await post('/api/bot/avatar/reset', {});
     else if (botPick) await api('/api/bot/avatar', { method: 'PUT', body: botPick });
     await post('/api/bot', { name: $('botName').value });
+    await post('/api/prompt', { text: $('promptText').value });
     applyBot((await api('/api/me')).bot);
     closeDlg($('botDlg'));
   } catch { botFail(T('failed_retry')); }
