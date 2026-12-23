@@ -11,11 +11,11 @@
 <meta name="theme-color" content="#14181b" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.webmanifest">
 <script>try { const t = localStorage.getItem('kahpooTheme'); if (t && t !== 'slate') document.documentElement.dataset.accent = t; } catch {}</script> <!-- their colour before first paint; /api/me confirms it -->
-<link rel="apple-touch-icon" href="/apple-touch-icon.png"> <!-- square: iOS rounds it, and would fill transparent corners black -->
-<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4"> <!-- square: iOS rounds it, and would fill transparent corners black -->
+<link rel="icon" href="/icon.png?v=4">
 <meta property="og:title" content="{{og_title}}">
 <meta property="og:description" content="{{og_desc}}">
-<meta property="og:image" content="{{origin}}/apple-touch-icon.png?v=4"> <!-- bump v when the logo changes: chat apps cache previews by image URL -->
+<meta property="og:image" content="{{origin}}/apple-touch-icon.png?v=4"> <!-- bump v here, in the icon links above, manifest.webmanifest and sw.js when the logo changes: browsers, installers and chat apps cache icons by URL -->
 <title>Kahpoo</title>
 <link rel="stylesheet" href="/css/app.css">
 </head>

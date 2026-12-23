@@ -70,7 +70,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 ## What's new
 
 - Dec 23: "Theme colour" moved to its own window; "Tell me when a reply is ready" only shows in the Home Screen app
-- Dec 23: a new logo; pick a "Theme colour" in Account and settings for the buttons and your own chat bubbles (to get the new home-screen icon, delete it and add it again)
+- Dec 23: a new logo; pick a "Theme colour" in Account and settings for the buttons and your own chat bubbles (an icon already on the Home Screen keeps the old look: delete it and add it again)
 - Dec 23: the Chats button moved to the top left; on a phone, swipe a chat left to delete it, and drag the panel left to put it away
 - Dec 23: "Things to remember about me" now comes first for how Kahpoo talks, but can't change how it works
 - Dec 23: (the person who runs Kahpoo) all usage now sits under "Usage" in Account and settings

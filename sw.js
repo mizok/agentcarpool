@@ -7,7 +7,7 @@ self.addEventListener('push', e => {
     const n = name || (zh ? '卡噗' : 'Kahpoo');
     return self.registration.showNotification(n, {
       body: zh ? `${n}回覆你了，點開來看看。` : `${n} replied. Tap to see.`,
-      icon: '/icon.png', tag: 'reply', renotify: true,
+      icon: '/icon.png?v=4', tag: 'reply', renotify: true,
     });
   }));
 });
