@@ -133,7 +133,12 @@ function startApp() {
 
 // poll every 3 s while the page is on screen; a reply that lands while it's hidden arrives as a push (account.js)
 setInterval(() => { if (KEY && !document.hidden) poll(); }, 3000);
-document.addEventListener('visibilitychange', () => { if (KEY && !document.hidden) poll(); });
+// leaving the page says so at once: "in use" otherwise lingers for the 8 s after the last poll, and a quick
+// reply that lands in that gap would send no push (keepalive lets it out while the page is going away)
+const away = () => { if (KEY) fetch('/api/away', { method: 'POST', keepalive: true, headers: { 'X-Key': KEY } }).catch(() => {}); };
+document.addEventListener('visibilitychange', () => { if (!KEY) return; if (document.hidden) away(); else poll(); });
+addEventListener('pagehide', away);
+addEventListener('blur', () => { if (!matchMedia('(pointer: coarse)').matches) away(); });  // a computer: they went to another window
 if (setupCode) showGate('setup');
 else if (!KEY) showGate('login');
 else startApp();

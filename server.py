@@ -1357,6 +1357,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_pin(u)
         if path.startswith("/api/admin/"):
             return self.api_admin(u, path[len("/api/admin/"):])
+        if path == "/api/away":  # the page went to the background or closed: a reply from now on is pushed
+            with lock:
+                u["seen"] = 0
+            return self.send(200, {"ok": True})
         if path == "/api/stop":  # this person's running job, and anything they sent that is still waiting
             with lock:
                 u["stop_seq"] = u.get("seq", 0)

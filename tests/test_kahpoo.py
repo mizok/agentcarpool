@@ -171,6 +171,12 @@ class KahpooTest(unittest.TestCase):
         self.assertFalse(session.exists())
         self.assertEqual(self.call("POST", "/api/new", token=t)[0], 200)
 
+    def test_leaving_the_page_ends_in_use(self):
+        t = self.join("leaver")
+        self.call("GET", "/api/messages?after=-1&look=1", token=t)
+        self.assertEqual(self.call("POST", "/api/away", token=t)[0], 200)
+        self.assertEqual(self.call("POST", "/api/away")[0], 403)
+
     def test_theme_colour_is_kept_per_person(self):
         a, b = self.join("tint"), self.join("plain3")
         self.assertEqual(self.call("GET", "/api/me", token=a)[1]["theme"], "slate")    # the default
