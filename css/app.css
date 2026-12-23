@@ -33,6 +33,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
+html { background: var(--bg); }  /* iOS paints the status bar this colour when it finds nothing better */
 body {
   display: flex; flex-direction: column; height: 100dvh;
   background: var(--bg); color: var(--text);
@@ -49,7 +50,9 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 
 /* ---------- header ---------- */
 header {
-  flex: none; background: var(--bg);
+  /* sticky + opaque + full width: iOS 26+ home-screen apps take the status bar colour from this
+     instead of laying frosted glass over the top edge. The body doesn't scroll, so it stays put either way. */
+  flex: none; position: sticky; top: 0; background: var(--bg);
   padding-top: env(safe-area-inset-top);
   border-bottom: 1px solid var(--line);
 }
