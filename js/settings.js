@@ -133,11 +133,12 @@ function startApp() {
     $('membersBtn').hidden = $('settingsBtn').hidden = !j.owner;
   }).catch(() => {});
   loadSkills();
+  resyncPush();
   loading(thread, chatSk, poll());
   if (wide.matches) openPast(false, true);
 }
 
-// ponytail: poll every 3 s; no push notifications, add Web Push if needed
+// poll every 3 s while the page is on screen; a reply that lands while it's hidden arrives as a push (account.js)
 setInterval(() => { if (KEY && !document.hidden) poll(); }, 3000);
 document.addEventListener('visibilitychange', () => { if (KEY && !document.hidden) poll(); });
 if (setupCode) showGate('setup');

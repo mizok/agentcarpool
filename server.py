@@ -12,6 +12,7 @@ their own conversations, files and agent workspace. Python standard library only
     python3 server.py check-sandbox               verify the agent cannot read outside its workspace
 """
 import argparse
+import base64
 import hashlib
 import hmac
 import json
@@ -31,7 +32,9 @@ import tempfile
 import threading
 import time
 import traceback
+import urllib.error
 import urllib.parse
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -125,6 +128,12 @@ TEXT = {
         "paused": "Lots of people are using it right now, so I'm taking a break. Please try again after {}.",
         "failed": "Sorry, something went wrong and I couldn't finish. Please try again, or try later.",
         "error": "Sorry, something went wrong on my end.",
+        "fail_login": "Kahpoo's AI account needs to sign in again, so I can't do anything until that's fixed. I've let the person who runs Kahpoo know.",
+        "fail_login_owner": "The AI account's sign-in has expired. In the Kahpoo folder on this computer, run:\n\n```\n{}\n```\n\nThen everyone can carry on.",
+        "fail_quota": "The AI's usage allowance has run out for now. It comes back after {}, so please try again then.",
+        "fail_quota_later": "The AI's usage allowance has run out for now. Please try again later.",
+        "fail_missing": "Kahpoo can't find its AI program, so I can't do anything until that's fixed. I've let the person who runs Kahpoo know.",
+        "fail_missing_owner": "Kahpoo can't find the AI program (`{}`). An upgrade may have moved it. In the Kahpoo folder run `python3 server.py install-service`, then `python3 server.py check-sandbox`.",
         "done": "Done.",
         "files_only": "(Only files were sent, with no request. Ask what they would like done.)",
         "files_note": "[Files just sent: {}]",
@@ -146,6 +155,12 @@ TEXT = {
         "paused": "現在大家用得比較多，卡噗先休息一下，{} 之後再來。",
         "failed": "抱歉，我這邊出了點問題，沒做完。可以再說一次，或晚點再試。",
         "error": "抱歉，我這邊出了點問題。",
+        "fail_login": "卡噗的 AI 帳號需要重新登入，處理好之前我暫時沒辦法做事。已經通知管理卡噗的人了。",
+        "fail_login_owner": "AI 帳號的登入過期了。在這台電腦的卡噗資料夾裡執行：\n\n```\n{}\n```\n\n登入好，大家就能繼續用。",
+        "fail_quota": "這段時間的 AI 用量額度用完了，{} 之後會恢復，到時候再試試。",
+        "fail_quota_later": "這段時間的 AI 用量額度用完了，請晚點再試試。",
+        "fail_missing": "卡噗找不到 AI 程式，處理好之前我暫時沒辦法做事。已經通知管理卡噗的人了。",
+        "fail_missing_owner": "卡噗找不到 AI 程式（`{}`），可能是升級後換了位置。在卡噗資料夾執行 `python3 server.py install-service`，再執行 `python3 server.py check-sandbox` 確認。",
         "done": "做完了。",
         "files_only": "（只傳了檔案沒說要做什麼，請先問一下要做什麼）",
         "files_note": "[剛傳來的檔案：{}]",
@@ -587,6 +602,8 @@ def read_event(u, e, got):
                           "cost_usd": e.get("total_cost_usd"), "rate": got.get("rate"), "thread": got.get("thread")}
             got["reply"], got["error"] = e.get("result") or "", bool(e.get("is_error"))
         return
+    if t in ("error", "turn.failed"):  # what went wrong, in Codex's words; diagnose() reads it
+        got["fail"] = got.get("fail", "") + " " + str(e.get("message") or (e.get("error") or {}).get("message") or "")
     if t == "thread.started":
         got["thread"] = e.get("thread_id")
     if t == "turn.completed":
@@ -597,6 +614,45 @@ def read_event(u, e, got):
 
 
 LOST_THREAD = ("no rollout found", "No conversation found with session ID")  # Codex, Claude
+LOGIN_SIGNS = re.compile(r"\b401\b|unauthori[sz]ed|not logged in|log ?in again|/login|refresh token|token (has )?expired"
+                         r"|invalid api key|authentication_error|codex login", re.I)
+QUOTA_SIGNS = re.compile(r"\b429\b|usage limit|rate.?limit|limit reached|quota|too many requests", re.I)
+trouble = {}  # what is stopping everyone right now ({"kind": login|quota|missing, "since"}), for the owner's banner
+
+
+def diagnose(detail):
+    """Why the agent failed, when it's something nobody but the owner can fix: login, quota, or no agent at all."""
+    # ponytail: matched on the CLIs' wording; a new wording falls back to the plain "something went wrong"
+    return "login" if LOGIN_SIGNS.search(detail) else "quota" if QUOTA_SIGNS.search(detail) else None
+
+
+def quota_back():
+    """When the exhausted rate-limit window resets, if Codex or Claude told us."""
+    now = time.time()
+    ends = [w.get("resets_at") or 0 for w in limits.values() if (w.get("used_percent") or 0) >= 95]
+    ends = [t for t in ends if t > now]
+    return max(ends) if ends else None
+
+
+def trouble_text(uid, kind):
+    owner = bool(load_cfg().get(uid, {}).get("owner"))
+    if kind == "quota":
+        back = quota_back()
+        return tr(uid, "fail_quota").format(time.strftime("%m/%d %H:%M", time.localtime(back))) if back else tr(uid, "fail_quota_later")
+    if not owner:
+        return tr(uid, "fail_" + kind)
+    if kind == "login":
+        cmd = 'CLAUDE_CONFIG_DIR="$PWD/claude-home" claude auth login' if AGENT == "claude" else 'CODEX_HOME="$PWD/codex-home" codex login'
+        return tr(uid, "fail_login_owner").format(cmd)
+    return tr(uid, "fail_missing_owner").format(CLAUDE if AGENT == "claude" else CODEX)
+
+
+def set_trouble(kind):
+    if trouble.get("kind") != kind:
+        log("trouble:", kind or "cleared")
+    trouble.clear()
+    if kind:
+        trouble.update(kind=kind, since=int(time.time()), until=quota_back() if kind == "quota" else None)
 
 
 def run_agent(u, prompt, images):
@@ -607,8 +663,15 @@ def run_agent(u, prompt, images):
     err = tempfile.TemporaryFile(mode="w+")  # a file, not a PIPE, so a chatty stderr can't deadlock us
     t0 = time.time()
     # its own process group, so stopping it also stops whatever it started (the CLI wrapper runs a native binary)
-    p = subprocess.Popen(cmd, cwd=u["ws"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True,
-                         env=agent_env(u["ws"]), start_new_session=True)
+    try:
+        p = subprocess.Popen(cmd, cwd=u["ws"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True,
+                             env=agent_env(u["ws"]), start_new_session=True)
+    except OSError as e:  # the agent binary is gone (an upgrade moved it) or not runnable
+        log(f"[{u['id']}] agent not started:", e)
+        err.close()
+        out.unlink(missing_ok=True)
+        set_trouble("missing")
+        return trouble_text(u["id"], "missing")
     u["proc"] = p
     timed_out = []
     timer = threading.Timer(setting("timeout_min") * 60, lambda: (timed_out.append(1), kill_group(p)))
@@ -634,14 +697,19 @@ def run_agent(u, prompt, images):
         reply = (got.get("reply", "") if AGENT == "claude" else out.read_text()).strip()
         if p.returncode != 0 or got.get("error"):
             err.seek(0)
-            detail = err.read()[-2000:] + "\n" + reply[-500:]
+            detail = err.read()[-2000:] + "\n" + reply[-500:] + "\n" + got.get("fail", "")
             log(f"[{u['id']}] agent failed", p.returncode, detail)
             if thread and any(m in detail for m in LOST_THREAD):  # the thread's log is gone (deleted, or the folder moved)
                 with lock:
                     u["conv"]["thread"] = None
                     save(u)
                 return tr(u["id"], "lost_thread") + "\n\n" + run_agent(u, prompt, images)
+            kind = diagnose(detail)
+            if kind:
+                set_trouble(kind)
+                return trouble_text(u["id"], kind)
             return (reply if AGENT != "claude" else "") or tr(u["id"], "failed")  # a Claude error text isn't for them
+        set_trouble(None)
         if got.get("thread") and got["thread"] != thread:
             with lock:
                 u["conv"]["thread"] = got["thread"]
@@ -668,6 +736,94 @@ def stash_generated(u):
             d.rmdir()
         else:
             d.replace(target)
+
+
+# ---------- push notifications ----------
+# Web Push without payload: the phone is only told "something happened" and shows a fixed line, so nothing
+# private passes through Apple's or Google's servers, and no payload encryption (no Python packages) is needed.
+# Signing uses the system's openssl, which macOS and Linux both ship.
+
+VAPID = DATA / "vapid.pem"  # this server's push identity; push services know the subscriptions by it
+PUSH_HOSTS = (".googleapis.com", ".mozilla.com", ".push.apple.com", ".notify.windows.com")  # Chrome, Firefox, Safari, Edge
+_vapid_pub = []
+
+
+def b64u(b):
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def vapid_key():
+    """The public half of the push key, made on first use."""
+    if not _vapid_pub:
+        if not VAPID.exists():
+            subprocess.run(["openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", str(VAPID)],
+                           check=True, capture_output=True)
+            VAPID.chmod(0o600)
+        der = subprocess.run(["openssl", "ec", "-in", str(VAPID), "-pubout", "-outform", "DER"],
+                             check=True, capture_output=True).stdout
+        _vapid_pub.append(b64u(der[-65:]))  # the uncompressed point ends the DER structure
+    return _vapid_pub[0]
+
+
+def vapid_jwt(aud, sub):
+    """An ES256 token saying this server sends to that push service (RFC 8292)."""
+    vapid_key()
+    body = b64u(b'{"typ":"JWT","alg":"ES256"}') + "." + b64u(json.dumps({"aud": aud, "exp": int(time.time()) + 12 * 3600, "sub": sub}).encode())
+    der = subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(VAPID)], input=body.encode(),
+                         check=True, capture_output=True).stdout
+    # DER SEQUENCE { INTEGER r, INTEGER s } -> the 64-byte r||s a JWT wants
+    rl = der[3]
+    r, sl = der[4:4 + rl], der[5 + rl]
+    s_ = der[6 + rl:6 + rl + sl]
+    return body + "." + b64u(r.lstrip(b"\0").rjust(32, b"\0") + s_.lstrip(b"\0").rjust(32, b"\0"))
+
+
+def push_ok(endpoint):
+    """Only real push services: a subscription is a URL this server will POST to."""
+    p = urllib.parse.urlsplit(str(endpoint))
+    return p.scheme == "https" and (p.hostname or "").endswith(PUSH_HOSTS) and len(str(endpoint)) < 1000
+
+
+def push_file(u):
+    return u["dir"] / "push.json"
+
+
+def load_subs(u):
+    try:
+        return json.loads(push_file(u).read_text())
+    except (OSError, ValueError):
+        return []
+
+
+def send_push(sub):
+    """Tell one device; False when the push service says that subscription is gone."""
+    p = urllib.parse.urlsplit(sub["endpoint"])
+    req = urllib.request.Request(sub["endpoint"], data=b"", method="POST", headers={
+        "TTL": "86400", "Urgency": "high",
+        "Authorization": f"vapid t={vapid_jwt(f'{p.scheme}://{p.netloc}', sub['origin'])}, k={vapid_key()}"})
+    try:
+        urllib.request.urlopen(req, timeout=15).close()
+    except urllib.error.HTTPError as e:
+        log("push refused:", e.code, p.netloc)
+        return e.code not in (404, 410)
+    except OSError as e:
+        log("push failed:", e, p.netloc)
+    return True
+
+
+def notify(u):
+    """A reply landed: tell this person's devices, unless they are looking at the page right now."""
+    if time.time() - u.get("seen", 0) < 8:  # the page polls every 3 s while it's visible
+        return
+    def run():
+        with lock:
+            subs = load_subs(u)
+        keep = [x for x in subs if send_push(x)]
+        if len(keep) != len(subs):
+            with lock:
+                gone = {x["endpoint"] for x in subs} - {x["endpoint"] for x in keep}
+                write_json(push_file(u), [x for x in load_subs(u) if x["endpoint"] not in gone])
+    threading.Thread(target=run, daemon=True).start()
 
 
 # ---------- usage and the account gate ----------
@@ -762,6 +918,7 @@ def worker():
             with lock:
                 u["pending"] -= 1
                 u["step"] = ""
+            notify(u)
 
 
 # ---------- HTTP ----------
@@ -844,6 +1001,9 @@ class Handler(BaseHTTPRequestHandler):
             zh = self.headers.get("Accept-Language", "").lower().startswith("zh")
             page = page.replace('<html lang="en"', f'<html lang="{"zh-Hant" if zh else "en"}"', 1)
             return self.send(200, page.encode(), "text/html; charset=utf-8", [("Content-Language", "zh-Hant" if zh else "en")])
+        if path in ("/sw.js", "/manifest.webmanifest"):  # not secret; the service worker must sit at the root to cover the page
+            ctype = "text/javascript; charset=utf-8" if path == "/sw.js" else "application/manifest+json"
+            return self.send(200, (ROOT / path[1:]).read_bytes(), ctype, [("Cache-Control", "no-cache")])
         if path == "/api/people":  # who the sign-in screen offers (only people who have set a PIN)
             return self.send(200, {"people": [{"id": k, "name": c.get("name", k)} for k, c in load_cfg().items() if c.get("pin")]})
         if path == "/join":  # the invite code moves behind '#', so it never reaches server or tunnel logs again
@@ -867,8 +1027,16 @@ class Handler(BaseHTTPRequestHandler):
                 conv = u["conv"]
                 new = conv["messages"][after + 1:]
                 busy = u["pending"] > 0
+                u["seen"] = time.time()  # the page only polls while it's on screen: no push needed now
             progress = {"elapsed": int(time.time() - u["started"]), "step": u["step"]} if busy and u["started"] else None
-            return self.send(200, {"messages": new, "epoch": conv["id"], "busy": busy, "progress": progress})
+            body = {"messages": new, "epoch": conv["id"], "busy": busy, "progress": progress}
+            if load_cfg()[u["id"]].get("owner"):  # what stops everyone: the host's to fix
+                if trouble.get("until") and trouble["until"] < time.time():
+                    set_trouble(None)  # the quota window has reset
+                body["trouble"] = dict(trouble, agent=AGENT) if trouble else None
+            return self.send(200, body)
+        if path == "/api/push/key":
+            return self.send(200, {"key": vapid_key()})
         if path == "/api/conversations":
             return self.send(200, {"conversations": list_convs(u), "limit": setting("keep_convs")})
         if path == "/api/skills":
@@ -1033,6 +1201,18 @@ class Handler(BaseHTTPRequestHandler):
                     u["stop"] = True
                     kill_group(p)
             log(f"[{u['id']}] stopped")
+            return self.send(200, {"ok": True})
+        if path in ("/api/push/subscribe", "/api/push/unsubscribe"):
+            ep = str(self.body().get("endpoint", ""))
+            if path.endswith("/subscribe") and not push_ok(ep):
+                return self.send(400, {"error": "push_endpoint"})
+            host = self.headers.get("Host", "localhost")
+            origin = ("http://" if host.startswith(("localhost", "127.")) else "https://") + host
+            with lock:
+                subs = [x for x in load_subs(u) if x["endpoint"] != ep]
+                if path.endswith("/subscribe"):
+                    subs = (subs + [{"endpoint": ep, "origin": origin}])[-10:]  # ponytail: 10 devices each is plenty
+                write_json(push_file(u), subs)
             return self.send(200, {"ok": True})
         if path == "/api/logout":  # this device only
             with lock:

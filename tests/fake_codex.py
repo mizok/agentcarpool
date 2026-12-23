@@ -2,7 +2,8 @@
 """Stand-in for `codex exec` in tests: speaks the --json event stream and writes the -o reply file.
 
 Prompt keywords trigger side effects: MAKEFILE writes a result and some hidden scratch work,
-MAKEIMG drops an image where the real image tool would, MAKESKILL saves a private skill.
+MAKEIMG drops an image where the real image tool would, MAKESKILL saves a private skill,
+FAILLOGIN / FAILQUOTA fail the way an expired sign-in or a used-up allowance does.
 Every call is appended to $FAKE_CODEX_LOG with the HOME and skills the agent saw.
 """
 import json
@@ -25,6 +26,12 @@ if args[:2] == ["exec", "resume"] and lost and os.path.exists(lost) and thread i
 
 print(json.dumps({"type": "thread.started", "thread_id": thread}), flush=True)
 print(json.dumps({"type": "turn.started"}), flush=True)
+if "FAILLOGIN" in prompt:  # how Codex reports an expired sign-in
+    print(json.dumps({"type": "error", "message": "unexpected status 401 Unauthorized: Your refresh token has expired"}), flush=True)
+    sys.exit(1)
+if "FAILQUOTA" in prompt:
+    sys.stderr.write("ERROR: You've hit your usage limit. Try again later.\n")
+    sys.exit(1)
 if "SLOW" in prompt:  # long enough to be stopped
     import time
     time.sleep(30)

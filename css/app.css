@@ -387,6 +387,15 @@ header {
 #pwDlg label { margin: 4px 4px -4px; font-size: 14px; font-weight: 500; color: var(--muted); }
 .dlg-menu { display: flex; flex-direction: column; gap: 10px; }
 .dlg-row svg.i { width: 18px; height: 18px; color: var(--muted); }
+.dlg-state { flex: none; color: var(--muted); font-size: 15px; }
+.dlg-state[data-on] { color: var(--accent-ink); font-weight: 600; }
+.dlg-hint { margin: -2px 6px 0; color: var(--muted); font-size: 14px; line-height: 1.5; text-wrap: pretty; }
+/* the owner's banner: something only the host can fix is stopping everyone */
+.trouble { border-top: 1px solid var(--line); background: var(--danger-soft); color: var(--danger); }
+.trouble .wrap { padding: 10px 14px; }
+.trouble p { margin: 0; font-size: 14.5px; line-height: 1.45; text-wrap: pretty; }
+.trouble code { display: block; margin-top: 6px; padding: 6px 9px; border-radius: 8px; background: var(--surface); color: var(--text);
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; user-select: all; }
 #promptDlg { width: min(460px, calc(100% - 32px)); }
 /* opening a dialog focuses the dialog itself, so no button wears a focus ring a finger never asked for */
 .dlg:focus, #past:focus { outline: none; }

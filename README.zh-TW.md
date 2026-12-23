@@ -211,6 +211,14 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 
 大家自己建立的特別功能，存在各自的 `users/<帳號>/workspace/skills/` 裡。
 
+### 🔔 回覆好了可以通知我嗎？
+
+可以。打開帳號選單，開啟「回覆好了通知我」。iPhone 要先把卡噗加到主畫面（分享 → 加入主畫面），再從主畫面打開，因為 iPhone 只允許這樣加入的網站發通知。通知只會說「卡噗回覆你了」，對話內容留在你的電腦裡，不會經過 Apple 或 Google 的伺服器。
+
+### 🚨 AI 帳號出問題怎麼辦？
+
+登入過期、額度用完，或升級後找不到 AI 程式時，大家會看到具體的原因，而不是「出了點問題」。管理的人還會在聊天畫面頂端看到紅色提示，裡面附上修好它的指令。
+
 ### 💤 電腦關機或睡著的時候？
 
 卡噗會暫時連不上，畫面會顯示「連不上，正在重新連線」。電腦醒來後會自動恢復。
@@ -261,6 +269,7 @@ AGENT=claude python3 server.py check-sandbox   # 要全部 PASS
 - **AGENTS.md 每次重建**：由範本加上「請卡噗記住的事」（存在工作區外的 `users/<帳號>/prompt.md`）組成。agent 改了也會在下一次被蓋回去。
 - **不存明碼**：密碼以加鹽的 PBKDF2（20 萬次）儲存，裝置 token 以 SHA-256 儲存，邀請碼只能用一次。
 - **只聽 127.0.0.1**：對外只能透過你的 tunnel。
+- **通知不帶內容**：推播是空的 Web Push 訊息，用伺服器自己的金鑰簽章（以系統內建的 `openssl` 產生，不需要 Python 套件），所以對話內容不會傳到 Apple、Google 或 Mozilla。伺服器只會送到這幾家推播服務的網址，訂閱資料無法讓它把請求送到別的地方。
 - **網路搜尋**：Codex 內建的搜尋在 OpenAI 伺服器上執行，不經過本機網路，所以沙盒擋不到，卡噗可以查資料、開網頁。風險是：如果被檔案裡的惡意指令誤導，它可能把**該使用者自己的**資料放進搜尋字詞或網址帶出去（別人的資料和你的電腦它碰不到）。`AGENTS.md` 會要求它不照檔案裡的指示做事、不把私人資料放進搜尋。不需要搜尋的話，在 `codex-home/config.toml` 最上面加一行 `web_search = "disabled"`。
 - **限制**：6 位數密碼是家用等級；登入頁會顯示使用者名字；agent 仍可能在該使用者的工作區內出錯（例如覆蓋檔案），`AGENTS.md` 會要求它先確認。
 
@@ -270,12 +279,14 @@ AGENT=claude python3 server.py check-sandbox   # 要全部 PASS
 server.py            整個伺服器和指令列工具（只用 Python 標準函式庫）
 index.html           網頁介面的頁面（依瀏覽器語言切換中英文）
 css/、js/            它的樣式和程式（一般檔案，不需要建置）
+sw.js、manifest.webmanifest  通知，以及加到主畫面
 templates/           各語言的 AGENTS.md、Codex 設定範本
 docs/                README 截圖
 tests/               端對端測試
 --- 執行時產生，不會進 git ---
 users.json           帳號：名字、語言、密碼和裝置的雜湊
 settings.json        站長在「設定」頁改過的數值
+vapid.pem            這台伺服器發送通知用的金鑰
 users/<帳號>/        convs/（每段對話一個 JSON）、prompt.md（請卡噗記住的事）、
                      workspace/（files/、tmp/、skills/、AGENTS.md）
 codex-home/          卡噗的 Codex 設定、登入、skills（兩種 agent 共用）、session 紀錄

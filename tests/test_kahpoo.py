@@ -1,4 +1,5 @@
 """End-to-end tests: a real server process with a fake agent. Run: python3 -m unittest -v"""
+import base64
 import json
 import shutil
 import os
@@ -408,6 +409,82 @@ class KahpooTest(unittest.TestCase):
             limits.write_text(json.dumps({"primary": 5, "secondary": 5}))
             self.say(boss, "reset")  # the next report reopens the gate for the other tests
         self.say(t, "open again")
+
+    def test_failures_say_why_and_tell_the_owner(self):
+        t, boss = self.join("trb1"), self.join("trb2")
+        subprocess.run([sys.executable, str(REPO / "server.py"), "user", "trb2", "--owner"], env=self.env, check=True, capture_output=True)
+        said = self.say(t, "please FAILLOGIN")["messages"][-1]["text"]
+        self.assertIn("sign in again", said)
+        self.assertNotIn("codex login", said)  # the fix is the owner's business
+        self.assertNotIn("trouble", self.call("GET", "/api/messages?after=-1", token=t)[1])
+        self.assertEqual(self.call("GET", "/api/messages?after=-1", token=boss)[1]["trouble"]["kind"], "login")
+        self.assertIn('CODEX_HOME="$PWD/codex-home" codex login', self.say(boss, "FAILLOGIN")["messages"][-1]["text"])
+        self.assertIn("allowance has run out", self.say(t, "FAILQUOTA")["messages"][-1]["text"])
+        self.assertEqual(self.call("GET", "/api/messages?after=-1", token=boss)[1]["trouble"]["kind"], "quota")
+        self.say(t, "working again")
+        self.assertIsNone(self.call("GET", "/api/messages?after=-1", token=boss)[1]["trouble"])
+
+    def test_push_subscriptions(self):
+        t = self.join("push1")
+        key = base64.urlsafe_b64decode(self.call("GET", "/api/push/key", token=t)[1]["key"] + "=")
+        self.assertEqual((len(key), key[0]), (65, 4))  # an uncompressed P-256 point
+        for bad in ("https://evil.example/x", "http://fcm.googleapis.com/x", "https://fcm.googleapis.com.evil.example/x"):
+            self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": bad}, t)[0], 400, bad)
+        ep = "https://fcm.googleapis.com/fcm/send/abc"
+        self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": ep}, t)[0], 200)
+        self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": ep}, t)[0], 200)  # again: still one
+        subs = json.loads((self.data / "users/push1/push.json").read_text())
+        self.assertEqual([s["endpoint"] for s in subs], [ep])
+        self.call("POST", "/api/push/unsubscribe", {"endpoint": ep}, t)
+        self.assertEqual(json.loads((self.data / "users/push1/push.json").read_text()), [])
+        self.assertEqual(self.call("GET", "/sw.js")[0], 200)  # no token: the browser fetches these itself
+        self.assertEqual(self.call("GET", "/manifest.webmanifest")[0], 200)
+        self.assertEqual(self.call("POST", "/api/push/subscribe", {"endpoint": ep})[0], 403)
+
+    def test_push_is_signed_and_sent(self):
+        """A real push request against a stand-in push service, and its VAPID token checked with openssl."""
+        script = r"""
+import json, sys, threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+sys.path.insert(0, sys.argv[1])
+import server
+got, codes = [], [201, 410]
+class H(BaseHTTPRequestHandler):
+    def do_POST(self):
+        got.append(dict({k.lower(): v for k, v in self.headers.items()}, body=self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()))
+        self.send_response(codes.pop(0)); self.end_headers()
+    def log_message(self, *a): pass
+srv = HTTPServer(("127.0.0.1", 0), H)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+sub = {"endpoint": f"http://127.0.0.1:{srv.server_port}/p", "origin": "https://kahpoo.example"}
+print(json.dumps({"kept": [server.send_push(sub), server.send_push(sub)], "got": got, "key": server.vapid_key()}))
+"""
+        out = json.loads(subprocess.run([sys.executable, "-c", script, str(REPO)], env=self.env, capture_output=True,
+                                        text=True, check=True).stdout)
+        self.assertEqual(out["kept"], [True, False])  # 410 Gone: forget that device
+        h = out["got"][0]
+        self.assertEqual((h["ttl"], h["body"]), ("86400", ""))  # no payload: nothing private leaves the house
+        token, k = h["authorization"][len("vapid t="):].split(", k=")
+        self.assertEqual(k, out["key"])
+        head, claims, sig = token.split(".")
+        claims = json.loads(base64.urlsafe_b64decode(claims + "=="))
+        self.assertEqual((claims["aud"], claims["sub"]), (f"http://127.0.0.1:{h['host'].split(':')[1]}", "https://kahpoo.example"))
+        raw = base64.urlsafe_b64decode(sig + "==")
+        def der_int(b):
+            b = b.lstrip(b"\0")
+            b = b"\0" + b if b[0] & 0x80 else b
+            return b"\x02" + bytes([len(b)]) + b
+        r, s = der_int(raw[:32]), der_int(raw[32:])
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "sig").write_bytes(b"\x30" + bytes([len(r + s)]) + r + s)
+            (d / "msg").write_text(head + "." + token.split(".")[1])
+            spki = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d030107034200") + base64.urlsafe_b64decode(k + "=")
+            (d / "pub.der").write_bytes(spki)
+            subprocess.run(["openssl", "pkey", "-pubin", "-inform", "DER", "-in", d / "pub.der", "-out", d / "pub.pem"], check=True)
+            v = subprocess.run(["openssl", "dgst", "-sha256", "-verify", d / "pub.pem", "-signature", d / "sig", d / "msg"],
+                               capture_output=True, text=True)
+        self.assertIn("Verified OK", v.stdout)
 
     def test_owner_manages_people(self):
         boss, other = self.join("boss1"), self.join("plain1")

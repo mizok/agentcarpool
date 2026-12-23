@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14181b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png"> <!-- square: iOS rounds it, and would fill transparent corners black -->
 <link rel="icon" href="/icon.png">
 <meta property="og:title" content="{{og_title}}">
@@ -51,6 +52,7 @@
     <button class="ghost icon-btn" id="pastBtn" type="button" data-i18n-aria="convs"><svg class="i"><use href="#i-history"/></svg></button>
     <button class="ghost" id="newBtn" type="button"><svg class="i"><use href="#i-new"/></svg><span data-i18n="new_topic"></span></button>
   </div>
+  <div id="trouble" class="trouble" role="alert" hidden><div class="wrap"><p id="troubleText"></p><code id="troubleCmd" hidden></code></div></div>
 </header>
 
 <main id="log">
@@ -97,6 +99,8 @@
   <div id="acctWrap" hidden><h3 data-i18n="acct_now"></h3><div class="acct" id="acctBox"></div></div>
   <div class="dlg-menu">
     <button id="promptBtn" class="dlg-row" type="button"><span data-i18n="my_prompt"></span><svg class="i"><use href="#i-chevron"/></svg></button>
+    <button id="notifyBtn" class="dlg-row" type="button"><span data-i18n="notify"></span><span class="dlg-state" id="notifyState"></span></button>
+    <p class="dlg-hint" id="notifyHint" hidden></p>
     <button id="pwBtn" class="dlg-row" type="button"><span data-i18n="change_pin"></span><svg class="i"><use href="#i-chevron"/></svg></button>
     <button id="membersBtn" class="dlg-row" type="button" hidden><span data-i18n="members"></span><svg class="i"><use href="#i-chevron"/></svg></button>
     <button id="settingsBtn" class="dlg-row" type="button" hidden><span data-i18n="settings"></span><svg class="i"><use href="#i-chevron"/></svg></button>

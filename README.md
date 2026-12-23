@@ -209,6 +209,14 @@ Only you can add them, from the computer. Read any skill you download before ins
 
 Special tools people create themselves are kept in each person's `users/<id>/workspace/skills/`.
 
+### 🔔 Can it tell me when a reply is ready?
+
+Yes. Open the account menu and turn on "Tell me when a reply is ready". On iPhone, first add Kahpoo to the Home Screen (Share → Add to Home Screen) and open it from there: iPhone only allows notifications for sites added that way. The notification only says Kahpoo replied; what was said stays on your computer and never passes through Apple's or Google's servers.
+
+### 🚨 What if the AI account stops working?
+
+If the sign-in expires, the allowance runs out, or the AI program can't be found after an upgrade, everyone is told plainly what happened instead of "something went wrong". The owner also sees a red banner at the top of the chat with the command that fixes it.
+
 ### 💤 What happens when the computer is off or asleep?
 
 Kahpoo can't be reached for a while and the page shows "Reconnecting…". It picks up again when the computer wakes.
@@ -259,6 +267,7 @@ To go back, remove the `AGENT=claude` line. Switching starts existing conversati
 - **AGENTS.md is rebuilt for every job** from the template plus "things to remember about me" (kept outside the workspace in `users/<id>/prompt.md`), so edits the agent makes to it don't stick.
 - **No secrets at rest**: PINs are salted PBKDF2 (200k iterations), device tokens SHA-256, invite codes single-use.
 - **Listens on 127.0.0.1 only**: your tunnel is the only way in.
+- **Notifications carry nothing**: a push is an empty Web Push message signed with the server's own key (made with the system's `openssl`, no Python packages), so no chat content reaches Apple, Google or Mozilla. The server only sends to those push services' addresses, so a subscription can't point it at anything else.
 - **Web search**: Codex's built-in search runs on OpenAI's servers, not over your computer's network, so the sandbox doesn't block it; Kahpoo can look things up and open pages. The risk: misled by instructions hidden in a file, it could put **that person's own** data into a search query or URL (other people's data and your computer stay out of reach). `AGENTS.md` tells it not to follow instructions found in files and not to put private details into searches. If you don't want search, add `web_search = "disabled"` at the top of `codex-home/config.toml`.
 - **Limits**: a 6-digit PIN is household-grade; the sign-in page shows the people's names; the agent can still make mistakes inside that person's workspace (such as overwriting a file), and its `AGENTS.md` asks it to check first.
 
@@ -268,12 +277,14 @@ To go back, remove the `AGENT=claude` line. Switching starts existing conversati
 server.py            the whole server and command line (Python standard library only)
 index.html           the web app's page (English or Chinese from the browser language)
 css/, js/            its styles and scripts (plain files, no build step)
+sw.js, manifest.webmanifest  notifications, and installing to the Home Screen
 templates/           AGENTS.md per language, Codex config template
 docs/                README screenshots
 tests/               end-to-end tests
 --- created at runtime, never committed ---
 users.json           accounts: names, languages, PIN and device hashes
 settings.json        what the owner changed on the Settings page
+vapid.pem            this server's key for sending notifications
 users/<id>/          convs/ (one JSON per conversation), prompt.md (things to remember),
                      workspace/ (files/, tmp/, skills/, AGENTS.md)
 codex-home/          Kahpoo's Codex config, login, skills (shared by both agents) and session logs

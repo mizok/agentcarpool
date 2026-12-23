@@ -15,3 +15,4 @@ __pycache__/
 .playwright*/
 .DS_Store
 .impeccable/
+vapid.pem

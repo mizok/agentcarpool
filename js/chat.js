@@ -246,6 +246,7 @@ async function poll() {
       return poll();
     }
     epoch = j.epoch;
+    if ('trouble' in j) showTrouble(j.trouble);
     const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 160;
     // a poll and the post-send fetch can return the same batch: skip ids already drawn
     for (const m of j.messages) { if (m.id <= last) continue; render(m); last = m.id; }

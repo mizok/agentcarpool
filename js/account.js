@@ -121,6 +121,7 @@ $('pwBtn').addEventListener('click', () => {
 $('pinCancel').addEventListener('click', () => closeDlg($('pwDlg')));
 $('logoutBtn').addEventListener('click', async () => {
   if (!confirm(T('logout_confirm'))) return;
+  try { await pushOff(); } catch {} // the next person on this device shouldn't get this person's notifications
   try { await api('/api/logout', { method: 'POST' }); } catch {}
   localStorage.removeItem('helperToken');
   location.reload(); // reload so nothing from this chat stays on screen
@@ -206,3 +207,69 @@ async function invite(id, name, isNew) {
   }
 }
 $('lbClose').addEventListener('click', () => closeDlg($('lightbox')));
+
+// ---------- notifications: Web Push, so a reply reaches the phone after they've left the page ----------
+// iPhone only offers push to a site added to the Home Screen; elsewhere the browser asks for permission once.
+const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const iosTab = /iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.standalone;
+let pushOn = false; // known before the tap, so the permission prompt can run inside the tap (Safari insists)
+const postJSON = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const pushSub = async () => { const r = pushOK && await navigator.serviceWorker.getRegistration('/'); return r ? r.pushManager.getSubscription() : null; };
+
+async function pushOff() {
+  const s = await pushSub();
+  if (!s) return;
+  await postJSON('/api/push/unsubscribe', { endpoint: s.endpoint });
+  await s.unsubscribe();
+}
+
+async function renderNotify(failed) {
+  const hint = !pushOK ? T(iosTab ? 'notify_ios' : 'notify_unsupported')
+    : Notification.permission === 'denied' ? T('notify_blocked') : failed ? T('notify_failed') : '';
+  pushOn = pushOK && Notification.permission === 'granted' && !!(await pushSub());
+  $('notifyState').textContent = hint && !pushOn ? '' : T(pushOn ? 'notify_on' : 'notify_off');
+  $('notifyState').toggleAttribute('data-on', pushOn);
+  $('notifyBtn').setAttribute('aria-pressed', pushOn);
+  $('notifyHint').textContent = hint;
+  $('notifyHint').hidden = !hint;
+}
+
+$('notifyBtn').addEventListener('click', async () => {
+  if (!pushOK || Notification.permission === 'denied') return renderNotify();
+  $('notifyBtn').disabled = true;
+  try {
+    if (pushOn) await pushOff();
+    else {
+      if (await Notification.requestPermission() !== 'granted') return;
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+      const { key } = await api('/api/push/key');
+      const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+      await postJSON('/api/push/subscribe', { endpoint: s.endpoint });
+    }
+    await renderNotify();
+  } catch { await renderNotify(true); }
+  finally { $('notifyBtn').disabled = false; if (Notification.permission !== 'granted') renderNotify(); }
+});
+$('pinBtn').addEventListener('click', () => renderNotify());
+
+// a subscription the server lost (restored backup, another device's logout) is quietly handed back on start
+async function resyncPush() {
+  if (!pushOK || Notification.permission !== 'granted') return;
+  const s = await pushSub();
+  if (s) postJSON('/api/push/subscribe', { endpoint: s.endpoint }).catch(() => {});
+}
+
+// ---------- the owner's banner: what stops everyone, and the command that fixes it ----------
+function showTrouble(t) {
+  $('trouble').hidden = !t;
+  if (!t) return;
+  const cmds = {
+    login: t.agent === 'claude' ? 'CLAUDE_CONFIG_DIR="$PWD/claude-home" claude auth login' : 'CODEX_HOME="$PWD/codex-home" codex login',
+    missing: 'python3 server.py install-service',
+  };
+  $('troubleText').textContent = t.kind === 'quota' ? (t.until ? T('trouble_quota', when(t.until)) : T('trouble_quota_later')) : T('trouble_' + t.kind);
+  $('troubleCmd').textContent = cmds[t.kind] || '';
+  $('troubleCmd').hidden = !cmds[t.kind];
+}
