@@ -253,8 +253,10 @@ setInterval(showElapsed, 250); // 4× a second so the count never skips a number
 async function poll() {
   try {
     // look=1 only while someone is actually using this window: a tab merely left open behind other windows on the
-    // computer must not hold back the phone's notification
-    const j = await api('/api/messages?after=' + last + (document.hasFocus() ? '&look=1' : ''));
+    // computer must not hold back the phone's notification. On a phone or tablet, on screen is in use (one app at a
+    // time, and focus there isn't something to rely on).
+    const inUse = !document.hidden && (document.hasFocus() || matchMedia('(pointer: coarse)').matches);
+    const j = await api('/api/messages?after=' + last + (inUse ? '&look=1' : ''));
     fails = 0;
     if (epoch !== null && j.epoch !== epoch) { // switched conversation (maybe on another device): redraw everything
       epoch = j.epoch;
