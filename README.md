@@ -159,11 +159,11 @@ Run these from the `~/kahpoo` folder.
 | --- | --- |
 | Invite someone new | `python3 server.py invite grandma Grandma --lang en` |
 | Reset a forgotten PIN | run `invite` for them again; name and language are kept: `python3 server.py invite grandma` |
-| Restart Kahpoo | `launchctl kickstart -k gui/$(id -u)/local.agentcarpool` |
+| Restart Kahpoo | `launchctl kickstart -k gui/$(id -u)/local.kahpoo` |
 | Check Kahpoo is fenced in | `python3 server.py check-sandbox` |
 | Make yourself the owner (never paused when the account runs low) | `python3 server.py user your-id --owner` |
 | See who used how much | `python3 server.py usage` |
-| Watch the log | `tail -f agentcarpool.log` |
+| Watch the log | `tail -f kahpoo.log` |
 
 Once you're the owner, the account menu has two more pages:
 
@@ -280,7 +280,7 @@ codex-home/          Kahpoo's Codex config, login, skills (shared by both agents
 claude-home/         with AGENT=claude: its settings and session logs (login in the keychain)
 ```
 
-Set `AGENTCARPOOL_DATA=/some/folder` to keep all runtime data outside the repo. `DEFAULT_LANG` sets the language for accounts without one.
+Set `KAHPOO_DATA=/some/folder` to keep all runtime data outside the repo. `DEFAULT_LANG` sets the language for accounts without one.
 
 ### Development
 

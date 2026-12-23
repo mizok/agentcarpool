@@ -36,7 +36,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent                            # code: this repo
-DATA = Path(os.environ.get("AGENTCARPOOL_DATA", ROOT)).resolve()  # data: accounts, chats, agent login
+# data: accounts, chats, agent login (AGENTCARPOOL_DATA: the name before the rename, still honoured)
+DATA = Path(os.environ.get("KAHPOO_DATA") or os.environ.get("AGENTCARPOOL_DATA") or ROOT).resolve()
 for line in (DATA / ".env").read_text().splitlines() if (DATA / ".env").exists() else []:
     if "=" in line and not line.lstrip().startswith("#"):
         k, v = line.split("=", 1)
@@ -1227,13 +1228,18 @@ def cmd_install_service():
     if sys.platform != "darwin":
         sys.exit("install-service supports macOS (launchd) only. Elsewhere, run `python3 server.py` with your init system.")
     codex = shutil.which(CODEX) or sys.exit(f"'{CODEX}' not found. Install Codex or set CODEX_BIN.")
-    label = "local.agentcarpool"
+    label = "local.kahpoo"
     plist = Path.home() / "Library" / "LaunchAgents" / f"{label}.plist"
+    domain = f"gui/{os.getuid()}"
+    old = plist.with_name("local.agentcarpool.plist")  # the service's name before the rename
+    if old.exists():
+        subprocess.run(["launchctl", "bootout", f"{domain}/local.agentcarpool"], capture_output=True)
+        old.unlink()
     path = os.pathsep.join(dict.fromkeys([str(Path(codex).parent), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]))
     env = {"PATH": path, "CODEX_BIN": codex}
     if DATA != ROOT:
-        env["AGENTCARPOOL_DATA"] = str(DATA)
-    logfile = str(DATA / "agentcarpool.log")
+        env["KAHPOO_DATA"] = str(DATA)
+    logfile = str(DATA / "kahpoo.log")
     spec = {
         "Label": label,
         # caffeinate -s: keep the Mac from sleeping while on power
@@ -1246,7 +1252,6 @@ def cmd_install_service():
         "StandardErrorPath": logfile,
     }
     plist.parent.mkdir(parents=True, exist_ok=True)
-    domain = f"gui/{os.getuid()}"
     subprocess.run(["launchctl", "bootout", f"{domain}/{label}"], capture_output=True)
     with open(plist, "wb") as f:
         plistlib.dump(spec, f)

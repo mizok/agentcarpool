@@ -22,14 +22,14 @@ def free_port():
         return s.getsockname()[1]
 
 
-class AgentCarpoolTest(unittest.TestCase):
+class KahpooTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.data = Path(cls.tmp.name)
         cls.log = cls.data / "codex-calls.log"
         cls.port = free_port()
-        cls.env = {**os.environ, "AGENTCARPOOL_DATA": str(cls.data), "PORT": str(cls.port),
+        cls.env = {**os.environ, "KAHPOO_DATA": str(cls.data), "PORT": str(cls.port),
                    "CODEX_BIN": os.environ.get("CODEX_BIN", str(FAKE)), "FAKE_CODEX_LOG": str(cls.log), "PUBLIC_URL": "http://x",
                    "FAKE_CODEX_LOST": str(cls.data / "lost-threads.txt")}
         FAKE.chmod(0o755)
@@ -451,7 +451,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class ClaudeAgentTest(AgentCarpoolTest):
+class ClaudeAgentTest(KahpooTest):
     """The same server with AGENT=claude and a fake Claude Code."""
     @classmethod
     def setUpClass(cls):

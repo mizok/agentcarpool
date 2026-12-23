@@ -161,11 +161,11 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 | --- | --- |
 | 邀請新的人 | `python3 server.py invite grandma 阿嬤 --lang zh-TW` |
 | 有人忘記密碼 | 對他再跑一次 `invite`，名字和語言不用再寫：`python3 server.py invite grandma` |
-| 重新啟動卡噗 | `launchctl kickstart -k gui/$(id -u)/local.agentcarpool` |
+| 重新啟動卡噗 | `launchctl kickstart -k gui/$(id -u)/local.kahpoo` |
 | 檢查卡噗有沒有被關好 | `python3 server.py check-sandbox` |
 | 把自己設成站長（額度快用完時不會被暫停） | `python3 server.py user 你的帳號 --owner` |
 | 看誰用了多少 | `python3 server.py usage` |
-| 看執行紀錄 | `tail -f agentcarpool.log` |
+| 看執行紀錄 | `tail -f kahpoo.log` |
 
 設成站長之後，帳號選單裡會多兩個頁面：
 
@@ -282,7 +282,7 @@ codex-home/          卡噗的 Codex 設定、登入、skills（兩種 agent 共
 claude-home/         AGENT=claude 時：它的設定和 session 紀錄（登入資料在鑰匙圈）
 ```
 
-設定環境變數 `AGENTCARPOOL_DATA=/某個資料夾`，可以把所有執行資料放在 repo 外面。`DEFAULT_LANG` 決定沒指定語言的帳號用哪種語言。
+設定環境變數 `KAHPOO_DATA=/某個資料夾`，可以把所有執行資料放在 repo 外面。`DEFAULT_LANG` 決定沒指定語言的帳號用哪種語言。
 
 ### 開發
 
