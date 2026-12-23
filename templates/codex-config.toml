@@ -1,4 +1,4 @@
-# Codex settings for agentcarpool. CODEX_HOME points here, so nothing from your own ~/.codex
+# Codex settings for kahpoo. CODEX_HOME points here, so nothing from your own ~/.codex
 # (plugins, MCP servers, hooks, network access) leaks into what your family can use.
 # The server also sets HOME to each person's workspace, so your ~/.agents/skills stay yours.
 model_reasoning_effort = "medium"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""agentcarpool: share the coding agent on your computer with family and friends.
+"""kahpoo: share the coding agent on your computer with family and friends.
 
 They chat from a phone or browser; each person signs in with their own PIN and gets
 their own conversations, files and agent workspace. Python standard library only.
@@ -131,7 +131,7 @@ TEXT = {
         "empty": "(empty)",
         "prompt_heading": "## What {} asked you to keep in mind",
         "lost_thread": "(I can no longer read what we said earlier in this conversation, so I started fresh this time.)",
-        "og_title": "Agentcarpool",
+        "og_title": "Kahpoo",
         "og_desc": "An AI to share, along for the ride",
         "create_title": "New special tool",
         "create_hint": "Describe how to do something; it's saved as your own tool",
@@ -151,7 +151,7 @@ TEXT = {
         "empty": "（沒有內容）",
         "prompt_heading": "## {} 請你記住的事",
         "lost_thread": "（之前這段對話的內容我讀不到了，這次先從頭開始。）",
-        "og_title": "卡噗 Agentcarpool",
+        "og_title": "卡噗 Kahpoo",
         "og_desc": "順路，幫你一把。和家人朋友共用的 AI。",
         "create_title": "建立新的特別功能",
         "create_hint": "說明要記住的做法，存成你專屬的功能",
@@ -1314,7 +1314,7 @@ def main():
     newest = max(CODEX_HOME.glob("sessions/**/rollout-*.jsonl"), key=lambda f: f.stat().st_mtime, default=None)
     limits.update(read_limits(newest) if AGENT == "codex" and newest else {})  # so the gate knows where the account stands right after a restart
     threading.Thread(target=worker, daemon=True).start()
-    log(f"agentcarpool on {PUBLIC_URL} ({len(load_cfg())} account(s), data in {DATA})")
+    log(f"kahpoo on {PUBLIC_URL} ({len(load_cfg())} account(s), data in {DATA})")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()  # localhost only; a tunnel does the outside
 
 

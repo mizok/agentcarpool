@@ -1,6 +1,6 @@
-<p align="center"><img src="icon.png" width="112" alt="agentcarpool 標誌"></p>
+<p align="center"><img src="icon.png" width="112" alt="kahpoo 標誌"></p>
 
-# 卡噗 Agentcarpool
+# 卡噗 Kahpoo
 
 **順路，幫你一把：讓家人朋友也能用你電腦上的 AI。**
 
@@ -14,7 +14,7 @@
 
 問題是，身邊的人不會打指令，也不會用你的電腦。
 
-卡噗（Agentcarpool）幫你在電腦上開一個聊天網頁。家人朋友用自己的手機打開網址，**像傳 LINE 一樣打字**，卡噗就會把事情做好，成品直接傳回聊天裡。
+卡噗（Kahpoo，取自 carpool「共乘」的諧音）幫你在電腦上開一個聊天網頁。家人朋友用自己的手機打開網址，**像傳 LINE 一樣打字**，卡噗就會把事情做好，成品直接傳回聊天裡。
 
 名字的意思是「共乘」：你的 AI 工具反正都開著，空位就讓身邊的人一起搭。
 
@@ -73,14 +73,14 @@ Mac 內建的 Python 就夠用，不需要另外安裝其他東西。
 
 下面的指令都是在 Mac 的「終端機」App 裡輸入（在 Spotlight 搜尋「終端機」就找得到）。每一步都寫了它在做什麼。
 
-**1. 下載 agentcarpool**
+**1. 下載 kahpoo**
 
 ```sh
-git clone https://github.com/mizok/agentcarpool.git ~/agentcarpool
-cd ~/agentcarpool
+git clone https://github.com/mizok/kahpoo.git ~/kahpoo
+cd ~/kahpoo
 ```
 
-這會在你的家目錄建立 `agentcarpool` 資料夾。之後的指令都在這個資料夾裡執行。
+這會在你的家目錄建立 `kahpoo` 資料夾。之後的指令都在這個資料夾裡執行。
 
 **2. 讓大家能從外面連進來**
 
@@ -114,7 +114,7 @@ CODEX_HOME="$PWD/codex-home" codex login
 python3 server.py check-sandbox
 ```
 
-每一行都應該是 `PASS`。如果有 `FAIL`，先不要開放給別人用，請到 [Issues](https://github.com/mizok/agentcarpool/issues) 回報。
+每一行都應該是 `PASS`。如果有 `FAIL`，先不要開放給別人用，請到 [Issues](https://github.com/mizok/kahpoo/issues) 回報。
 
 **6. 啟動，並設定成開機自動啟動**
 
@@ -142,7 +142,7 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 
 ## 常用指令
 
-都在 `~/agentcarpool` 資料夾裡執行。
+都在 `~/kahpoo` 資料夾裡執行。
 
 | 想做什麼 | 指令 |
 | --- | --- |

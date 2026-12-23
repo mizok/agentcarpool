@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Agentcarpool" id="appTitle">
+<meta name="apple-mobile-web-app-title" content="Kahpoo" id="appTitle">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14181b" media="(prefers-color-scheme: dark)">
@@ -15,7 +15,7 @@
 <meta property="og:title" content="{{og_title}}">
 <meta property="og:description" content="{{og_desc}}">
 <meta property="og:image" content="{{origin}}/apple-touch-icon.png?v=2"> <!-- bump v when the logo changes: chat apps cache previews by image URL -->
-<title>Agentcarpool</title>
+<title>Kahpoo</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -80,7 +80,7 @@
   .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .who { flex: 1; min-width: 0; }
   .who h1 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* "Agentcarpool" needs the room on a phone: the new-chat button keeps its icon, its label stays for screen readers */
+  /* the app name needs the room on a phone: the new-chat button keeps its icon, its label stays for screen readers */
   @media (max-width: 420px) {
     html:lang(en) #newBtn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     html:lang(en) #newBtn { width: 44px; padding: 0; justify-content: center; }
@@ -857,7 +857,7 @@
   const LANG = /^zh/i.test(navigator.language || '') ? 'zh-TW' : 'en';
   const I18N = {
     en: {
-      app: 'Agentcarpool', doc_title: 'Agentcarpool', tagline: 'An AI to share, along for the ride',
+      app: 'Kahpoo', doc_title: 'Kahpoo', tagline: 'An AI to share, along for the ride',
       status_idle: 'Ready', status_busy: 'Working on it…', status_offline: 'Reconnecting…',
       account: 'Account and settings', convs: 'Conversations', new_topic: 'New chat',
       hi_anon: 'Hi! What can I do for you?', hi: n => `Hi ${n}, what can I do for you today?`,
@@ -874,7 +874,7 @@
       no_people: 'Nobody has set a PIN yet. Start with an invite link.',
       my_account: 'My account', account_of: n => `${n}'s account`,
       my_prompt: 'Things to remember about me', save: 'Save',
-      prompt_sub: "Agentcarpool reads this before every request. Other people here can't see it.",
+      prompt_sub: "Kahpoo reads this before every request. Other people here can't see it.",
       prompt_ph: 'For example: Keep answers short. My daughter Lily is 6. I use Excel, not Google Sheets.',
       prompt_count: (n, l) => `${n} / ${l}`, too_long: "That's too long. Please shorten it a little.",
       mine: 'Mine', skill_delete: t => `Delete “${t}”`,
@@ -893,10 +893,10 @@
       space_full: mb => `Your space is full (${mb} MB). Delete a few chats in the chat list and tick “Also delete the files” to make room.`,
       settings: 'Settings', settings_sub: 'Changes apply right away, for everyone.',
       acct_now: 'Account right now', win_primary: 'Last 5 hours', win_secondary: 'This week', resets: t => `resets ${t}`,
-      acct_empty: 'Shows up after Agentcarpool has done something.', gate_mark: 'red line: others pause here',
-      set_space: 'Space', set_quota: 'Quota', set_work: 'How Agentcarpool works',
+      acct_empty: 'Shows up after Kahpoo has done something.', gate_mark: 'red line: others pause here',
+      set_space: 'Space', set_quota: 'Quota', set_work: 'How Kahpoo works',
       s_keep_convs: ['Chats per person', 'chats', 'When full, they are asked to delete a few'],
-      s_tmp_days: ['Keep scratch work', 'days', 'Backgrounds, layers and drafts Agentcarpool made along the way'],
+      s_tmp_days: ['Keep scratch work', 'days', 'Backgrounds, layers and drafts Kahpoo made along the way'],
       s_orphan_days: ['Keep unseen files', 'days', 'Files left behind by deleted chats, which nobody can see any more'],
       s_quota_mb: ['Space per person', 'MB', '0 means no limit. Not for the owner'],
       s_max_upload_mb: ['Largest upload', 'MB', ''],
@@ -945,7 +945,7 @@
       old_pin_wrong: 'Your current PIN is wrong.',
     },
     'zh-TW': {
-      app: '卡噗', doc_title: '卡噗 Agentcarpool', tagline: 'Agentcarpool · 順路，幫你一把',
+      app: '卡噗', doc_title: '卡噗 Kahpoo', tagline: 'Kahpoo · 順路，幫你一把',
       status_idle: '隨時可以交代我', status_busy: '正在處理你交代的事…', status_offline: '連不上，正在重新連線…',
       account: '帳號與設定', convs: '對話清單', new_topic: '新話題',
       hi_anon: '嗨，今天想請我做什麼？', hi: n => `嗨 ${n}，今天想請我做什麼？`,
