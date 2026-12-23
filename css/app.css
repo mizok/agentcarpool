@@ -283,26 +283,9 @@ header {
 .file.is-gone { box-shadow: none; background: none; border: 1px dashed var(--line); }
 .file.is-gone .file__icon { background: var(--line); color: var(--muted); }
 
-/* a file's versions: the way in under the file, and the list */
-.ver-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px 0 6px; border: 0; border-radius: 10px;
-  background: none; color: var(--accent-ink); font: inherit; font-size: 14px; cursor: pointer; }
-.ver-btn svg.i { width: 16px; height: 16px; }
-.ver-btn:active { background: var(--accent-soft); }
-.vers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.ver { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; }
-.ver.sk { border-color: transparent; }
-.ver.is-current { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.ver__look { width: 48px; height: 48px; flex: none; border-radius: 10px; overflow: hidden; display: grid; place-items: center;
-  background: var(--accent-soft); color: var(--accent-ink); }
-.ver__look img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.ver__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.ver__text b { font-size: 15px; font-weight: 600; }
-.ver__text small { color: var(--muted); font-size: 13px; }
-.ver__act { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 600;
-  text-decoration: none; display: inline-grid; place-items: center; cursor: pointer; background: var(--accent-soft); color: var(--accent-ink); }
-button.ver__act { background: var(--accent); color: #fff; }
-button.ver__act:disabled { opacity: .5; }
-.vers + .dlg-hint { margin-top: 6px; }
+.use-ver { flex: none; min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--accent-soft);
+  color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.use-ver:disabled { opacity: .5; }
 
 /* working */
 #busy { align-self: flex-start; margin-top: 14px; }

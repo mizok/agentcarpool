@@ -27,7 +27,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 - Tap a photo to enlarge it; "Open original" is there too, and the share icon sends it to LINE or another app
 - To change part of a photo: enlarge it, tap "Mark what to change", draw around the spot, tap "Done", and Kahpoo knows where to work
-- No harm in a change you don't like: a photo or file Kahpoo changed has "Versions" under it, where you can see earlier ones and tap "Use this one" to go back (the current one stays too). Each file keeps its last 5 versions in a chat, and earlier replies keep showing the version they had
+- No harm in a change you don't like: when Kahpoo changes a photo or file, earlier replies keep showing the version they had, so scroll up to see it. To work on from an earlier one, open that photo and tap "Carry on from this one" (for a file, the button beside it). Each file keeps its last 5 versions in a chat
 
 ## Special tools (remembered ways of doing things)
 
@@ -70,7 +70,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## What's new
 
-- Dec 23: files Kahpoo changes keep their earlier versions; "Versions" under the file takes you back to one, and earlier replies keep showing the version they had
+- Dec 23: when Kahpoo changes a file, earlier replies keep showing the version they had; open an earlier one and tap "Carry on from this one" to work on from it
 - Dec 23: text buttons like "Clean up" are easier to read in dark mode; changing the theme colour quickly no longer jumps back to an earlier one; a long quote no longer shows half a line at the bottom of its bubble
 - Dec 23: adding Kahpoo to the Home Screen gives the icon the current theme colour (one already there: delete it and add it again)
 - Dec 23: "Theme colour" moved to its own window; "Tell me when a reply is ready" only shows in the Home Screen app

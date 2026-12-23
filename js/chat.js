@@ -161,24 +161,10 @@ function build(m, ctx, fresh) {
     row.append(b);
   }
   const files = (m.files || []).filter(n => !pics.has(n)), vers = m.vers || {}, gone = new Set(m.gone || []);
-  // a file this chat has shown with more than one content gets a way to its earlier versions
-  const hist = files.filter(n => {
-    if (!vers[n]) return false;
-    const r = ctx.vers[n] ||= { v: null, n: 0 };
-    if (r.v !== vers[n]) { r.v = vers[n]; r.n++; }
-    return r.n > 1;
-  });
+  for (const n of files) if (vers[n]) ctx.vers[n] = vers[n];  // each file's newest version in this chat
   if (files.length) {
     const box = el('div', 'attachments');
     files.forEach(n => box.append(attachment(n, vers[n], gone.has(n))));
-    hist.forEach(n => {
-      const b = el('button', 'ver-btn');
-      b.type = 'button';
-      b.innerHTML = icon('i-history');
-      b.append(el('span', null, hist.length > 1 ? T('versions_of', n.split('/').pop()) : T('versions')));
-      b.addEventListener('click', () => openVersions(n));
-      box.append(b);
-    });
     row.append(box);
   }
   if (pics.size) {  // the sample pictures: hidden while they are options, shown as ordinary pictures once those go
@@ -231,44 +217,22 @@ function build(m, ctx, fresh) {
 
 const mainCtx = { lastTs: 0, vers: {} };
 
-// ---------- a file's versions: see, open or put back an earlier one ----------
-async function openVersions(name) {
-  $('verName').textContent = name.split('/').pop();
-  const list = $('verList');
-  list.replaceChildren(el('li', 'ver sk'), el('li', 'ver sk'));
-  openDlg($('verDlg'));
-  let vs;
-  try { vs = (await api('/api/versions?name=' + encodeURIComponent(name))).versions; }
-  catch { closeDlg($('verDlg')); return tell(T('failed_retry')); }
-  list.replaceChildren(...vs.map(r => verRow(name, r)));
+// ---------- an earlier version of a file: carry on from it ----------
+// Every reply keeps showing the version it had. Picking an earlier one makes it the file the agent works on again.
+const isOld = (name, v) => !!v && mainCtx.vers[name] !== v;
+function syncUseVer() {  // a newer version may have arrived since these were drawn
+  thread.querySelectorAll('.use-ver').forEach(b => { b.hidden = !isOld(b.dataset.name, b.dataset.v); });
 }
-function verRow(name, r) {
-  const li = el('li', 'ver' + (r.current ? ' is-current' : '')), url = fileUrl(name, r.v);
-  const pic = /\.(jpe?g|png|gif|webp)$/i.test(name) && r.size != null;
-  const look = el(pic ? 'a' : 'span', 'ver__look');
-  if (pic) {
-    look.href = url; look.target = '_blank'; look.setAttribute('aria-label', T('open_photo', name));
-    const i = new Image(); i.src = url + '&thumb=1'; i.alt = ''; i.loading = 'lazy'; look.append(i);
-    look.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); openLightbox(url, name); });
-  } else look.innerHTML = icon(r.size == null ? 'i-history' : 'i-file');
-  const txt = el('span', 'ver__text');
-  txt.append(el('b', null, when(r.ts)), el('small', null, r.size == null ? T('ver_gone') : size(r.size) + (r.current ? ' · ' + T('ver_current') : '')));
-  li.append(look, txt);
-  if (r.size == null) return li;
-  if (!pic) { const o = el('a', 'ghost ver__act', T('ver_open')); o.href = url; o.target = '_blank'; li.append(o); }
-  if (!r.current) {
-    const b = el('button', 'ver__act', T('ver_restore'));
-    b.type = 'button';
-    b.addEventListener('click', async () => {
-      b.disabled = true;
-      try { await post('/api/versions/restore', { name, v: r.v }); closeDlg($('verDlg')); await poll(); }
-      catch (e) { tell(T(e.message === '409' ? 'busy_restore' : e.message === '410' ? 'ver_gone' : 'failed_retry')); b.disabled = false; }
-    });
-    li.append(b);
-  }
-  return li;
+async function useVersion(name, v, btn) {
+  btn.disabled = true;
+  try {
+    await post('/api/versions/restore', { name, v });
+    if ($('lightbox').open) closeDlg($('lightbox'));
+    await poll();
+  } catch (e) { tell(T(e.message === '409' ? 'busy_restore' : e.message === '410' ? 'ver_gone' : 'failed_retry')); }
+  finally { btn.disabled = false; }
 }
-$('verClose').addEventListener('click', () => closeDlg($('verDlg')));
+$('lbUse').addEventListener('click', () => lbShown && useVersion(lbShown.name, lbShown.v, $('lbUse')));
 // No scrolling on its own: a conversation opens at its start, and the floating button takes them to the end.
 jumpButton(log, thread, $('logJump'));
 
@@ -311,6 +275,7 @@ async function poll() {
     if ('trouble' in j) showTrouble(j.trouble);
     // a poll and the post-send fetch can return the same batch: skip ids already drawn
     for (const m of j.messages) { if (m.id <= last) continue; render(m); last = m.id; }
+    syncUseVer();
     // quick replies only make sense under the latest reply
     const lastRow = [...thread.querySelectorAll('.row:not(#busy)')].pop();
     thread.querySelectorAll('.row > .choices, .form-card').forEach(c => {

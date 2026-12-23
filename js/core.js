@@ -185,7 +185,7 @@ async function shareFile(name, prefetched = false, url = fileUrl(name)) {
 }
 
 // shows the thumbnail at once, then swaps in the original when it has loaded
-function openLightbox(url, name) {
+function openLightbox(url, name, v) {
   const img = new Image();
   img.id = 'lbImg'; img.src = url + '&thumb=1'; img.alt = name;
   ($('lbImg') || {}).remove?.();
@@ -193,13 +193,22 @@ function openLightbox(url, name) {
   const full = new Image();
   full.onload = () => { if (img.alt === name) img.src = url; };
   full.src = url;
-  lbShown = { name, full, url };
+  lbShown = { name, full, url, v };
+  $('lbUse').hidden = !isOld(name, v);
   endMark();
   $('lbOpen').href = url;
   $('lbShare').hidden = !CAN_SHARE;
   if (CAN_SHARE) shareBlob(name, true, url).catch(() => {});  // ready before the tap, and fresh each time it opens
   $('lightbox').setAttribute('aria-label', name);
   openDlg($('lightbox'));
+}
+
+// shown while this is an earlier version of the file than its newest in the chat (syncUseVer keeps it right)
+function useBtn(name, v) {
+  const b = el('button', 'use-ver', T('ver_use'));
+  b.type = 'button'; b.dataset.name = name; b.dataset.v = v; b.hidden = true;
+  b.addEventListener('click', () => useVersion(name, v, b));
+  return b;
 }
 
 function attachment(name, v, gone) {
@@ -221,7 +230,7 @@ function attachment(name, v, gone) {
     a.addEventListener('click', e => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
       e.preventDefault();
-      openLightbox(a.href, name);
+      openLightbox(a.href, name, v);
     });
     return a;
   }
@@ -231,11 +240,13 @@ function attachment(name, v, gone) {
   const txt = el('span', 'file__text');
   txt.append(el('span', 'file__name', name.split('/').pop()), el('span', 'file__meta', (ext ? ext.toUpperCase() + ' · ' : '') + T('tap_open')));
   a.append(txt);
-  if (!CAN_SHARE) return a;
+  if (!CAN_SHARE && !v) return a;
+  if (!CAN_SHARE) { const row = el('div', 'file-row'); row.append(a, useBtn(name, v)); return row; }
   const row = el('div', 'file-row'), sh = el('button', 'file__share');
   sh.type = 'button'; sh.innerHTML = icon('i-share');
   sh.setAttribute('aria-label', T('share_file', name.split('/').pop())); sh.title = T('share');
   sh.addEventListener('click', () => shareFile(name, false, a.href));
   row.append(a, sh);
+  if (v) row.append(useBtn(name, v));
   return row;
 }

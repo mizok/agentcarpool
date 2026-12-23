@@ -221,14 +221,6 @@ try { const t = localStorage.getItem('kahpooTheme'); if (t && t !== 'slate') { d
   </div>
 </dialog>
 
-<dialog tabindex="-1" id="verDlg" class="dlg" aria-labelledby="verTitle">
-  <button id="verClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
-  <h2 id="verTitle" data-i18n="versions"></h2>
-  <p class="dlg-sub" id="verName"></p>
-  <ul class="vers" id="verList"></ul>
-  <p class="dlg-hint" data-i18n="ver_hint"></p>
-</dialog>
-
 <dialog tabindex="-1" id="themeDlg" class="dlg" aria-labelledby="themeTitle">
   <button id="themeClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
   <h2 id="themeTitle" data-i18n="theme"></h2>
@@ -285,6 +277,7 @@ try { const t = localStorage.getItem('kahpooTheme'); if (t && t !== 'slate') { d
       <a id="lbOpen" class="ghost" target="_blank" rel="noopener"><svg class="i"><use href="#i-file"/></svg><span data-i18n="open_original"></span></a>
       <button id="lbMark" class="lb-pill" type="button"><svg class="i"><use href="#i-pen"/></svg><span data-i18n="mark"></span></button>
       <button id="lbShare" class="lb-pill lb-pill--icon" type="button" hidden data-i18n-aria="share"><svg class="i"><use href="#i-share"/></svg></button>
+      <button id="lbUse" class="lb-pill lb-pill--go" type="button" hidden data-i18n="ver_use"></button>
     </div>
     <button id="lbClose" class="ghost icon-btn" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
   </div>

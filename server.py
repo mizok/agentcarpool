@@ -143,7 +143,7 @@ TEXT = {
         "files_note": "[Files just sent: {}]",
         "deleted_note": "[Note from Kahpoo, not from them: since your last turn in this chat these files you made or left were deleted (cleaned up to free space): {}. They're gone; if you need one, rebuild it from the finished files or get it again, and don't treat its absence as an error.]",
         "and_more": " and {} more",
-        "restored": "Put back the earlier version of {} (from {}). The one it replaced is still in its version history.",
+        "restored": "Carrying on from the version of {} from {}. The later ones are still in the replies above.",
         "restored_note": "[Note from Kahpoo, not from them: since your last turn in this chat they put back an earlier version of these files: {}. Read them again before changing them; what you remember of them is out of date.]",
         "skill": "Please use the {} skill for the following request.",
         "sent_files": "(sent files)",
@@ -180,7 +180,7 @@ TEXT = {
         "files_note": "[剛傳來的檔案：{}]",
         "deleted_note": "[卡噗系統說明，不是對方說的：自從你上次在這段對話做事以後，你做的或留下的這些檔案已經被刪除（清理空間）：{}。它們已經不在了；需要的話從成品重做或重新取得，不要把找不到當成出錯。]",
         "and_more": "，另外還有 {} 個",
-        "restored": "已經把 {} 換回 {} 的版本。被換掉的那版也還在「版本紀錄」裡。",
+        "restored": "接下來從 {}（{} 那一版）繼續改。比較新的版本往上滑還看得到。",
         "restored_note": "[卡噗系統說明，不是對方說的：自從你上次在這段對話做事以後，對方把這些檔案換回了之前的版本：{}。要改之前請重新讀一次，你記得的內容已經不是現在的樣子。]",
         "skill": "請使用 {} 這個 skill 來完成以下需求。",
         "sent_files": "（傳了檔案）",
@@ -1326,13 +1326,6 @@ class Handler(BaseHTTPRequestHandler):
                     set_trouble(None)  # the quota window has reset
                 body["trouble"] = dict(trouble, agent=AGENT) if trouble else None
             return self.send(200, body)
-        if path == "/api/versions":  # one file's versions in the open chat, newest first
-            name, vd = q.get("name", [""])[0], u["dir"] / "versions"
-            with lock:
-                rows = version_rows(u["conv"], name)[-VER_KEEP:]
-            out = [dict(r, size=(vd / r["v"]).stat().st_size if (vd / r["v"]).is_file() else None, current=i == len(rows) - 1)
-                   for i, r in enumerate(rows)]
-            return self.send(200, {"versions": out[::-1]})
         if path == "/api/push/key":
             return self.send(200, {"key": vapid_key()})
         if path == "/api/conversations":
@@ -1608,7 +1601,7 @@ class Handler(BaseHTTPRequestHandler):
                 freed = clean_up(u, what)
             log(f"[{u['id']}] cleaned up ({what}): {freed} bytes")
             return self.send(200, {"ok": True, "freed": freed})
-        if path == "/api/versions/restore":  # put an earlier version back; the one it replaces stays a version too
+        if path == "/api/versions/restore":  # carry on from an earlier version; the one it replaces stays a version too
             b = self.body()
             name, v = str(b.get("name", "")), str(b.get("v", ""))
             with lock:

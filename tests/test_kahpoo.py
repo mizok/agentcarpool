@@ -175,15 +175,20 @@ class KahpooTest(unittest.TestCase):
         t, other = self.join("ver1"), self.join("ver2")
         last = lambda j: j["messages"][-1]
         get = lambda name, v, tok=t: self.call("GET", f"/files/{name}?v={v}", token=tok)
-        rows = lambda name: self.call("GET", f"/api/versions?name={name}", token=t)[1]["versions"]
+        def rows(name):  # the chat's versions of a file, newest first, as the messages carry them
+            out = []
+            for m in self.call("GET", "/api/messages?after=-1", token=t)[1]["messages"]:
+                v = (m.get("vers") or {}).get(name)
+                if v and (not out or out[-1] != v):
+                    out.append(v)
+            return out[::-1]
         v1 = last(self.say(t, "WRITE:poster.txt=one"))["vers"]["poster.txt"]
         v2 = last(self.say(t, "WRITE:poster.txt=two"))["vers"]["poster.txt"]
         self.assertNotEqual(v1, v2)
         self.assertEqual(get("poster.txt", v1), (200, b"one"))           # the first message still shows the first one,
         self.assertEqual(get("poster.txt", v2), (200, b"two"))           # though the agent rewrote the file in place
         self.say(t, "WRITE:poster.txt=two")                               # rewritten, same content: no new version
-        self.assertEqual([r["v"] for r in rows("poster.txt")], [v2, v1])
-        self.assertTrue(rows("poster.txt")[0]["current"])
+        self.assertEqual(rows("poster.txt"), [v2, v1])
         self.say(t, "WRITE:copy.txt=one")                                 # the same content under another name: one copy
         self.assertEqual(len([b for b in (self.data / "users/ver1/versions").iterdir()]), 2)
         self.assertEqual(get("poster.txt", v1, other)[0], 410)            # someone else's versions aren't theirs to see
@@ -192,7 +197,7 @@ class KahpooTest(unittest.TestCase):
         # putting the first one back keeps the second, and the agent hears of it at its next turn
         self.assertEqual(self.call("POST", "/api/versions/restore", {"name": "poster.txt", "v": v1}, t)[0], 200)
         self.assertEqual((self.data / "users/ver1/workspace/files/poster.txt").read_text(), "one")
-        self.assertEqual([r["v"] for r in rows("poster.txt")], [v1, v2, v1])
+        self.assertEqual(rows("poster.txt"), [v1, v2, v1])
         self.assertEqual(self.call("POST", "/api/versions/restore", {"name": "../x", "v": v1}, t)[0], 404)
         self.assertIn("files/poster.txt", last(self.say(t, "ECHOALL next"))["text"])
 
@@ -200,15 +205,14 @@ class KahpooTest(unittest.TestCase):
         for n in range(3, 7):
             self.say(t, f"WRITE:poster.txt=v{n}")
         j = self.call("GET", "/api/messages?after=-1", token=t)[1]
-        self.assertEqual(len(rows("poster.txt")), 5)
-        self.assertEqual(get("poster.txt", v2)[0], 410)
+        self.assertEqual(get("poster.txt", v2)[0], 410)                   # 7 versions: the 2 oldest went
         self.assertEqual(get("poster.txt", v1)[0], 200)                   # copy.txt's only version
         self.assertEqual({str(m.get("gone")) for m in j["messages"] if (m.get("vers") or {}).get("poster.txt") == v2}, {"['poster.txt']"})
 
         # another chat's poster.txt is its own history
         self.call("POST", "/api/new", token=t)
         self.say(t, "WRITE:poster.txt=fresh")
-        self.assertEqual(len(rows("poster.txt")), 1)
+        self.assertEqual(rows("poster.txt"), [last(self.call("GET", "/api/messages?after=-1", token=t)[1])["vers"]["poster.txt"]])
 
         # clearing earlier versions keeps every file as it is now, and versions count toward the space used
         used = lambda: self.call("GET", "/api/me", token=t)[1]["used"]
@@ -216,7 +220,6 @@ class KahpooTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/clean", {"what": "versions"}, t)[0], 200)
         self.assertLess(used(), before)
         self.assertEqual(self.call("GET", "/files/poster.txt", token=t), (200, b"fresh"))
-        self.assertEqual(len(rows("poster.txt")), 1)
 
     def test_leaving_the_page_ends_in_use(self):
         t = self.join("leaver")
