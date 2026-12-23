@@ -113,8 +113,8 @@ $('accountDlg').addEventListener('click', e => {
   const r = e.currentTarget.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDlg(e.currentTarget);
 });
+// the account menu stays open underneath: closing what it opened, however it closes, comes back to the menu
 $('pwBtn').addEventListener('click', () => {
-  closeDlg($('accountDlg'));
   ['pinOld', 'pinNew', 'pinNew2'].forEach(id => { $(id).value = ''; });
   $('pinError').hidden = true;
   openDlg($('pwDlg'));
@@ -300,7 +300,6 @@ async function squareJpeg(file) {
 const botFail = msg => { $('botError').textContent = msg || ''; $('botError').hidden = !msg; };
 // assistant settings: its picture and nickname, and the things to remember (personal instructions)
 $('botBtn').addEventListener('click', async () => {
-  closeDlg($('accountDlg'));
   botPick = null; botFail('');
   $('botName').value = BOT_NAME; $('botName').placeholder = I18N[LANG].app;
   $('botImg').src = avatarUrl(botAvatar);

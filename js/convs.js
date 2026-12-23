@@ -107,7 +107,7 @@ async function openConv(c) {
       await poll();
     })());
     refreshPast();
-    log.scrollTop = log.scrollHeight;
+    scrollToLatest();
   } catch (e) {
     tell(T(e.message === '409' ? 'busy_switch' : 'failed_retry'));
   }

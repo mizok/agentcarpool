@@ -51,7 +51,6 @@ function renderSettings(j) {
 }
 const settingsMsg = (key, cls) => { const m = $('settingsMsg'); m.textContent = key ? T(key) : ''; m.className = cls || ''; m.hidden = !key; };
 $('settingsBtn').addEventListener('click', async () => {
-  closeDlg($('accountDlg'));
   settingsMsg('');
   openDlg($('settingsDlg'));
   const form = $('settingsForm');
@@ -78,7 +77,6 @@ $('settingsForm').addEventListener('submit', async e => {
 });
 
 $('membersBtn').addEventListener('click', () => {
-  closeDlg($('accountDlg'));
   $('membersMain').hidden = false; $('inviteBox').hidden = true; $('addError').hidden = true;
   openDlg($('membersDlg'));
   loadMembers();
@@ -114,7 +112,7 @@ function startApp() {
   }).catch(() => {});
   loadSkills();
   resyncPush();
-  loading(thread, chatSk, poll());
+  loading(thread, chatSk, poll()).then(scrollToLatest);  // again once the placeholders have gone: heights are real now
   if (wide.matches) openPast(false, true);
 }
 
