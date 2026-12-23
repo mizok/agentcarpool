@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Stand-in for `codex exec` in tests: speaks the --json event stream and writes the -o reply file.
 
-Prompt keywords trigger side effects: MAKEFILE writes a result and some hidden scratch work,
+Prompt keywords trigger side effects: MAKEFILE writes a result and some hidden scratch work, MAKEDRAFT leaves
+a draft in tmp/, ECHOALL replies with the whole prompt (not just its last line),
 MAKEIMG drops an image where the real image tool would, MAKESKILL saves a private skill,
 FAILLOGIN / FAILQUOTA fail the way an expired sign-in or a used-up allowance does.
 Every call is appended to $FAKE_CODEX_LOG with the HOME and skills the agent saw.
@@ -39,6 +40,9 @@ if "MAKEFILE" in prompt:
     Path("files/made.txt").write_text("result")
     Path("files/.scratch").mkdir(exist_ok=True)
     Path("files/.scratch/layer.png").write_text("scratch")
+if "MAKEDRAFT" in prompt:
+    Path("tmp/poster").mkdir(parents=True, exist_ok=True)
+    Path("tmp/poster/layer.png").write_text("layer")
 if "MAKESKILL" in prompt:  # what skill-creator would do, following AGENTS.md
     Path("skills/card-style").mkdir(parents=True, exist_ok=True)
     Path("skills/card-style/SKILL.md").write_text("---\nname: card-style\ndescription: Our family card style\ntitle: Card style\n---\nUse pastel colours.\n")
@@ -47,7 +51,7 @@ if "MAKEIMG" in prompt:
     d.mkdir(parents=True, exist_ok=True)
     (d / "img.png").write_text("png")
 print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "Working on it"}}), flush=True)
-out.write_text("echo: " + prompt.splitlines()[-1])
+out.write_text("echo: " + (prompt if "ECHOALL" in prompt else prompt.splitlines()[-1]))
 limits = Path(os.environ["CODEX_HOME"]) / "fake-limits.json"  # tests put {"primary": 75, ...} here
 if limits.exists():
     rl = {k: {"used_percent": v, "window_minutes": 300, "resets_at": 4102444800} for k, v in json.loads(limits.read_text()).items()}

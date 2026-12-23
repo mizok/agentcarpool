@@ -139,6 +139,8 @@ TEXT = {
         "done": "Done.",
         "files_only": "(Only files were sent, with no request. Ask what they would like done.)",
         "files_note": "[Files just sent: {}]",
+        "deleted_note": "[Note from Kahpoo, not from them: since your last turn in this chat these files you made or left were deleted (cleaned up to free space): {}. They're gone; if you need one, rebuild it from the finished files or get it again, and don't treat its absence as an error.]",
+        "and_more": " and {} more",
         "skill": "Please use the {} skill for the following request.",
         "sent_files": "(sent files)",
         "empty": "(empty)",
@@ -171,6 +173,8 @@ TEXT = {
         "done": "做完了。",
         "files_only": "（只傳了檔案沒說要做什麼，請先問一下要做什麼）",
         "files_note": "[剛傳來的檔案：{}]",
+        "deleted_note": "[卡噗系統說明，不是對方說的：自從你上次在這段對話做事以後，你做的或留下的這些檔案已經被刪除（清理空間）：{}。它們已經不在了；需要的話從成品重做或重新取得，不要把找不到當成出錯。]",
+        "and_more": "，另外還有 {} 個",
         "skill": "請使用 {} 這個 skill 來完成以下需求。",
         "sent_files": "（傳了檔案）",
         "empty": "（沒有內容）",
@@ -371,6 +375,7 @@ def clean_files(u, now_please=False, at_once=False):
     changed in the last ten minutes stay."""
     root, shown, marks = u["files"].resolve(), shown_files(u), {} if at_once else orphan_marks(u)
     cutoff = time.time() - (600 if at_once else 3600 if now_please else setting("orphan_days") * 86400)
+    gone = []
     for f in sorted(root.rglob("*"), key=lambda f: -len(f.parts)):
         name = str(f.relative_to(root))
         try:
@@ -379,24 +384,51 @@ def clean_files(u, now_please=False, at_once=False):
                     f.rmdir()
             elif name not in shown and max(f.lstat().st_mtime, marks.get(name, 0)) < cutoff:
                 remove_file(f)
+                gone.append("files/" + name)
         except OSError:
             pass
     write_json(u["dir"] / "orphans.json", {k: v for k, v in marks.items() if k not in shown and (root / k).exists()})
+    log_deleted(u, gone, "clean" if at_once else "space" if now_please else "auto")
 
 
-def clean_up(u, everything):
-    """The one-tap clean-up, with no job running: files no conversation shows and all scratch work go now.
-    everything: every conversation first, with its files, leaving one blank chat. Returns the bytes freed."""
+def clean_up(u, what):
+    """The one-tap clean-up, with no job running. files: what no conversation shows; drafts: all scratch work;
+    all: every conversation with its files, then both, leaving one blank chat. Returns the bytes freed."""
     size = lambda: sum(f.lstat().st_size for d in (u["files"], u["ws"] / "tmp") for f in d.rglob("*") if not f.is_dir())
     before = size()
-    if everything:
+    if what == "all":
         if u["conv"]["messages"]:
             u["conv"] = new_conv()
             save(u)
         delete_convs(u, [p.stem for p in (u["dir"] / "convs").glob("*.json")], with_files=True)
-    clean_files(u, at_once=True)
-    clean_tmp(u["ws"], at_once=True)
+    if what in ("files", "all"):
+        clean_files(u, at_once=True)
+    if what in ("drafts", "all"):
+        clean_tmp(u, at_once=True)
     return max(0, before - size())
+
+
+def log_deleted(u, paths, why):
+    """Each conversation keeps a list of the files it made and the drafts it left (paths in the workspace). When
+    something on that list is deleted, the conversation records it, and the agent hears of it at its next job
+    there: otherwise "change that again" would look for a draft that has gone."""
+    if not paths:
+        return
+    gone, now = set(paths), int(time.time())
+    with lock:
+        convs = [(None, u["conv"])] + [(p, read_conv(p)) for p in (u["dir"] / "convs").glob("*.json")
+                                        if p.stem != u["conv"]["id"]]
+        for p, c in convs:
+            mine = {"files/" + f for f in conv_files(c)} | set(c.get("drafts") or [])
+            hit = sorted(gone & mine)
+            if not hit:
+                continue
+            c["deleted"] = (c.get("deleted") or []) + [{"path": x, "ts": now, "why": why} for x in hit]
+            c["drafts"] = [d for d in c.get("drafts") or [] if d not in gone]
+            if p:
+                write_json(p, c)
+            else:
+                save(u)
 
 
 def used_bytes(u):
@@ -412,18 +444,27 @@ def space_full(u):
     return mb if used_bytes(u) > mb * 1e6 else None
 
 
-def clean_tmp(ws, at_once=False):
+def clean_tmp(u, at_once=False):
     """Scratch work nobody touched for tmp_days goes (at_once: all of it); tmp/ itself stays (it's the agent's TMPDIR)."""
     cutoff = time.time() - (0 if at_once else setting("tmp_days") * 86400)
-    for f in sorted((ws / "tmp").rglob("*"), key=lambda f: -len(f.parts)):  # deepest first, so folders empty out
+    gone = []
+    for f in sorted((u["ws"] / "tmp").rglob("*"), key=lambda f: -len(f.parts)):  # deepest first, so folders empty out
         try:
             if f.is_symlink() or f.is_file():
                 if f.lstat().st_mtime < cutoff:
                     f.unlink()
+                    gone.append(str(f.relative_to(u["ws"])))
             elif f.is_dir() and not any(f.iterdir()):
                 f.rmdir()
         except OSError:
             pass
+    log_deleted(u, gone, "clean" if at_once else "auto")
+
+
+def drafts(u):  # the scratch files as they are now, to see what a job left there (hidden ones are tools' caches)
+    tmp = u["ws"] / "tmp"
+    return {p: p.lstat().st_mtime_ns for p in tmp.rglob("*")
+            if not p.is_dir() and not any(x.startswith(".") for x in p.relative_to(tmp).parts)}
 
 
 def list_convs(u):
@@ -519,7 +560,7 @@ def prepare_workspace(u):
     """Before each job: rebuild AGENTS.md (template + personal instructions) and publish private skills.
     The agent may edit both inside its workspace, so the server's copies are the source of truth."""
     uid, ws = u["id"], u["ws"]
-    clean_tmp(ws)
+    clean_tmp(u)
     clean_files(u)
     tpl = TEMPLATES / f"AGENTS.{lang_of(uid)}.md"
     name = load_cfg().get(uid, {}).get("name", uid)
@@ -973,14 +1014,26 @@ def worker():
             if skill == CREATOR:
                 prompt += "\n\n" + tr(uid, "create_note")
             images = [u["files"] / n for n in names if Path(n).suffix.lower() in IMAGE_EXT]
-            before = snapshot(u["files"])
-            prepare_workspace(u)
+            prepare_workspace(u)  # its own clean-up is logged before the note below is written
+            with lock:
+                told = [d for d in u["conv"].get("deleted") or [] if not d.get("told")]
+                for d in told:
+                    d["told"] = True
+                save(u)
+            if told:
+                paths = [d["path"] for d in told]
+                more = len(paths) - 20
+                prompt = tr(uid, "deleted_note").format(", ".join(paths[:20]) + (tr(uid, "and_more").format(more) if more > 0 else "")) + "\n\n" + prompt
+            before, scratch = snapshot(u["files"]), drafts(u)
             try:
                 reply = run_agent(u, prompt, images)
             finally:
                 stash_generated(u)
             # ponytail: a file uploaded while the job runs also counts as a result; exclude it if that ever bites
             changed = [str(p.relative_to(u["files"])) for p, m in snapshot(u["files"]).items() if before.get(p) != m]
+            left = [str(p.relative_to(u["ws"])) for p, m in drafts(u).items() if scratch.get(p) != m]
+            with lock:  # ponytail: the newest 2000; a job that unpacks more than that loses the oldest from the list
+                u["conv"]["drafts"] = ([d for d in u["conv"].get("drafts") or [] if d not in left] + left)[-2000:]
             add(u, "bot", reply, changed)
             record_usage(u, skill, changed)
         except Exception:
@@ -1356,12 +1409,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         if path == "/api/clean":
             what = self.body().get("what")
-            if what not in ("files", "all"):
+            if what not in ("files", "drafts", "all"):
                 return self.send(400, {"error": "bad_request"})
             with lock:
                 if u["pending"]:
                     return self.send(409, {"error": "busy"})
-                freed = clean_up(u, what == "all")
+                freed = clean_up(u, what)
             log(f"[{u['id']}] cleaned up ({what}): {freed} bytes")
             return self.send(200, {"ok": True, "freed": freed})
         if path == "/api/conversations/delete":

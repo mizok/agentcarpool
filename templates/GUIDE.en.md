@@ -43,7 +43,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
   - Each phone and computer turns it on separately
 - **Change PIN**: afterwards, other phones and computers need the new PIN to sign in
 - **Sign out of this device**
-- The top of the window shows how much space they're using; "Clean up" next to it clears either the files no chat uses (and Kahpoo's drafts), or every chat with its files (can't be undone)
+- The top of the window shows how much space they're using; "Clean up" next to it clears the files no chat uses, Kahpoo's working drafts (finished files stay, Kahpoo is told what went, "change that again" may take longer), or every chat with its files (can't be undone)
 
 ## Conversations (clock icon)
 
@@ -68,7 +68,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 ## What's new
 
 - Dec 23: (the person who runs Kahpoo) all usage now sits under "Usage" in Account and settings
-- Dec 23: "Clean up" in Account and settings clears unused files, or every chat
+- Dec 23: "Clean up" in Account and settings clears unused files, drafts, or every chat
 - Dec 23: opening a chat lands on the start of the newest reply, not its end
 - Dec 23: give Kahpoo a nickname and picture ("Assistant settings" in Account and settings)
 - Dec 23: share photos and files to LINE or another app in one tap (the share icon on an enlarged photo or next to a file)

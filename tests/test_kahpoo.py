@@ -184,11 +184,14 @@ class KahpooTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/clean", {"what": "everything?"}, t)[0], 400)
         code, j = self.call("POST", "/api/clean", {"what": "files"}, t)
         self.assertEqual(code, 200)
-        self.assertGreaterEqual(j["freed"], 2000)
+        self.assertGreaterEqual(j["freed"], 1000)                      # left.png; the draft stays
         self.assertFalse((ws / "files/left.png").exists())            # no chat shows it
         self.assertTrue((ws / "files/made.txt").exists())             # this chat shows it
         self.assertTrue((ws / "files/fresh.png").exists())            # minutes old: maybe an upload on its way
+        self.assertTrue((ws / "tmp/layer.png").exists())              # drafts are their own choice
+        self.assertEqual(self.call("POST", "/api/clean", {"what": "drafts"}, t)[0], 200)
         self.assertEqual(list((ws / "tmp").iterdir()), [])            # scratch: all of it
+        self.assertTrue((ws / "files/made.txt").exists())
         self.call("POST", "/api/new", token=t)
         self.say(t, "second chat")
         code, j = self.call("POST", "/api/clean", {"what": "all"}, t)
@@ -198,6 +201,25 @@ class KahpooTest(unittest.TestCase):
         self.assertEqual(self.texts(t), [])
         self.assertFalse((ws / "files/made.txt").exists())            # went with its chat
         self.assertTrue((self.data / "users.json").exists())
+
+    def test_a_chat_hears_its_drafts_were_deleted(self):
+        t = self.join("told")
+        self.say(t, "MAKEDRAFT")                                      # chat A leaves tmp/poster/layer.png
+        a = self.call("GET", "/api/conversations", token=t)[1]["conversations"][0]["id"]
+        conv = lambda cid: json.loads((self.data / "users/told/convs" / f"{cid}.json").read_text())
+        self.assertEqual(conv(a)["drafts"], ["tmp/poster/layer.png"])
+        self.call("POST", "/api/new", token=t)
+        self.say(t, "hello")                                          # chat B: made nothing
+        self.call("POST", "/api/clean", {"what": "drafts"}, t)
+        self.assertEqual([(d["path"], d["why"]) for d in conv(a)["deleted"]], [("tmp/poster/layer.png", "clean")])
+        self.assertEqual(conv(a)["drafts"], [])
+        self.say(t, "ECHOALL in B")
+        self.assertNotIn("layer.png", self.texts(t)[-1])               # B never had it
+        self.call("POST", f"/api/conversations/{a}/open", token=t)
+        self.say(t, "ECHOALL in A")
+        self.assertIn("tmp/poster/layer.png", self.texts(t)[-1])       # A hears it, once
+        self.say(t, "ECHOALL again")
+        self.assertNotIn("layer.png", self.texts(t)[-1])
 
     def test_delete_with_files_and_scratch_cleanup(self):
         t = self.join("tidy")
