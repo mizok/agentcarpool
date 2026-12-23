@@ -751,3 +751,4 @@ textarea:focus { outline: none; border-color: var(--accent); background: var(--s
 #themeDone { border: 0; background: var(--accent); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .theme-preview__bubble { transition: none; } }
 .avatar img[src$="/logo.svg"] { padding: 8%; }  /* the mark alone needs a little air inside the circle; a photo fills it */
+.theme-icon-note { margin: 2px 4px 14px; font-size: 13px; }

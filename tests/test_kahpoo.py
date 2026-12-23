@@ -178,6 +178,12 @@ class KahpooTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/theme", {"theme": "plum"}, a)[0], 200)
         self.assertEqual(self.call("GET", "/api/me", token=a)[1]["theme"], "plum")
         self.assertEqual(self.call("GET", "/api/me", token=b)[1]["theme"], "slate")    # someone else's stays
+        self.assertEqual(self.call("GET", "/icons/plum.png")[0], 200)        # the home-screen icon in each colour
+        self.assertNotEqual(self.call("GET", "/icons/neon.png")[0], 200)
+        m = json.loads(self.call("GET", "/manifest.webmanifest?theme=plum")[1])
+        self.assertEqual(m["icons"][0]["src"], "/icons/plum.png?v=4")
+        m = json.loads(self.call("GET", "/manifest.webmanifest?theme=../etc")[1])
+        self.assertEqual(m["icons"][0]["src"], "/apple-touch-icon.png?v=4")           # anything else: the default
         css = (REPO / "css/app.css").read_text()
         for t in ("blue", "green", "terra", "plum", "rose", "amber"):                    # each has light and dark colours
             self.assertEqual(css.count(f':root[data-accent="{t}"]'), 2, t)

@@ -1117,6 +1117,9 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/icon.png", "/apple-touch-icon.png", "/favicon.ico"):  # not secret; iOS and link previews fetch it without a token
             f = "icon.png" if path == "/favicon.ico" else path[1:]
             return self.send(200, (ROOT / f).read_bytes(), "image/png", (("Cache-Control", "public, max-age=86400"),))
+        m = re.fullmatch(r"/icons/(\w+)\.png", path)
+        if m and m[1] in THEMES:  # the home-screen icon in each theme colour (icons/), picked when it's installed
+            return self.send(200, (ROOT / "icons" / f"{m[1]}.png").read_bytes(), "image/png", (("Cache-Control", "public, max-age=86400"),))
         if path == "/logo.svg":  # the mark alone, white on clear: the page lays it on the person's theme colour
             return self.send(200, (ROOT / "logo.svg").read_bytes(), "image/svg+xml", (("Cache-Control", "public, max-age=86400"),))
         m = re.fullmatch(r"/(css|js)/([\w-]+\.(css|js))", path)
@@ -1144,7 +1147,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, page.encode(), "text/html; charset=utf-8", [("Content-Language", "zh-Hant" if zh else "en")])
         if path in ("/sw.js", "/manifest.webmanifest"):  # not secret; the service worker must sit at the root to cover the page
             ctype = "text/javascript; charset=utf-8" if path == "/sw.js" else "application/manifest+json"
-            return self.send(200, (ROOT / path[1:]).read_bytes(), ctype, [("Cache-Control", "no-cache")])
+            body = (ROOT / path[1:]).read_bytes()
+            theme = q.get("theme", [""])[0]
+            if path == "/manifest.webmanifest" and theme in THEMES:  # installing takes the icon in their colour
+                m = json.loads(body)
+                for i in m["icons"]:
+                    i["src"] = f"/icons/{theme}.png?" + i["src"].partition("?")[2]  # keeps the logo version
+                body = json.dumps(m, ensure_ascii=False).encode()
+            return self.send(200, body, ctype, [("Cache-Control", "no-cache")])
         if path == "/api/people":  # who the sign-in screen offers (only people who have set a PIN)
             return self.send(200, {"people": [{"id": k, "name": c.get("name", k)} for k, c in load_cfg().items() if c.get("pin")]})
         if path == "/join":  # the invite code moves behind '#', so it never reaches server or tunnel logs again

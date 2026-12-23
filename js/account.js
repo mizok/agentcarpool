@@ -376,6 +376,7 @@ function applyTheme(t) {
   if (!THEMES[t]) t = 'slate';
   if (t === 'slate') delete document.documentElement.dataset.accent; else document.documentElement.dataset.accent = t;
   try { localStorage.setItem('kahpooTheme', t); } catch {}
+  themeIcons(t);
   const r = document.querySelector(`#themes input[value="${t}"]`);
   if (r) r.checked = true;
   $('themeName').textContent = T('theme_' + t);

@@ -37,7 +37,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 ## Account and settings (person icon)
 
 - **Assistant settings**: tap the picture to choose another photo (a pet, a favourite cartoon…), give Kahpoo a nickname, and under "Things to remember about me" write what it should always keep in mind (e.g. "keep answers short"); Kahpoo reads that before every request. How it talks (language, length, tone) follows what's written there; the rules on where files go, how buttons and forms work and asking before deleting can't be changed, and Kahpoo says so if a request clashes. Only they see these
-- **Theme colour**: opens its own window; pick one of seven colours (slate by default) for the buttons, their own chat bubbles and the background of Kahpoo's picture; it stays with the account, so another phone or a computer shows the same
+- **Theme colour**: opens its own window; pick one of seven colours (slate by default) for the buttons, their own chat bubbles and the background of Kahpoo's picture; it stays with the account, so another phone or a computer shows the same. Adding Kahpoo to the Home Screen gives the icon the colour at that moment; changing it later doesn't change that icon until it's deleted and added again
 - **Tell me when a reply is ready**: once on, a notification arrives when Kahpoo finishes. Only when they're not looking at Kahpoo; it just says "Kahpoo replied" with nothing from the chat
   - **The option only appears when Kahpoo is opened from its Home Screen icon**, not in a browser tab. To add it: on iPhone, Safari's Share button → "Add to Home Screen"; on Android, the browser menu → "Add to Home screen" or "Install app"
   - If it says notifications are blocked, allow them for Kahpoo in the browser or phone settings
@@ -69,6 +69,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## What's new
 
+- Dec 23: adding Kahpoo to the Home Screen gives the icon the current theme colour (one already there: delete it and add it again)
 - Dec 23: "Theme colour" moved to its own window; "Tell me when a reply is ready" only shows in the Home Screen app
 - Dec 23: a new logo; pick a "Theme colour" in Account and settings for the buttons and your own chat bubbles (an icon already on the Home Screen keeps the old look: delete it and add it again)
 - Dec 23: the Chats button moved to the top left; on a phone, swipe a chat left to delete it, and drag the panel left to put it away
@@ -78,7 +79,6 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 - Dec 23: a chat opens at its start and doesn't scroll by itself; when there's more below, a down arrow at the bottom takes you to the end (the chat list has one too)
 - Dec 23: give Kahpoo a nickname and picture ("Assistant settings" in Account and settings)
 - Dec 23: share photos and files to LINE or another app in one tap (the share icon on an enlarged photo or next to a file)
-- Dec 23: the top edge of the iPhone home-screen app is no longer blurry (delete the icon and add it to the Home Screen again to get it)
 - Dec 23: a notification when a reply is ready (turn it on in Account and settings)
 - Dec 23: renamed to Kahpoo; grey placeholders while loading so the screen jumps less
 - Dec 22: quote part of a reply, or your own message

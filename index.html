@@ -9,9 +9,18 @@
 <meta name="apple-mobile-web-app-title" content="Kahpoo" id="appTitle">
 <meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14181b" media="(prefers-color-scheme: dark)">
-<link rel="manifest" href="/manifest.webmanifest">
-<script>try { const t = localStorage.getItem('kahpooTheme'); if (t && t !== 'slate') document.documentElement.dataset.accent = t; } catch {}</script> <!-- their colour before first paint; /api/me confirms it -->
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4"> <!-- square: iOS rounds it, and would fill transparent corners black -->
+<link rel="manifest" href="/manifest.webmanifest" id="manifestLink">
+<script>
+// their colour before first paint (/api/me confirms it), and the home-screen icon in that colour: iOS and the
+// installer read these links when the app is added, so an icon picks up the colour it had at that moment
+function themeIcons(t) {
+  const v = 'v=4';  // the logo version: keep in step with the other icon links
+  manifestLink.href = t === 'slate' ? '/manifest.webmanifest' : '/manifest.webmanifest?theme=' + t;
+  touchIcon.href = t === 'slate' ? '/apple-touch-icon.png?' + v : `/icons/${t}.png?` + v;
+}
+try { const t = localStorage.getItem('kahpooTheme'); if (t && t !== 'slate') { document.documentElement.dataset.accent = t; themeIcons(t); } } catch {}
+</script>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4" id="touchIcon"> <!-- square: iOS rounds it, and would fill transparent corners black -->
 <link rel="icon" href="/icon.png?v=4">
 <meta property="og:title" content="{{og_title}}">
 <meta property="og:description" content="{{og_desc}}">
@@ -217,6 +226,7 @@
   <p class="dlg-sub" data-i18n="theme_sub"></p>
   <div class="theme-preview" aria-hidden="true"><span class="avatar"><img src="/logo.svg" alt=""></span><span class="theme-preview__bubble" data-i18n="theme_sample"></span></div>
   <fieldset class="themes" id="themes"><legend class="sr-only" data-i18n="theme"></legend></fieldset>
+  <p class="dlg-hint theme-icon-note" data-i18n="theme_icon"></p>
   <div class="dlg-actions"><button id="themeDone" type="button" data-i18n="done"></button></div>
 </dialog>
 
