@@ -123,6 +123,7 @@ function startApp() {
     $('accountTitle').textContent = T('account_of', j.name);
     $('usageBtn').hidden = $('membersBtn').hidden = $('settingsBtn').hidden = !j.owner;
     applyBot(j.bot);
+    applyTheme(j.theme);
   }).catch(() => {});
   loadSkills();
   resyncPush();

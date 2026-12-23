@@ -118,6 +118,7 @@ def gate():
 os.environ["CODEX_HOME"] = str(CODEX_HOME)
 PY_USERBASE = site.getuserbase()  # pip --user packages (e.g. Pillow), found again after HOME moves
 MAX_PROMPT = 4000                 # characters of personal instructions
+THEMES = ("slate", "blue", "green", "terra", "plum", "rose", "amber")  # the colours a person can pick; css/app.css holds them, slate is the default
 BOT_NAME_MAX = 12                 # characters of the name someone gives their assistant
 AVATAR_MAX = 300_000              # bytes; the page sends a 256 px JPEG
 CREATOR = "skill-creator"         # Codex system skill that writes new skills
@@ -531,6 +532,14 @@ def list_skills(lang, u):
     taken = {x["name"] for x in shared}  # a shared skill wins a name clash
     return shared + [{"name": d.name, "title": front(d, "title") or d.name, "hint": front(d, "description")[:120], "mine": True}
                      for d in skill_dirs(u["ws"] / "skills") if d.name not in taken]
+
+
+def theme_of(u):
+    try:
+        t = json.loads((u["dir"] / "theme.json").read_text()).get("theme")
+    except (OSError, ValueError):
+        return THEMES[0]
+    return t if t in THEMES else THEMES[0]
 
 
 def bot_name(u):
@@ -1108,6 +1117,8 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/icon.png", "/apple-touch-icon.png", "/favicon.ico"):  # not secret; iOS and link previews fetch it without a token
             f = "icon.png" if path == "/favicon.ico" else path[1:]
             return self.send(200, (ROOT / f).read_bytes(), "image/png", (("Cache-Control", "public, max-age=86400"),))
+        if path == "/logo.svg":  # the mark alone, white on clear: the page lays it on the person's theme colour
+            return self.send(200, (ROOT / "logo.svg").read_bytes(), "image/svg+xml", (("Cache-Control", "public, max-age=86400"),))
         m = re.fullmatch(r"/(css|js)/([\w-]+\.(css|js))", path)
         if m and (ROOT / m[1] / m[2]).is_file():  # the page's own code: not secret
             f = ROOT / m[1] / m[2]
@@ -1148,6 +1159,7 @@ class Handler(BaseHTTPRequestHandler):
             av = u["dir"] / "avatar.jpg"
             me["bot"] = {"name": "" if bot_name(u) == tr(u["id"], "bot_default") else bot_name(u),
                          "avatar": int(av.stat().st_mtime) if av.exists() else 0}  # the page busts its cache with this
+            me["theme"] = theme_of(u)
             return self.send(200, me)
         if path.startswith("/api/admin/"):
             return self.api_admin(u, path[len("/api/admin/"):])
@@ -1391,6 +1403,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"error": "too_long"})
             (u["dir"] / "bot.json").write_text(json.dumps({"name": name}, ensure_ascii=False))
             log(f"[{u['id']}] named the assistant ({len(name)} chars)")
+            return self.send(200, {"ok": True})
+        if path == "/api/theme":  # their colour, kept with the account so every device they sign in on matches
+            t = str(self.body().get("theme", ""))
+            if t not in THEMES:
+                return self.send(400, {"error": "bad_theme"})
+            (u["dir"] / "theme.json").write_text(json.dumps({"theme": t}))
             return self.send(200, {"ok": True})
         if path == "/api/bot/avatar/reset":
             (u["dir"] / "avatar.jpg").unlink(missing_ok=True)

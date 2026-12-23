@@ -37,6 +37,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 ## Account and settings (person icon)
 
 - **Assistant settings**: tap the picture to choose another photo (a pet, a favourite cartoon…), give Kahpoo a nickname, and under "Things to remember about me" write what it should always keep in mind (e.g. "keep answers short"); Kahpoo reads that before every request. How it talks (language, length, tone) follows what's written there; the rules on where files go, how buttons and forms work and asking before deleting can't be changed, and Kahpoo says so if a request clashes. Only they see these
+- **Theme colour**: one of seven colours (slate by default) for the buttons, their own chat bubbles and the background of Kahpoo's picture; it stays with the account, so another phone or a computer shows the same
 - **Tell me when a reply is ready**: once on, a notification arrives when Kahpoo finishes. Only when they're not looking at Kahpoo; it just says "Kahpoo replied" with nothing from the chat
   - **On iPhone, first** tap Safari's Share button, then "Add to Home Screen", and open Kahpoo from that icon; only then can notifications be turned on
   - If it says notifications are blocked, allow them for Kahpoo in the browser or phone settings
@@ -68,6 +69,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## What's new
 
+- Dec 23: a new logo; pick a "Theme colour" in Account and settings for the buttons and your own chat bubbles (to get the new home-screen icon, delete it and add it again)
 - Dec 23: the Chats button moved to the top left; on a phone, swipe a chat left to delete it, and drag the panel left to put it away
 - Dec 23: "Things to remember about me" now comes first for how Kahpoo talks, but can't change how it works
 - Dec 23: (the person who runs Kahpoo) all usage now sits under "Usage" in Account and settings
@@ -79,6 +81,5 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 - Dec 23: a notification when a reply is ready (turn it on in Account and settings)
 - Dec 23: when something goes wrong Kahpoo says why, e.g. when the allowance comes back
 - Dec 23: renamed to Kahpoo; grey placeholders while loading so the screen jumps less
-- Dec 22: mark what to change on a photo
 - Dec 22: quote part of a reply, or your own message
 - Dec 22: Kahpoo can offer a short form, buttons you can tick several of, or sample pictures to pick from

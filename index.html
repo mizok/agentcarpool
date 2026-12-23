@@ -10,11 +10,12 @@
 <meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14181b" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.webmanifest">
+<script>try { const t = localStorage.getItem('kahpooTheme'); if (t && t !== 'slate') document.documentElement.dataset.accent = t; } catch {}</script> <!-- their colour before first paint; /api/me confirms it -->
 <link rel="apple-touch-icon" href="/apple-touch-icon.png"> <!-- square: iOS rounds it, and would fill transparent corners black -->
 <link rel="icon" href="/icon.png">
 <meta property="og:title" content="{{og_title}}">
 <meta property="og:description" content="{{og_desc}}">
-<meta property="og:image" content="{{origin}}/apple-touch-icon.png?v=2"> <!-- bump v when the logo changes: chat apps cache previews by image URL -->
+<meta property="og:image" content="{{origin}}/apple-touch-icon.png?v=3"> <!-- bump v when the logo changes: chat apps cache previews by image URL -->
 <title>Kahpoo</title>
 <link rel="stylesheet" href="/css/app.css">
 </head>
@@ -46,7 +47,7 @@
 <header>
   <div class="bar-top wrap">
     <button class="ghost icon-btn" id="pastBtn" type="button" data-i18n-aria="convs"><svg class="i"><use href="#i-panel"/></svg></button>
-    <div class="avatar" aria-hidden="true"><img src="/icon.png" alt=""></div>
+    <div class="avatar" aria-hidden="true"><img src="/logo.svg" alt=""></div>
     <div class="who">
       <h1 data-i18n="app"></h1>
       <p class="status" id="status" data-state="idle" aria-live="polite" data-i18n="status_idle"></p>
@@ -60,7 +61,7 @@
 <main id="log">
   <div id="thread" class="wrap" aria-live="polite">
     <section id="empty" hidden>
-      <div class="avatar" aria-hidden="true"><img src="/icon.png" alt=""></div>
+      <div class="avatar" aria-hidden="true"><img src="/logo.svg" alt=""></div>
       <h2 id="hi" data-i18n="hi_anon"></h2>
       <p data-i18n-html="empty_sub"></p>
       <div class="ideas">
@@ -100,6 +101,7 @@
   <div class="used-row"><p class="dlg-sub" id="usedLine" hidden></p><button id="cleanBtn" class="link-btn" type="button" data-i18n="clean"></button></div>
   <div class="dlg-menu">
     <button id="botBtn" class="dlg-row" type="button"><span data-i18n="bot_title"></span><svg class="i"><use href="#i-chevron"/></svg></button>
+    <fieldset class="themes" id="themes"><legend data-i18n="theme"></legend></fieldset>
     <button id="notifyBtn" class="dlg-row" type="button"><span data-i18n="notify"></span><span class="dlg-state" id="notifyState"></span></button>
     <p class="dlg-hint" id="notifyHint" hidden></p>
     <button id="pwBtn" class="dlg-row" type="button"><span data-i18n="change_pin"></span><svg class="i"><use href="#i-chevron"/></svg></button>
@@ -173,7 +175,7 @@
   <h2 id="botTitle" data-i18n="bot_title"></h2>
   <form id="botForm">
     <button id="botFace" class="bot-face" type="button" data-i18n-aria="bot_face">
-      <span class="avatar"><img id="botImg" src="/icon.png" alt=""></span>
+      <span class="avatar"><img id="botImg" src="/logo.svg" alt=""></span>
       <span class="bot-face__badge" aria-hidden="true"><svg class="i"><use href="#i-pen"/></svg></span>
     </button>
     <label for="botName" data-i18n="bot_name"></label>

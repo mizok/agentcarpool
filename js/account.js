@@ -106,6 +106,8 @@ $('pinBtn').addEventListener('click', () => {
 $('accountClose').addEventListener('click', () => closeDlg($('accountDlg')));
 // a tap on the dimmed backdrop closes the menu (not the forms, so no typing is lost)
 $('accountDlg').addEventListener('click', e => {
+  // only a tap on the dialog itself (its backdrop): a key press clicks at 0,0, which reads as outside
+  if (e.target !== e.currentTarget) return;
   const r = e.currentTarget.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeDlg(e.currentTarget);
 });
@@ -274,7 +276,7 @@ $('lbShare').addEventListener('click', () => lbShown && shareFile(lbShown.name, 
 
 // ---------- the assistant's name and picture: each person's own ----------
 let botAvatar = 0, botPick = null;  // botPick: a JPEG to upload, 'reset', or null (unchanged)
-const avatarUrl = v => v ? `/api/bot/avatar?k=${encodeURIComponent(KEY)}&v=${v}` : '/icon.png';
+const avatarUrl = v => v ? `/api/bot/avatar?k=${encodeURIComponent(KEY)}&v=${v}` : '/logo.svg';
 function applyBot(b = {}) {
   BOT_NAME = b.name || ''; botAvatar = b.avatar || 0;
   applyI18n();
@@ -321,7 +323,7 @@ $('botFile').addEventListener('change', async () => {
   try { botPick = await squareJpeg(f); $('botImg').src = URL.createObjectURL(botPick); botFail(''); }
   catch { botFail(T('bot_bad_img')); }
 });
-$('botReset').addEventListener('click', () => { botPick = 'reset'; $('botImg').src = '/icon.png'; botFail(''); closeDlg($('faceDlg')); });
+$('botReset').addEventListener('click', () => { botPick = 'reset'; $('botImg').src = '/logo.svg'; botFail(''); closeDlg($('faceDlg')); });
 $('botCancel').addEventListener('click', () => closeDlg($('botDlg')));
 $('botForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -362,4 +364,23 @@ $('cleanForm').addEventListener('submit', async e => {
     $('cleanError').textContent = T(err.message === '409' ? 'busy_clean' : 'failed_retry');
     $('cleanError').hidden = false;
   } finally { $('cleanOk').disabled = false; }
+});
+
+// ---------- theme colour: each person's own, kept with the account ----------
+// the dot colours are the light-mode accents in css/app.css; the names match server.py THEMES
+const THEMES = { slate: '#4a5d73', blue: '#0a6cd6', green: '#2e6b5a', terra: '#a8462f', plum: '#76488a', rose: '#b3306a', amber: '#8a5c00' };
+function applyTheme(t) {
+  if (!THEMES[t]) t = 'slate';
+  if (t === 'slate') delete document.documentElement.dataset.accent; else document.documentElement.dataset.accent = t;
+  try { localStorage.setItem('kahpooTheme', t); } catch {}
+  const r = document.querySelector(`#themes input[value="${t}"]`);
+  if (r) r.checked = true;
+}
+$('themes').insertAdjacentHTML('beforeend', Object.entries(THEMES).map(([t, c]) =>
+  `<label class="theme-dot" style="--dot:${c}" title="${T('theme_' + t)}"><input type="radio" name="theme" value="${t}" aria-label="${T('theme_' + t)}"></label>`).join(''));
+applyTheme(localStorage.getItem('kahpooTheme') || 'slate');
+$('themes').addEventListener('change', e => {
+  const t = e.target.value, was = localStorage.getItem('kahpooTheme') || 'slate';
+  applyTheme(t);  // show it at once; put it back if the server says no
+  post('/api/theme', { theme: t }).catch(() => { applyTheme(was); tell(T('theme_failed')); });
 });

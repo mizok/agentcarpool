@@ -3,10 +3,10 @@
   --bg: #eef1f4;
   --surface: #ffffff;
   --line: #dde2e8;
-  --accent: #2e6b5a;
-  --accent-press: #245746;
-  --accent-ink: #2e6b5a;      /* green text on light backgrounds */
-  --accent-soft: #dcebe5;
+  --accent: #4a5d73;          /* slate, the default theme; each person can pick another (THEMES below) */
+  --accent-press: #3c4c5f;
+  --accent-ink: #4a5d73;      /* accent-coloured text on light backgrounds */
+  --accent-soft: #e3e8ee;
   --text: #1d2226;
   --muted: #5b636e;
   --danger: #a8322a;
@@ -26,8 +26,8 @@
     --bg: #14181b;
     --surface: #1f2428;
     --line: #2b3237;
-    --accent-ink: #84c9b2;
-    --accent-soft: #1d3a32;
+    --accent-ink: #a9bbd0;
+    --accent-soft: #232c36;
     --text: #e7eaed;
     --muted: #9aa4ae;
     --danger: #ff9b8f;
@@ -40,6 +40,23 @@
     --lift-side: inset -1px 0 0 rgb(255 255 255 / .06), 24px 0 48px -20px rgb(0 0 0 / .7);
     --lift-cap: inset 0 1px 0 rgb(255 255 255 / .1), 0 0 0 1px rgb(0 0 0 / .45), 0 6px 16px -6px rgb(0 0 0 / .6);
   }
+}
+
+/* THEMES: the colours a person can pick (account menu). Each set keeps white on the accent and the
+   accent text on light and dark backgrounds at 4.5:1 or more. Keep the names in step with server.py THEMES. */
+:root[data-accent="blue"]  { --accent: #0a6cd6; --accent-press: #0858b0; --accent-ink: #0a66cc; --accent-soft: #dfeefc; }
+:root[data-accent="green"] { --accent: #2e6b5a; --accent-press: #245746; --accent-ink: #2e6b5a; --accent-soft: #dcebe5; }
+:root[data-accent="terra"] { --accent: #a8462f; --accent-press: #8f3b27; --accent-ink: #9e412b; --accent-soft: #f8e6e0; }
+:root[data-accent="plum"]  { --accent: #76488a; --accent-press: #623b73; --accent-ink: #76488a; --accent-soft: #efe5f4; }
+:root[data-accent="rose"]  { --accent: #b3306a; --accent-press: #962858; --accent-ink: #ad2e66; --accent-soft: #fbe3ec; }
+:root[data-accent="amber"] { --accent: #8a5c00; --accent-press: #704a00; --accent-ink: #855900; --accent-soft: #f6ecd4; }
+@media (prefers-color-scheme: dark) {
+  :root[data-accent="blue"]  { --accent-ink: #7cc0ff; --accent-soft: #142c46; }
+  :root[data-accent="green"] { --accent-ink: #84c9b2; --accent-soft: #1d3a32; }
+  :root[data-accent="terra"] { --accent-ink: #ffa48c; --accent-soft: #3a221c; }
+  :root[data-accent="plum"]  { --accent-ink: #d3aee6; --accent-soft: #33253b; }
+  :root[data-accent="rose"]  { --accent-ink: #ff92bd; --accent-soft: #3a1a27; }
+  :root[data-accent="amber"] { --accent-ink: #f0c15a; --accent-soft: #3a2e14; }
 }
 
 * { box-sizing: border-box; }
@@ -713,3 +730,16 @@ textarea:focus { outline: none; border-color: var(--accent); background: var(--s
 }
 #sendBtn:active:not(:disabled) { background: var(--accent-press); transform: scale(.96); }
 #sendBtn:disabled { opacity: .4; cursor: default; }
+
+/* theme colour picker in the account menu: real radios underneath, so keys and screen readers just work */
+.themes { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0 12px 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.themes legend { float: left; width: 100%; padding: 14px 0 10px; font-size: 16px; color: var(--text); }  /* float: a legend in the card, not on its border */
+.theme-dot { position: relative; width: 30px; height: 30px; border-radius: 50%; background: var(--dot); cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); transition: transform .17s var(--ease-out); }
+.theme-dot input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.theme-dot:has(input:checked) { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--dot); }
+.theme-dot:has(input:checked)::after { content: ""; position: absolute; inset: 0; margin: auto; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+.theme-dot:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--dot) 55%, #e8b04a); outline-offset: 4px; }
+.theme-dot:active { transform: scale(.94); }
+@media (prefers-reduced-motion: reduce) { .theme-dot { transition: none; } }
+.avatar img[src$="/logo.svg"] { padding: 8%; }  /* the mark alone needs a little air inside the circle; a photo fills it */

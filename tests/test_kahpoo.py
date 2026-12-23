@@ -97,7 +97,7 @@ class KahpooTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/setup", {"invite": t, "pin": "12ab"}), (400, {"error": "pin_format"}))
         code, j = self.call("POST", "/api/setup", {"invite": t, "pin": "135790"})
         self.assertEqual(code, 200)
-        self.assertEqual(self.call("GET", "/api/me", token=j["token"])[1], {"name": "Ann", "owner": False, "used": 0, "quota_mb": 0, "bot": {"name": "", "avatar": 0}})
+        self.assertEqual(self.call("GET", "/api/me", token=j["token"])[1], {"name": "Ann", "owner": False, "used": 0, "quota_mb": 0, "bot": {"name": "", "avatar": 0}, "theme": "slate"})
         self.assertEqual(self.call("POST", "/api/setup", {"invite": t, "pin": "111111"}), (403, {"error": "invite_invalid"}))
         self.assertIn({"id": "ann", "name": "Ann"}, self.call("GET", "/api/people")[1]["people"])
         self.assertEqual(self.call("POST", "/api/login", {"user": "ann", "pin": "000000"})[0], 401)
@@ -170,6 +170,17 @@ class KahpooTest(unittest.TestCase):
         self.call("POST", "/api/conversations/delete", {"ids": [old["id"], "../../users"]}, t)
         self.assertFalse(session.exists())
         self.assertEqual(self.call("POST", "/api/new", token=t)[0], 200)
+
+    def test_theme_colour_is_kept_per_person(self):
+        a, b = self.join("tint"), self.join("plain3")
+        self.assertEqual(self.call("GET", "/api/me", token=a)[1]["theme"], "slate")    # the default
+        self.assertEqual(self.call("POST", "/api/theme", {"theme": "neon"}, a)[0], 400)
+        self.assertEqual(self.call("POST", "/api/theme", {"theme": "plum"}, a)[0], 200)
+        self.assertEqual(self.call("GET", "/api/me", token=a)[1]["theme"], "plum")
+        self.assertEqual(self.call("GET", "/api/me", token=b)[1]["theme"], "slate")    # someone else's stays
+        css = (REPO / "css/app.css").read_text()
+        for t in ("blue", "green", "terra", "plum", "rose", "amber"):                    # each has light and dark colours
+            self.assertEqual(css.count(f':root[data-accent="{t}"]'), 2, t)
 
     def test_one_tap_clean_up(self):
         t = self.join("clean")
