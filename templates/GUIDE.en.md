@@ -71,7 +71,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 ## What's new
 
 - Dec 23: files Kahpoo changes keep their earlier versions; "Versions" under the file takes you back to one, and earlier replies keep showing the version they had
-- Dec 23: text buttons like "Clean up" are easier to read in dark mode; changing the theme colour quickly no longer jumps back to an earlier one
+- Dec 23: text buttons like "Clean up" are easier to read in dark mode; changing the theme colour quickly no longer jumps back to an earlier one; a long quote no longer shows half a line at the bottom of its bubble
 - Dec 23: adding Kahpoo to the Home Screen gives the icon the current theme colour (one already there: delete it and add it again)
 - Dec 23: "Theme colour" moved to its own window; "Tell me when a reply is ready" only shows in the Home Screen app
 - Dec 23: a new logo; pick a "Theme colour" in Account and settings for the buttons and your own chat bubbles (an icon already on the Home Screen keeps the old look: delete it and add it again)
