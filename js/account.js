@@ -91,6 +91,10 @@ $('gateForm').addEventListener('submit', async e => {
 
 // ---------- change PIN ----------
 const pinFail = msg => { $('pinError').textContent = msg; $('pinError').hidden = false; };
+const showUsed = j => {
+  $('usedLine').textContent = j.quota_mb ? T('used_of', size(j.used || 0), j.quota_mb) : T('used', size(j.used || 0));
+  $('usedLine').hidden = false;
+};
 const size = b => b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(2)} GB`;
 $('pinBtn').addEventListener('click', () => {
   openDlg($('accountDlg'));
@@ -101,8 +105,7 @@ $('pinBtn').addEventListener('click', () => {
   if (!$('usedLine').textContent) waits.push(loading($('usedLine'), () => [sk('', 'height:14px; width:9em; margin:3px auto')], req));
   if (owner && !$('acctBox').childElementCount) waits.push(loading($('acctBox'), skRows(2, 38), req));
   Promise.all(waits).then(([j]) => {
-    $('usedLine').textContent = j.quota_mb ? T('used_of', size(j.used || 0), j.quota_mb) : T('used', size(j.used || 0));
-    $('usedLine').hidden = false;
+    showUsed(j);
     $('acctWrap').hidden = !j.account;
     if (j.account) renderAccount(j.account, j.gate);
   }).catch(() => { if (!$('usedLine').textContent) $('usedLine').hidden = true; });
@@ -340,4 +343,30 @@ $('botForm').addEventListener('submit', async e => {
     closeDlg($('botDlg'));
   } catch { botFail(T('failed_retry')); }
   finally { $('botSave').disabled = false; }
+});
+
+// ---------- one-tap clean-up: unused files (the safe default), or every chat with its files ----------
+const cleanWhat = () => document.querySelector('input[name=cleanWhat]:checked').value;
+const cleanMode = () => { $('cleanOk').classList.toggle('is-danger', cleanWhat() === 'all'); };
+$('cleanBtn').addEventListener('click', () => {
+  document.querySelector('input[name=cleanWhat][value=files]').checked = true;
+  cleanMode(); $('cleanError').hidden = true;
+  openDlg($('cleanDlg'));
+});
+$('cleanForm').addEventListener('change', cleanMode);
+$('cleanCancel').addEventListener('click', () => closeDlg($('cleanDlg')));
+$('cleanForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const what = cleanWhat();
+  $('cleanOk').disabled = true;
+  try {
+    const { freed } = await post('/api/clean', { what });
+    closeDlg($('cleanDlg'));
+    if (what === 'all') { await poll(); refreshPast(); }
+    api('/api/me').then(showUsed).catch(() => {});
+    tell(freed ? T('cleaned', size(freed)) : T('cleaned_none'));
+  } catch (err) {
+    $('cleanError').textContent = T(err.message === '409' ? 'busy_clean' : 'failed_retry');
+    $('cleanError').hidden = false;
+  } finally { $('cleanOk').disabled = false; }
 });

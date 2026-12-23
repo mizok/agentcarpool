@@ -43,7 +43,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
   - Each phone and computer turns it on separately
 - **Change PIN**: afterwards, other phones and computers need the new PIN to sign in
 - **Sign out of this device**
-- The top of the window shows how much space they're using
+- The top of the window shows how much space they're using; "Clean up" next to it clears either the files no chat uses (and Kahpoo's drafts), or every chat with its files (can't be undone)
 
 ## Conversations (clock icon)
 
@@ -67,6 +67,8 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## What's new
 
+- Dec 23: "Clean up" in Account and settings clears unused files, or every chat
+- Dec 23: opening a chat lands on the start of the newest reply, not its end
 - Dec 23: give Kahpoo a nickname and picture ("Assistant settings" in Account and settings)
 - Dec 23: share photos and files to LINE or another app in one tap (the share icon on an enlarged photo or next to a file)
 - Dec 23: the top edge of the iPhone home-screen app is no longer blurry (delete the icon and add it to the Home Screen again to get it)
@@ -76,6 +78,3 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 - Dec 22: mark what to change on a photo
 - Dec 22: quote part of a reply, or your own message
 - Dec 22: Kahpoo can offer a short form, buttons you can tick several of, or sample pictures to pick from
-- Dec 22: deleting chats can take their files along
-- Dec 22: "Stop" while working; paste or drop files on a computer
-- Dec 22: tap a photo to enlarge it

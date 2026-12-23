@@ -364,12 +364,13 @@ def remove_file(f):
     f.unlink()
 
 
-def clean_files(u, now_please=False):
+def clean_files(u, now_please=False, at_once=False):
     """Files no conversation shows any more go orphan_days after their chat was deleted (files never shown in a chat:
     after they last changed). now_please: right away, to make room; files from the last hour still stay (an upload
-    waiting to be sent)."""
-    root, shown, marks = u["files"].resolve(), shown_files(u), orphan_marks(u)
-    cutoff = time.time() - (3600 if now_please else setting("orphan_days") * 86400)
+    waiting to be sent). at_once: they asked to clean up, so a chat deleted a minute ago counts too; only files
+    changed in the last ten minutes stay."""
+    root, shown, marks = u["files"].resolve(), shown_files(u), {} if at_once else orphan_marks(u)
+    cutoff = time.time() - (600 if at_once else 3600 if now_please else setting("orphan_days") * 86400)
     for f in sorted(root.rglob("*"), key=lambda f: -len(f.parts)):
         name = str(f.relative_to(root))
         try:
@@ -381,6 +382,21 @@ def clean_files(u, now_please=False):
         except OSError:
             pass
     write_json(u["dir"] / "orphans.json", {k: v for k, v in marks.items() if k not in shown and (root / k).exists()})
+
+
+def clean_up(u, everything):
+    """The one-tap clean-up, with no job running: files no conversation shows and all scratch work go now.
+    everything: every conversation first, with its files, leaving one blank chat. Returns the bytes freed."""
+    size = lambda: sum(f.lstat().st_size for d in (u["files"], u["ws"] / "tmp") for f in d.rglob("*") if not f.is_dir())
+    before = size()
+    if everything:
+        if u["conv"]["messages"]:
+            u["conv"] = new_conv()
+            save(u)
+        delete_convs(u, [p.stem for p in (u["dir"] / "convs").glob("*.json")], with_files=True)
+    clean_files(u, at_once=True)
+    clean_tmp(u["ws"], at_once=True)
+    return max(0, before - size())
 
 
 def used_bytes(u):
@@ -396,9 +412,9 @@ def space_full(u):
     return mb if used_bytes(u) > mb * 1e6 else None
 
 
-def clean_tmp(ws):
-    """Scratch work nobody touched for tmp_days goes; tmp/ itself stays (it's the agent's TMPDIR)."""
-    cutoff = time.time() - setting("tmp_days") * 86400
+def clean_tmp(ws, at_once=False):
+    """Scratch work nobody touched for tmp_days goes (at_once: all of it); tmp/ itself stays (it's the agent's TMPDIR)."""
+    cutoff = time.time() - (0 if at_once else setting("tmp_days") * 86400)
     for f in sorted((ws / "tmp").rglob("*"), key=lambda f: -len(f.parts)):  # deepest first, so folders empty out
         try:
             if f.is_symlink() or f.is_file():
@@ -1341,6 +1357,16 @@ class Handler(BaseHTTPRequestHandler):
                     u["conv"] = new_conv()
                     save(u)
             return self.send(200, {"ok": True})
+        if path == "/api/clean":
+            what = self.body().get("what")
+            if what not in ("files", "all"):
+                return self.send(400, {"error": "bad_request"})
+            with lock:
+                if u["pending"]:
+                    return self.send(409, {"error": "busy"})
+                freed = clean_up(u, what == "all")
+            log(f"[{u['id']}] cleaned up ({what}): {freed} bytes")
+            return self.send(200, {"ok": True, "freed": freed})
         if path == "/api/conversations/delete":
             b = self.body()
             ids = b.get("ids") if isinstance(b.get("ids"), list) else []

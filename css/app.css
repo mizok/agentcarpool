@@ -389,7 +389,20 @@ header {
 #askText { margin: 6px 4px 10px; font-size: 16px; line-height: 1.6; text-align: center; text-wrap: pretty; white-space: pre-line; }
 #askInput, #botName { height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; }
 #askInput:focus, #botName:focus { outline: none; border-color: var(--accent); }
-#pinError, #botError { margin: 0; color: var(--danger); font-size: 14px; text-align: center; }
+.used-row { display: flex; justify-content: center; align-items: center; gap: 2px; margin: -8px 0 10px; }
+.used-row #usedLine { margin: 0; }
+#cleanBtn { min-height: 36px; padding: 0 6px; font-size: 13px; font-weight: 600; }
+.clean-opts { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: 0; }
+.clean-opt { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); cursor: pointer; }
+.clean-opt input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); }
+.clean-opt b { display: block; font-size: 16px; font-weight: 600; }
+.clean-opt small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.5; text-wrap: pretty; }
+.clean-opt:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.clean-opt--danger input { accent-color: var(--danger); }
+.clean-opt--danger:has(input:checked) { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.clean-opt:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--accent) 55%, #e8b04a); outline-offset: 2px; }
+#pinError, #botError, #cleanError { margin: 0; color: var(--danger); font-size: 14px; text-align: center; }
 .dlg .dlg-actions { display: flex; gap: 10px; margin-top: 6px; }
 /* Buttons take the corners of the fields and cards around them (14 in dialogs), not a pill: a pill there is a
    different shape, rounder than the dialog itself. Save is filled; cancel is quiet text, never a white box that
@@ -398,11 +411,12 @@ header {
 .dlg .dlg-sub { margin: -8px 0 14px; font-size: 13px; color: var(--muted); text-align: center; text-wrap: pretty; }
 .dlg-logout { display: flex; justify-content: center; margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--line); }
 #logoutBtn { color: var(--danger); }
-#pinCancel, #botCancel, #askNo, #delCancel { border: 0; background: transparent; color: var(--muted); }
-#pinCancel:active, #botCancel:active, #askNo:active, #delCancel:active { background: var(--line); }
-#pinSave, #botSave, #askYes { border: 0; background: var(--accent); color: #fff; }
+#pinCancel, #botCancel, #askNo, #delCancel, #cleanCancel { border: 0; background: transparent; color: var(--muted); }
+#pinCancel:active, #botCancel:active, #askNo:active, #delCancel:active, #cleanCancel:active { background: var(--line); }
+#pinSave, #botSave, #askYes, #cleanOk { border: 0; background: var(--accent); color: #fff; }
 #botSave:disabled { opacity: .5; }
-#askYes.is-danger { background: var(--danger); }
+#askYes.is-danger, #cleanOk.is-danger { background: var(--danger); }
+#cleanOk:disabled { opacity: .5; }
 .dlg-row {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px;
   padding: 0 12px 0 16px; border: 1px solid var(--line); border-radius: 14px;

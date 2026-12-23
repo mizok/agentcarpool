@@ -171,6 +171,34 @@ class KahpooTest(unittest.TestCase):
         self.assertFalse(session.exists())
         self.assertEqual(self.call("POST", "/api/new", token=t)[0], 200)
 
+    def test_one_tap_clean_up(self):
+        t = self.join("clean")
+        self.say(t, "MAKEFILE")                                       # made.txt: shown in this chat
+        ws = self.data / "users/clean/workspace"
+        old = time.time() - 3600
+        for name in ("files/left.png", "files/fresh.png", "tmp/layer.png"):
+            (ws / name).parent.mkdir(exist_ok=True)
+            (ws / name).write_bytes(b"x" * 1000)
+        for name in ("files/left.png", "files/made.txt"):
+            os.utime(ws / name, (old, old))
+        self.assertEqual(self.call("POST", "/api/clean", {"what": "everything?"}, t)[0], 400)
+        code, j = self.call("POST", "/api/clean", {"what": "files"}, t)
+        self.assertEqual(code, 200)
+        self.assertGreaterEqual(j["freed"], 2000)
+        self.assertFalse((ws / "files/left.png").exists())            # no chat shows it
+        self.assertTrue((ws / "files/made.txt").exists())             # this chat shows it
+        self.assertTrue((ws / "files/fresh.png").exists())            # minutes old: maybe an upload on its way
+        self.assertEqual(list((ws / "tmp").iterdir()), [])            # scratch: all of it
+        self.call("POST", "/api/new", token=t)
+        self.say(t, "second chat")
+        code, j = self.call("POST", "/api/clean", {"what": "all"}, t)
+        self.assertEqual(code, 200)
+        convs = self.call("GET", "/api/conversations", token=t)[1]["conversations"]
+        self.assertEqual(convs, [])                                   # a blank chat is open, and blank ones are not listed
+        self.assertEqual(self.texts(t), [])
+        self.assertFalse((ws / "files/made.txt").exists())            # went with its chat
+        self.assertTrue((self.data / "users.json").exists())
+
     def test_delete_with_files_and_scratch_cleanup(self):
         t = self.join("tidy")
         self.assertEqual(self.call("PUT", "/api/upload?name=sent.txt", token=t, raw=b"x")[0], 200)

@@ -95,7 +95,7 @@
 <dialog tabindex="-1" id="accountDlg" class="dlg" aria-labelledby="accountTitle">
   <button id="accountClose" class="ghost icon-btn dlg-close" type="button" data-i18n-aria="close"><svg class="i"><use href="#i-x"/></svg></button>
   <h2 id="accountTitle" data-i18n="my_account"></h2>
-  <p class="dlg-sub" id="usedLine" hidden></p>
+  <div class="used-row"><p class="dlg-sub" id="usedLine" hidden></p><button id="cleanBtn" class="link-btn" type="button" data-i18n="clean"></button></div>
   <div id="acctWrap" hidden><h3 data-i18n="acct_now"></h3><div class="acct" id="acctBox"></div></div>
   <div class="dlg-menu">
     <button id="botBtn" class="dlg-row" type="button"><span data-i18n="bot_title"></span><svg class="i"><use href="#i-chevron"/></svg></button>
@@ -146,6 +146,22 @@
     <div class="dlg-actions">
       <button id="askNo" type="button" data-i18n="cancel"></button>
       <button id="askYes" type="submit"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog tabindex="-1" id="cleanDlg" class="dlg" aria-labelledby="cleanTitle">
+  <h2 id="cleanTitle" data-i18n="clean"></h2>
+  <form id="cleanForm">
+    <fieldset class="clean-opts">
+      <legend class="sr-only" data-i18n="clean"></legend>
+      <label class="clean-opt"><input type="radio" name="cleanWhat" value="files" checked><span><b data-i18n="clean_files"></b><small data-i18n="clean_files_sub"></small></span></label>
+      <label class="clean-opt clean-opt--danger"><input type="radio" name="cleanWhat" value="all"><span><b data-i18n="clean_all"></b><small data-i18n="clean_all_sub"></small></span></label>
+    </fieldset>
+    <p id="cleanError" role="alert" hidden></p>
+    <div class="dlg-actions">
+      <button id="cleanCancel" type="button" data-i18n="cancel"></button>
+      <button id="cleanOk" type="submit" data-i18n="clean_go"></button>
     </div>
   </form>
 </dialog>
