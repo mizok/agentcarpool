@@ -1709,14 +1709,18 @@ class Handler(BaseHTTPRequestHandler):
 
 # ---------- command line ----------
 
-def cmd_init(public_url):
+def cmd_init(public_url, agent=None):
+    """Safe to run again: it only adds what is missing and updates the settings given."""
+    global AGENT
     for d in (DATA, USERS_DIR, CODEX_HOME, CLAUDE_HOME):
         d.mkdir(parents=True, exist_ok=True)
-    env = DATA / ".env"
-    if public_url:
-        lines = [l for l in (env.read_text().splitlines() if env.exists() else []) if not l.startswith("PUBLIC_URL=")]
-        env.write_text("\n".join(lines + [f"PUBLIC_URL={public_url.rstrip('/')}"]) + "\n")
+    env, keep = DATA / ".env", {"PUBLIC_URL": public_url and public_url.rstrip("/"), "AGENT": agent}
+    keep = {k: v for k, v in keep.items() if v}
+    if keep:
+        lines = [l for l in (env.read_text().splitlines() if env.exists() else []) if l.split("=", 1)[0].strip() not in keep]
+        env.write_text("\n".join(lines + [f"{k}={v}" for k, v in keep.items()]) + "\n")
         env.chmod(0o600)
+    AGENT = agent or AGENT
     cfg = CODEX_HOME / "config.toml"
     if not cfg.exists():
         cfg.write_text((TEMPLATES / "codex-config.toml").read_text()
@@ -1795,7 +1799,8 @@ def cmd_usage(days):
 def cmd_install_service():
     if sys.platform != "darwin":
         sys.exit("install-service supports macOS (launchd) only. Elsewhere, run `python3 server.py` with your init system.")
-    codex = shutil.which(CODEX) or sys.exit(f"'{CODEX}' not found. Install Codex or set CODEX_BIN.")
+    name, var, want = ("Claude Code", "CLAUDE_BIN", CLAUDE) if AGENT == "claude" else ("Codex", "CODEX_BIN", CODEX)
+    agent = shutil.which(want) or sys.exit(f"'{want}' not found. Install {name} or set {var}.")  # only the one in use
     label = "local.kahpoo"
     plist = Path.home() / "Library" / "LaunchAgents" / f"{label}.plist"
     domain = f"gui/{os.getuid()}"
@@ -1803,8 +1808,8 @@ def cmd_install_service():
     if old.exists():
         subprocess.run(["launchctl", "bootout", f"{domain}/local.agentcarpool"], capture_output=True)
         old.unlink()
-    path = os.pathsep.join(dict.fromkeys([str(Path(codex).parent), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]))
-    env = {"PATH": path, "CODEX_BIN": codex}
+    path = os.pathsep.join(dict.fromkeys([str(Path(agent).parent), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]))
+    env = {"PATH": path, "AGENT": AGENT, var: agent}  # AGENT too: one set only in this shell would not reach the service
     if DATA != ROOT:
         env["KAHPOO_DATA"] = str(DATA)
     logfile = str(DATA / "kahpoo.log")
@@ -1912,6 +1917,7 @@ def main():
     sub.add_parser("serve", help="run the server (default)")
     i = sub.add_parser("init", help="create config and folders")
     i.add_argument("--public-url", help="the HTTPS address people will open, used in invite links")
+    i.add_argument("--agent", choices=("codex", "claude"), help="which coding agent does the work (saved in .env)")
     v = sub.add_parser("invite", help="one-time invite link; resets that person's PIN")
     v.add_argument("id")
     v.add_argument("name", nargs="?")
@@ -1926,7 +1932,7 @@ def main():
     g.add_argument("--days", type=int, default=7)
     a = ap.parse_args()
     if a.cmd == "init":
-        return cmd_init(a.public_url)
+        return cmd_init(a.public_url, a.agent)
     if a.cmd == "invite":
         return cmd_invite(a.id, a.name, a.lang)
     if a.cmd == "install-service":
