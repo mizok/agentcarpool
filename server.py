@@ -143,6 +143,7 @@ TEXT = {
         "files_note": "[Files just sent: {}]",
         "deleted_note": "[Note from Kahpoo, not from them: since your last turn in this chat these files you made or left were deleted (cleaned up to free space): {}. They're gone; if you need one, rebuild it from the finished files or get it again, and don't treat its absence as an error.]",
         "and_more": " and {} more",
+        "interrupted": "The computer I run on restarted while I was on this, so it didn't get finished. Some files may already have changed. To carry on, just ask again.",
         "restored": "Carrying on from the version of {} from {}. The later ones are still in the replies above.",
         "restored_note": "[Note from Kahpoo, not from them: since your last turn in this chat they put back an earlier version of these files: {}. Read them again before changing them; what you remember of them is out of date.]",
         "skill": "Please use the {} skill for the following request.",
@@ -180,6 +181,7 @@ TEXT = {
         "files_note": "[剛傳來的檔案：{}]",
         "deleted_note": "[卡噗系統說明，不是對方說的：自從你上次在這段對話做事以後，你做的或留下的這些檔案已經被刪除（清理空間）：{}。它們已經不在了；需要的話從成品重做或重新取得，不要把找不到當成出錯。]",
         "and_more": "，另外還有 {} 個",
+        "interrupted": "我做到一半時，主機重新啟動了，這件事沒有做完。有些檔案可能已經改了一部分；想繼續的話，再說一次就好。",
         "restored": "接下來從 {}（{} 那一版）繼續改。比較新的版本往上滑還看得到。",
         "restored_note": "[卡噗系統說明，不是對方說的：自從你上次在這段對話做事以後，對方把這些檔案換回了之前的版本：{}。要改之前請重新讀一次，你記得的內容已經不是現在的樣子。]",
         "skill": "請使用 {} 這個 skill 來完成以下需求。",
@@ -310,7 +312,7 @@ def save(u):
     (u["dir"] / "current").write_text(c["id"])
 
 
-def add(u, role, text, files=(), skill=None):
+def add(u, role, text, files=(), skill=None, rid=""):
     staged = {n: stage_version(u, u["files"] / n) for n in files}  # outside the lock: hashing a big file takes a while
     with lock:
         vers = {n: keep_version(u, *s) for n, s in staged.items() if s}
@@ -320,6 +322,8 @@ def add(u, role, text, files=(), skill=None):
             m["vers"] = vers
         if skill:
             m["skill"] = skill
+        if rid:  # the page's id for this send: the same send again (its answer was lost) is only taken once
+            m["rid"] = rid
         msgs.append(m)
         save(u)
         if vers:
@@ -1590,11 +1594,15 @@ class Handler(BaseHTTPRequestHandler):
             if full:
                 return self.send(413, {"error": "space_full", "quota_mb": full})
             sk = next((x for x in list_skills(body.get("lang") or lang_of(u["id"]), u) if x["name"] == body.get("skill")), None)
-            add(u, "me", text, names, sk and sk["title"])
-            with lock:
+            rid = str(body.get("rid", ""))
+            rid = rid if re.fullmatch(r"[\w-]{8,64}", rid) else ""  # a page from before this has none: no check
+            with lock:  # check and add together, so two copies arriving at once still make one
+                if rid and any(m.get("rid") == rid for m in u["conv"]["messages"][-50:]):
+                    return self.send(200, {"ok": True, "again": True})
+                add(u, "me", text, names, sk and sk["title"], rid)
                 u["pending"] += 1
                 u["seq"] = u.get("seq", 0) + 1
-            jobs.put((u["id"], text, names, sk and sk["name"], u["seq"]))
+                jobs.put((u["id"], text, names, sk and sk["name"], u["seq"]))
             return self.send(200, {"ok": True})
         if path == "/api/prompt":  # personal instructions, added to AGENTS.md before every job
             text = str(self.body().get("text", "")).strip()
@@ -1936,6 +1944,26 @@ def claude_probes(ws, env, deny, allow):
     return {label: denied.get(c) for (label, _), c in zip(deny + allow, cmds)}
 
 
+def stop_agents(*_):
+    """The server is told to stop (launchd's restart, Ctrl-C): stop the agents first. Each runs in its own session,
+    so nothing else would, and one left running would go on changing files under the next server."""
+    for u in list(users.values()):
+        if u.get("proc"):
+            kill_group(u["proc"])
+    os._exit(0)
+
+
+def mark_interrupted():
+    """The job queue lives in memory, so a restart loses what was running or waiting. A chat left ending in their
+    message, with no answer after it, says so once. Nothing runs again by itself: it may already have changed files."""
+    for uid in load_cfg():
+        if (USERS_DIR / uid / "current").exists():
+            u = user_state(uid)
+            if u["conv"]["messages"] and u["conv"]["messages"][-1]["role"] == "me":
+                add(u, "bot", tr(uid, "interrupted"))
+                log(f"[{uid}] a job was cut off by a restart")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Share the coding agent on your computer with family and friends.")
     sub = ap.add_subparsers(dest="cmd")
@@ -1969,6 +1997,9 @@ def main():
     if a.cmd == "usage":
         return cmd_usage(a.days)
     USERS_DIR.mkdir(parents=True, exist_ok=True)
+    mark_interrupted()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, stop_agents)
     newest = max(CODEX_HOME.glob("sessions/**/rollout-*.jsonl"), key=lambda f: f.stat().st_mtime, default=None)
     limits.update(read_limits(newest) if AGENT == "codex" and newest else {})  # so the gate knows where the account stands right after a restart
     threading.Thread(target=worker, daemon=True).start()

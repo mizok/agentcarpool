@@ -1,6 +1,7 @@
 """End-to-end tests: a real server process with a fake agent. Run: python3 -m unittest -v"""
 import base64
 import json
+import signal
 import shutil
 import os
 import socket
@@ -238,6 +239,63 @@ class KahpooTest(unittest.TestCase):
         self.assertEqual(shell[0], "/")
         self.assertFalse([u for u in shell if u.startswith(("/api", "/files", "/join", "/manifest"))])  # nothing personal
         self.assertEqual(self.call("GET", f"/js/core.js?v={version}")[0], 200)
+
+    def test_a_send_is_taken_once(self):
+        t = self.join("once")
+        body = {"text": "hello once", "rid": "same-send-1234"}
+        import concurrent.futures
+        with concurrent.futures.ThreadPoolExecutor(5) as ex:  # an answer lost, then sent again, some at once
+            codes = list(ex.map(lambda _: self.call("POST", "/api/send", body, t)[0], range(5)))
+        self.assertEqual(codes, [200] * 5)
+        msgs = self.call("GET", "/api/messages?after=-1", token=t)[1]["messages"]
+        self.assertEqual(sum(m["role"] == "me" for m in msgs), 1)
+
+    def test_a_restart_mid_job(self):
+        """The agent is stopped with the server, and the chat says the job was cut off; nothing runs again."""
+        with tempfile.TemporaryDirectory() as d:
+            env = {**self.env, "KAHPOO_DATA": d, "PORT": str(free_port()), "FAKE_CODEX_LOG": d + "/calls.log"}
+            port = env["PORT"]
+            def serve():
+                p = subprocess.Popen([sys.executable, str(REPO / "server.py")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                for _ in range(50):
+                    try:
+                        urllib.request.urlopen(f"http://127.0.0.1:{port}/icon.png")
+                        return p
+                    except OSError:
+                        time.sleep(0.1)
+            def call(method, path, body=None, token=None):
+                req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method,
+                                             data=json.dumps(body).encode() if body is not None else None,
+                                             headers={"Content-Type": "application/json", **({"X-Key": token} if token else {})})
+                with urllib.request.urlopen(req) as r:
+                    return json.loads(r.read())
+            p = serve()
+            link = subprocess.run([sys.executable, str(REPO / "server.py"), "invite", "cut", "Cut"], env=env,
+                                  capture_output=True, text=True, check=True).stdout.strip()
+            t = call("POST", "/api/setup", {"invite": link.rsplit("t=", 1)[1], "pin": "246810"})["token"]
+            agents = lambda: set(subprocess.run(["pgrep", "-f", "fake_codex.py"], capture_output=True, text=True).stdout.split())
+            others = agents()  # another test's, still finishing
+            call("POST", "/api/send", {"text": "SLOW job"}, t)
+            for _ in range(50):
+                if open(d + "/calls.log").read() if os.path.exists(d + "/calls.log") else "":
+                    break
+                time.sleep(0.1)
+            running = agents() - others
+            self.assertTrue(running)
+            p.send_signal(signal.SIGTERM)
+            p.wait(5)
+            time.sleep(0.5)
+            self.assertFalse(running & agents())                    # the agent went with the server
+            p = serve()
+            try:
+                msgs = call("GET", "/api/messages?after=-1", token=t)["messages"]
+                self.assertEqual([m["role"] for m in msgs], ["me", "bot"])
+                self.assertIn("restarted", msgs[-1]["text"])
+                time.sleep(0.5)
+                self.assertEqual(open(d + "/calls.log").read().count("\n"), 1)  # not run again
+            finally:
+                p.terminate()
+                p.wait()
 
     def test_leaving_the_page_ends_in_use(self):
         t = self.join("leaver")

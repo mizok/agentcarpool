@@ -205,6 +205,7 @@ document.querySelectorAll('.idea').forEach(b => b.addEventListener('click', () =
   else { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
 }));
 
+let sendId = null;
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
   const typed = input.value.trim();
@@ -215,14 +216,17 @@ $('form').addEventListener('submit', async e => {
   sendBtn.disabled = true;
   sendBtn.textContent = T(files.length ? 'uploading' : 'sending');
   const names = [];
+  // the same id until this message is known to have arrived: sending again after a lost answer is taken once
+  sendId = sendId && sendId.text === text ? sendId : { text, id: crypto.randomUUID() };
   try {
     for (const f of files) {
       names.push((await api('/api/upload?name=' + encodeURIComponent(f.name), { method: 'PUT', body: f })).name);
     }
     await api('/api/send', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, files: names, skill: skill && skill.name, lang: LANG }),
+      body: JSON.stringify({ text, files: names, skill: skill && skill.name, lang: LANG, rid: sendId.id }),
     });
+    sendId = null;
     input.value = ''; input.style.height = ''; picked = []; skill = null; quote = null; showPicked();
     await poll();
     log.scrollTop = log.scrollHeight;
