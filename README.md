@@ -219,7 +219,9 @@ If the sign-in expires, the allowance runs out, or the AI program can't be found
 
 ### 💤 What happens when the computer is off or asleep?
 
-Kahpoo can't be reached for a while and the page shows "Reconnecting…". It picks up again when the computer wakes.
+Kahpoo can't be reached for a while: the top of the page says "Can't reach the host", Send waits, and anything typed stays. It picks up again when the computer wakes, with no need to sign in again.
+
+Opening Kahpoo on a phone with no connection still shows the whole page and that note, not a blank screen, as long as the phone has opened Kahpoo once while online (that is when it keeps the page). The very first time needs a connection. Chats and files are never kept on the phone, so they can't be seen offline.
 
 ### 🌐 Does Kahpoo know about recent things?
 

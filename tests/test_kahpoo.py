@@ -228,6 +228,17 @@ class KahpooTest(unittest.TestCase):
         self.assertLess(used(), before)
         self.assertEqual(self.call("GET", "/files/poster.txt", token=t), (200, b"fresh"))
 
+    def test_offline_page(self):
+        page = self.call("GET", "/")[1].decode()
+        sw = self.call("GET", "/sw.js")[1].decode()
+        head = json.loads("[" + sw.split("\n", 1)[0].split("SHELL_VERSION = ", 1)[1].replace(", SHELL = ", ",").rstrip(";") + "]")
+        version, shell = head
+        self.assertIn(f'src="/js/core.js?v={version}"', page)           # the page asks for its code by version
+        self.assertIn(f"/js/core.js?v={version}", shell)                  # and that's what's kept for offline
+        self.assertEqual(shell[0], "/")
+        self.assertFalse([u for u in shell if u.startswith(("/api", "/files", "/join", "/manifest"))])  # nothing personal
+        self.assertEqual(self.call("GET", f"/js/core.js?v={version}")[0], 200)
+
     def test_leaving_the_page_ends_in_use(self):
         t = self.join("leaver")
         self.call("GET", "/api/messages?after=-1&look=1", token=t)

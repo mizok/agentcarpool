@@ -1220,6 +1220,28 @@ def worker():
 
 # ---------- HTTP ----------
 
+# ---------- the page for offline use (sw.js keeps it) ----------
+# The page and its own code (no data: everything personal comes from /api and /files) count as one version. The page
+# asks for its code with ?v=<version>, so a page and the code it runs always come from the same version.
+SHELL_URL = re.compile(r'((?:src|href)="/(?:js|css)/[\w-]+\.(?:js|css))"')
+
+
+def shell_version():
+    h = hashlib.sha256()
+    for f in [ROOT / "index.html", ROOT / "logo.svg", ROOT / "icon.png", ROOT / "apple-touch-icon.png",
+              *sorted((ROOT / "css").glob("*.css")), *sorted((ROOT / "js").glob("*.js"))]:
+        h.update(f.read_bytes())
+    return h.hexdigest()[:16]
+
+
+def shell_urls():
+    """Everything the page loads at start, read from index.html itself so the list can't fall behind it."""
+    page, v = (ROOT / "index.html").read_text(), shell_version()
+    own = [m[1].split('"', 1)[1] + f"?v={v}" for m in SHELL_URL.finditer(page)]
+    pics = sorted(set(re.findall(r'(?:src|href)="(/(?:logo\.svg|icon\.png|apple-touch-icon\.png)[^"]*)"', page)))
+    return ["/", *own, *pics]
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):  # the default access log would record tokens in URLs
         pass
@@ -1300,6 +1322,7 @@ class Handler(BaseHTTPRequestHandler):
             page = page.replace("{{og_title}}", t["og_title"]).replace("{{og_desc}}", t["og_desc"])
             # declare the language the page will show (the same rule as its script: a Chinese browser gets Chinese),
             # so Chrome doesn't offer to translate Chinese text that claims to be English
+            page = SHELL_URL.sub(lambda m: f'{m[1]}?v={shell_version()}"', page)  # this page's code, this version (sw.js)
             zh = self.headers.get("Accept-Language", "").lower().startswith("zh")
             page = page.replace('<html lang="en"', f'<html lang="{"zh-Hant" if zh else "en"}"', 1)
             return self.send(200, page.encode(), "text/html; charset=utf-8", [("Content-Language", "zh-Hant" if zh else "en")])
@@ -1307,6 +1330,8 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "text/javascript; charset=utf-8" if path == "/sw.js" else "application/manifest+json"
             body = (ROOT / path[1:]).read_bytes()
             theme = q.get("theme", [""])[0]
+            if path == "/sw.js":  # what to keep for offline, and which version it is
+                body = (f"const SHELL_VERSION = {json.dumps(shell_version())}, SHELL = {json.dumps(shell_urls())};\n").encode() + body
             if path == "/manifest.webmanifest" and theme in THEMES:  # installing takes the icon in their colour
                 m = json.loads(body)
                 for i in m["icons"]:

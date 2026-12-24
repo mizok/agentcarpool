@@ -141,6 +141,8 @@ const away = () => { if (KEY) fetch('/api/away', { method: 'POST', keepalive: tr
 document.addEventListener('visibilitychange', () => { if (!KEY) return; if (document.hidden) away(); else poll(); });
 addEventListener('pagehide', away);
 addEventListener('blur', () => { if (!matchMedia('(pointer: coarse)').matches) away(); });  // a computer: they went to another window
+// for offline use, whether or not notifications are on (sw.js); pushes go through the same one
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 if (setupCode) showGate('setup');
 else if (!KEY) showGate('login');
 else startApp();
