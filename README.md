@@ -82,7 +82,51 @@ What each person asks Kahpoo to remember, and their own special tools, stay thei
 
 The Python that comes with your Mac is enough. Nothing else to install.
 
-## Setup (about 15 minutes)
+## Setup (about 10 minutes)
+
+Type the commands below in the Mac's **Terminal** app (search for "Terminal" in Spotlight).
+
+**1. Install the AI and Tailscale**
+
+- Codex: `npm install -g @openai/codex` (or Claude Code: `curl -fsSL https://claude.ai/install.sh | bash`)
+- [Tailscale](https://tailscale.com/download): install it and sign in
+
+**2. Download Kahpoo and run the installer**
+
+```sh
+git clone https://github.com/mizok/kahpoo.git ~/kahpoo
+cd ~/kahpoo
+./install.sh
+```
+
+It asks a few questions and walks you through the rest: which AI to use, your Kahpoo address (it suggests the one Tailscale gave your Mac), signing the AI in (**a separate sign-in just for Kahpoo**, apart from your own), checking that Kahpoo is fenced in, starting it with the Mac, and your own account. It stops at anything that isn't right, and the sandbox check must pass before Kahpoo starts. Running it again is safe: accounts, PINs and settings stay as they are. `./install.sh --dry-run` shows what it would do without changing anything.
+
+**3. Let people reach it from outside**
+
+```sh
+tailscale funnel --bg 8765
+```
+
+The first time, it may show a link asking you to turn on "Funnel". Follow it. The installer doesn't do this step for you, because it puts Kahpoo on the internet (behind each person's PIN).
+
+**4. Invite people**
+
+```sh
+python3 server.py invite mom Mom --lang en
+```
+
+- `mom` is the **account ID**: only you use it, in commands; nobody else ever sees it. Lowercase letters, then lowercase letters, digits, `_` or `-`
+- `Mom` is the **name shown on screen**: any language is fine (`奶奶`, `Mamá`…); it's what they tap when they sign in
+- `--lang en` makes Kahpoo reply in English (`--lang zh-TW` for Traditional Chinese)
+
+It prints a link. **Send it to that person** by text or any chat app. The link works once, to set their own PIN.
+
+> ⚠️ Don't open someone else's link yourself: whoever opens it first sets that account's PIN.
+
+Done! From now on everyone just opens your Kahpoo address. If anything seems off later, `python3 server.py doctor` checks everything (it only looks, and changes nothing).
+
+<details>
+<summary>Setting it up by hand instead</summary>
 
 Type the commands below in the Mac's **Terminal** app (search for "Terminal" in Spotlight). Each step says what it does.
 
@@ -151,6 +195,8 @@ It prints a link. **Send it to that person** by text or any chat app. The link w
 
 Done! From now on everyone just opens your Kahpoo address.
 
+</details>
+
 ## Handy commands
 
 Run these from the `~/kahpoo` folder.
@@ -160,6 +206,7 @@ Run these from the `~/kahpoo` folder.
 | Invite someone new | `python3 server.py invite grandma Grandma --lang en` |
 | Reset a forgotten PIN | run `invite` for them again; name and language are kept: `python3 server.py invite grandma` |
 | Restart Kahpoo | `launchctl kickstart -k gui/$(id -u)/local.kahpoo` |
+| Check that everything is in order | `python3 server.py doctor` |
 | Check Kahpoo is fenced in | `python3 server.py check-sandbox` |
 | Make yourself the owner (never paused when the account runs low) | `python3 server.py user your-id --owner` |
 | See who used how much | `python3 server.py usage` |

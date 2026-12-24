@@ -82,7 +82,51 @@ Agent Carpool 的意思是「AI 助手共乘」：一個人開車，順路的人
 
 Mac 內建的 Python 就夠用，不需要另外安裝其他東西。
 
-## 安裝步驟（大約 15 分鐘）
+## 安裝步驟（大約 10 分鐘）
+
+下面的指令都是在 Mac 的「終端機」App 裡輸入（在 Spotlight 搜尋「終端機」就找得到）。
+
+**1. 安裝 AI 和 Tailscale**
+
+- Codex：`npm install -g @openai/codex`（或 Claude Code：`curl -fsSL https://claude.ai/install.sh | bash`）
+- [Tailscale](https://tailscale.com/download)：安裝並登入
+
+**2. 下載卡噗，執行安裝程式**
+
+```sh
+git clone https://github.com/mizok/kahpoo.git ~/kahpoo
+cd ~/kahpoo
+./install.sh
+```
+
+它會問你幾個問題，帶你完成剩下的步驟：要用哪個 AI、卡噗的網址（會建議 Tailscale 給這台 Mac 的網址）、幫 AI 登入（**這是卡噗專用的另一份登入**，跟你自己用的分開）、檢查卡噗有沒有被關好、設定開機自動啟動，以及建立你自己的帳號。遇到不對勁的地方會停下來，沙盒檢查沒通過就不會啟動卡噗。重跑也沒關係，帳號、密碼和設定都會保留。`./install.sh --dry-run` 可以先看它會做什麼，不會改動任何東西。
+
+**3. 讓大家從外面連得到**
+
+```sh
+tailscale funnel --bg 8765
+```
+
+第一次執行時，可能會出現一個連結請你開啟「Funnel」功能，照著做就好。安裝程式不會自動做這一步，因為這會把卡噗放上網路（每個人還是要輸入自己的密碼）。
+
+**4. 邀請家人**
+
+```sh
+python3 server.py invite mom 媽媽 --lang zh-TW
+```
+
+- `mom` 是**帳號代號**：只有你下指令時會用到，其他人不會看到。英文小寫開頭，後面可以接小寫英文、數字、`_` 或 `-`
+- `媽媽` 是**畫面上顯示的名字**：用什麼語言都可以，登入時點的就是這個名字
+- `--lang zh-TW` 讓卡噗用繁體中文回答（`--lang en` 是英文）
+
+執行後會印出一個連結，**把它傳給那個人**（簡訊或任何聊天 App 都可以）。這個連結只能用一次，用來設定他自己的密碼。
+
+> ⚠️ 不要自己點開別人的連結：誰先點開，誰就會設定那個帳號的密碼。
+
+完成！之後大家只要打開你的卡噗網址就能使用。之後覺得哪裡怪怪的，可以執行 `python3 server.py doctor` 檢查一遍（它只會檢查，不會改任何東西）。
+
+<details>
+<summary>改成手動安裝</summary>
 
 下面的指令都是在 Mac 的「終端機」App 裡輸入（在 Spotlight 搜尋「終端機」就找得到）。每一步都寫了它在做什麼。
 
@@ -153,6 +197,8 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 
 完成！之後大家只要打開你的卡噗網址就能使用。
 
+</details>
+
 ## 常用指令
 
 都在 `~/kahpoo` 資料夾裡執行。
@@ -162,6 +208,7 @@ python3 server.py invite mom 媽媽 --lang zh-TW
 | 邀請新的人 | `python3 server.py invite grandma 阿嬤 --lang zh-TW` |
 | 有人忘記密碼 | 對他再跑一次 `invite`，名字和語言不用再寫：`python3 server.py invite grandma` |
 | 重新啟動卡噗 | `launchctl kickstart -k gui/$(id -u)/local.kahpoo` |
+| 檢查一切是否正常 | `python3 server.py doctor` |
 | 檢查卡噗有沒有被關好 | `python3 server.py check-sandbox` |
 | 把自己設成站長（額度快用完時不會被暫停） | `python3 server.py user 你的帳號 --owner` |
 | 看誰用了多少 | `python3 server.py usage` |

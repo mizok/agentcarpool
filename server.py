@@ -1759,7 +1759,7 @@ def cmd_init(public_url, agent=None):
         cfg.write_text((TEMPLATES / "codex-config.toml").read_text()
                        .replace("{codex_home}", str(CODEX_HOME)).replace("{home}", str(Path.home())))
         print(f"Wrote {cfg}")
-    login = (f'CLAUDE_CONFIG_DIR="{CLAUDE_HOME}" claude auth login' if AGENT == "claude" else f'CODEX_HOME="{CODEX_HOME}" codex login')
+    login = login_cmd()
     print(f"""Next:
   1. Sign the agent in (separate from your own ~/.{AGENT}):
        {login}
@@ -1944,6 +1944,108 @@ def claude_probes(ws, env, deny, allow):
     return {label: denied.get(c) for (label, _), c in zip(deny + allow, cmds)}
 
 
+def login_cmd():
+    return f'CLAUDE_CONFIG_DIR="{CLAUDE_HOME}" claude auth login' if AGENT == "claude" else f'CODEX_HOME="{CODEX_HOME}" codex login'
+
+
+def cmd_doctor(as_json=False, sandbox=True):
+    """Is everything in order here? It only looks: changes nothing, starts no agent turn, prints no secret.
+    Exits 1 when a required check fails."""
+    out = []
+    def check(name, ok, detail="", fix="", required=True):  # ok: True, False, "warn" or "skip"
+        status = {True: "PASS", False: "FAIL" if required else "WARN", "warn": "WARN", "skip": "SKIP"}[ok]
+        out.append({"check": name, "status": status, "detail": detail, "fix": fix if status != "PASS" else ""})
+    def run(argv, env=None, timeout=20):
+        try:
+            return subprocess.run(argv, env={**os.environ, **(env or {})}, capture_output=True, text=True, timeout=timeout)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+
+    check("python", sys.version_info >= (3, 9), sys.version.split()[0], "Kahpoo needs Python 3.9 or newer.")
+    check("macOS", sys.platform == "darwin" or "warn", sys.platform,
+          "The service (launchd) and the sandbox are made for macOS; elsewhere you're on your own.")
+    name, want = ("Claude Code", CLAUDE) if AGENT == "claude" else ("Codex", CODEX)
+    found = shutil.which(want)
+    ver = found and run([found, "--version"], timeout=15)
+    check(f"agent ({AGENT})", bool(found), (ver.stdout.strip().splitlines() or [""])[0] if ver and ver.returncode == 0 else "",
+          f"Install {name}, or point {'CLAUDE_BIN' if AGENT == 'claude' else 'CODEX_BIN'} at it.")
+    if found:
+        st = run([found, "auth", "status"], {"CLAUDE_CONFIG_DIR": str(CLAUDE_HOME)}) if AGENT == "claude" else \
+            run([found, "login", "status"], {"CODEX_HOME": str(CODEX_HOME)})
+        check("agent signed in", "warn" if st is None else st.returncode == 0, "" if st else "the status check didn't answer",
+              f"Sign it in: {login_cmd()}")
+    else:
+        check("agent signed in", "skip", "no agent to ask", "Install the agent first (above).")
+    check("data folder", DATA.is_dir() and os.access(DATA, os.W_OK), str(DATA), "Run: python3 server.py init")
+    for f, label in ((USERS_FILE, "accounts file"), (SETTINGS_FILE, "settings file")):
+        if f.exists():
+            try:
+                json.loads(f.read_text())
+                check(label, True, f.name)
+            except ValueError:
+                check(label, False, f"{f.name} isn't valid JSON", f"Restore {f} from a backup.")
+    people = load_cfg() if USERS_FILE.exists() else {}
+    check("accounts", bool(people) or "warn", f"{len(people)} account(s)",
+          "Invite someone: python3 server.py invite <id> <name> --lang zh-TW")
+    if AGENT == "codex":
+        check("Codex settings", (CODEX_HOME / "config.toml").exists(), "codex-home/config.toml", "Run: python3 server.py init")
+    free = shutil.disk_usage(DATA if DATA.exists() else ROOT).free / 1e9
+    check("disk space", free >= 5 or (free >= 0.5 and "warn"), f"{free:.1f} GB free", "Free up some disk space.")
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/sw.js", timeout=3) as r:
+            ours = b"SHELL_VERSION" in r.read(200)
+        check("server", ours, f"port {PORT}", f"Something else is using port {PORT}: stop it, or set PORT in .env.")
+    except OSError:
+        check("server", "warn", f"nothing answers on port {PORT}",
+              "Start it: python3 server.py install-service (or python3 server.py to try it in this window)")
+    if sys.platform == "darwin":
+        r = run(["launchctl", "print", f"gui/{os.getuid()}/local.kahpoo"])
+        plist = Path.home() / "Library/LaunchAgents/local.kahpoo.plist"
+        try:  # the service may be another copy's, with its own data
+            spec = plistlib.loads(plist.read_bytes())
+            theirs = Path(spec.get("EnvironmentVariables", {}).get("KAHPOO_DATA") or Path(spec["ProgramArguments"][-1]).parent).resolve()
+        except (OSError, ValueError, KeyError, IndexError, plistlib.InvalidFileException):
+            theirs = None
+        if r and r.returncode == 0 and theirs not in (None, DATA):
+            check("service", "warn", f"local.kahpoo runs another data folder ({theirs})",
+                  "Only one Kahpoo service per Mac: install-service here replaces that one.")
+        else:
+            check("service", bool(r and r.returncode == 0) or "warn", "local.kahpoo",
+                  "Not installed as a service (fine if you run it yourself): python3 server.py install-service")
+    if PUBLIC_URL.startswith("http://127.0.0.1"):
+        check("public address", "warn", "not set: invite links only work on this computer",
+              "Run: python3 server.py init --public-url https://<your-mac>.<tailnet>.ts.net")
+    else:
+        try:
+            with urllib.request.urlopen(PUBLIC_URL + "/sw.js", timeout=8) as r:
+                check("public address", b"SHELL_VERSION" in r.read(200), PUBLIC_URL + " answers from this computer (other devices not checked)")
+        except OSError as e:
+            check("public address", "warn", f"{PUBLIC_URL} doesn't answer from here ({type(e).__name__})",
+                  f"Is the tunnel on? e.g. tailscale funnel --bg {PORT}")
+    if not sandbox:
+        check("sandbox", "skip", "not checked this time", required=True)
+    elif not found:
+        check("sandbox", "skip", "no agent to check")
+    elif AGENT == "claude":  # the only way to test Claude's sandbox is a real agent turn, which costs usage
+        check("sandbox", "skip", "checking Claude's sandbox takes one agent turn", "Run it yourself: python3 server.py check-sandbox")
+    else:
+        r = run([sys.executable, str(ROOT / "server.py"), "check-sandbox"], timeout=300)
+        bad = [l for l in (r.stdout.splitlines() if r else []) if l.startswith("FAIL")]
+        check("sandbox", r is not None and r.returncode == 0 and not bad,
+              "every probe as expected" if r and r.returncode == 0 else "; ".join(bad) or "the check didn't finish",
+              "Don't let anyone in until this passes. Details: python3 server.py check-sandbox")
+    failed = any(c["status"] == "FAIL" for c in out)
+    if as_json:
+        print(json.dumps({"ok": not failed, "agent": AGENT, "port": PORT, "public_url": PUBLIC_URL, "data": str(DATA), "checks": out}, indent=1))
+    else:
+        for c in out:
+            print(f"{c['status']}  {c['check']}" + (f": {c['detail']}" if c["detail"] else ""))
+            if c["fix"]:
+                print(f"      → {c['fix']}")
+        print("\nAll required checks passed." if not failed else "\nSomething needs fixing (FAIL above).")
+    sys.exit(1 if failed else 0)
+
+
 def stop_agents(*_):
     """The server is told to stop (launchd's restart, Ctrl-C): stop the agents first. Each runs in its own session,
     so nothing else would, and one left running would go on changing files under the next server."""
@@ -1977,6 +2079,9 @@ def main():
     v.add_argument("--lang", choices=LANGS, help="language the agent replies in")
     sub.add_parser("install-service", help="start on login (macOS)")
     sub.add_parser("check-sandbox", help="verify the agent cannot read outside its workspace")
+    dr = sub.add_parser("doctor", help="check that everything is in order (only looks, changes nothing)")
+    dr.add_argument("--json", action="store_true")
+    dr.add_argument("--no-sandbox", action="store_true", help="skip the sandbox check")
     w = sub.add_parser("user", help="change an account's settings")
     w.add_argument("id")
     w.add_argument("--owner", action="store_true", help="the host: not paused when the agent's account runs low")
@@ -1992,6 +2097,8 @@ def main():
         return cmd_install_service()
     if a.cmd == "check-sandbox":
         return cmd_check_sandbox()
+    if a.cmd == "doctor":
+        return cmd_doctor(a.json, not a.no_sandbox)
     if a.cmd == "user":
         return cmd_user(a.id, a.owner, a.not_owner)
     if a.cmd == "usage":

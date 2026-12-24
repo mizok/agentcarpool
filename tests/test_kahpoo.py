@@ -297,6 +297,20 @@ class KahpooTest(unittest.TestCase):
                 p.terminate()
                 p.wait()
 
+    def test_doctor(self):
+        """It says what's wrong and how to fix it, exits 1 on a required failure, and never passes what it couldn't check."""
+        with tempfile.TemporaryDirectory() as d:
+            env = {**self.env, "KAHPOO_DATA": d, "PORT": str(free_port()), "CODEX_BIN": "/nonexistent/codex", "AGENT": "codex"}
+            r = subprocess.run([sys.executable, str(REPO / "server.py"), "doctor", "--json"], env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1)
+            j = json.loads(r.stdout)
+            status = {c["check"]: c["status"] for c in j["checks"]}
+            self.assertEqual(status["agent (codex)"], "FAIL")
+            self.assertEqual(status["agent signed in"], "SKIP")           # not a PASS: there was nothing to ask
+            self.assertEqual(status["sandbox"], "SKIP")
+            self.assertEqual(status["server"], "WARN")
+            self.assertTrue(all(c["fix"] for c in j["checks"] if c["status"] != "PASS" and c["check"] != "sandbox"))
+
     def test_leaving_the_page_ends_in_use(self):
         t = self.join("leaver")
         self.call("GET", "/api/messages?after=-1&look=1", token=t)
