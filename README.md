@@ -99,7 +99,18 @@ cd ~/kahpoo
 ./install.sh
 ```
 
-It asks a few questions and walks you through the rest: which AI to use, your Kahpoo address (it suggests the one Tailscale gave your Mac), signing the AI in (**a separate sign-in just for Kahpoo**, apart from your own), checking that Kahpoo is fenced in, starting it with the Mac, and your own account. It stops at anything that isn't right, and the sandbox check must pass before Kahpoo starts. Running it again is safe: accounts, PINs and settings stay as they are. `./install.sh --dry-run` shows what it would do without changing anything.
+It asks you a few things, one step at a time, and in order it:
+
+- Lets you choose Codex or Claude
+- Sets your Kahpoo address: it suggests the one Tailscale gave this Mac, so just press Enter
+- Signs the AI in: a sign-in just for Kahpoo, separate from your own
+- Checks that Kahpoo is fenced in: if not, it stops here and Kahpoo doesn't start
+- Has Kahpoo start whenever the Mac starts
+- Makes your own account and prints the link to set your PIN
+
+If something goes wrong, it stops and tells you how to fix it; then just run it again. Running it again never changes the accounts, PINs or settings you already have.
+
+To see what it would do first, run `./install.sh --dry-run`: it lists the steps and changes nothing.
 
 **3. Let people reach it from outside**
 
