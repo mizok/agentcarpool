@@ -251,7 +251,8 @@ class KahpooTest(unittest.TestCase):
         self.assertEqual(sum(m["role"] == "me" for m in msgs), 1)
 
     def test_a_restart_mid_job(self):
-        """The agent is stopped with the server, and the chat says the job was cut off; nothing runs again."""
+        """The agent is stopped with the server, and the chat says the job was cut off; nothing runs again. The job
+        cut off here waited behind one that finished, so the chat ends in that answer, not in the lost message."""
         with tempfile.TemporaryDirectory() as d:
             env = {**self.env, "KAHPOO_DATA": d, "PORT": str(free_port()), "FAKE_CODEX_LOG": d + "/calls.log"}
             port = env["PORT"]
@@ -275,9 +276,10 @@ class KahpooTest(unittest.TestCase):
             t = call("POST", "/api/setup", {"invite": link.rsplit("t=", 1)[1], "pin": "246810"})["token"]
             agents = lambda: set(subprocess.run(["pgrep", "-f", "fake_codex.py"], capture_output=True, text=True).stdout.split())
             others = agents()  # another test's, still finishing
+            call("POST", "/api/send", {"text": "first"}, t)
             call("POST", "/api/send", {"text": "SLOW job"}, t)
             for _ in range(50):
-                if open(d + "/calls.log").read() if os.path.exists(d + "/calls.log") else "":
+                if os.path.exists(d + "/calls.log") and open(d + "/calls.log").read().count("\n") == 2:
                     break
                 time.sleep(0.1)
             running = agents() - others
@@ -289,10 +291,10 @@ class KahpooTest(unittest.TestCase):
             p = serve()
             try:
                 msgs = call("GET", "/api/messages?after=-1", token=t)["messages"]
-                self.assertEqual([m["role"] for m in msgs], ["me", "bot"])
+                self.assertEqual([m["role"] for m in msgs], ["me", "me", "bot", "bot"])
                 self.assertIn("restarted", msgs[-1]["text"])
                 time.sleep(0.5)
-                self.assertEqual(open(d + "/calls.log").read().count("\n"), 1)  # not run again
+                self.assertEqual(open(d + "/calls.log").read().count("\n"), 2)  # not run again
             finally:
                 p.terminate()
                 p.wait()

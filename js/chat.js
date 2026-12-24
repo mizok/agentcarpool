@@ -101,16 +101,24 @@ function formCard(f) {
 const sendError = (err, unsure) => err.body?.error === 'paused' ? T('paused', when(err.body.until))
   : err.body?.error === 'space_full' ? T('space_full', err.body.quota_mb)
   : T(err.message === '413' ? 'too_large' : unsure && err.net ? 'send_unsure' : 'send_failed');
+// One id per send until it's known to have arrived, so sending again after a lost answer is taken once. The id
+// belongs to what's sent (text, files, skill, chat): change any of it and it's a new send.
+let sendId = null;
+function postSend(body) {
+  const what = JSON.stringify([body.text, body.files, body.skill || '', epoch]);
+  if (!sendId || sendId.what !== what) sendId = { what, id: crypto.randomUUID() };
+  return api('/api/send', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...body, lang: LANG, rid: sendId.id }),
+  }).then(j => { sendId = null; return j; });
+}
 // sends just that line; whatever is being typed in the box stays put
 async function sendChoice(text, box, files = []) {
   const btns = box.querySelectorAll('button, input, textarea');
   btns.forEach(b => { b.disabled = true; });
   showNotice('');
   try {
-    await api('/api/send', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, files, lang: LANG }),
-    });
+    await postSend({ text, files });
     await poll();
     log.scrollTop = log.scrollHeight;
   } catch (err) {
@@ -295,7 +303,8 @@ async function pollOnce() {
       last = -1; mainCtx.lastTs = 0; booted = false;
       replay(thread, 'swap-in');
       log.scrollTop = 0;  // another conversation: from its start
-      return poll();
+      again = true;  // fetch it right after this poll ends (calling poll() here would wait on itself forever)
+      return;
     }
     epoch = j.epoch;
     if ('trouble' in j) showTrouble(j.trouble);

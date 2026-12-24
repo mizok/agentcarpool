@@ -40,13 +40,18 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET' || u.origin !== location.origin) return;
   if (r.mode === 'navigate') {
     if (u.pathname !== '/' || u.search) return;
-    // the server first; no answer within 6 s (a tunnel that's down can hang), or none at all: the kept page
+    // the server first; no answer within 6 s (a tunnel that's down can hang), none at all, or an error page from
+    // the tunnel (502/503): the kept page
     const kept = () => caches.open(SHELL_CACHE).then(c => c.match('/'));
     e.respondWith(new Promise(resolve => {
       let done = false;
       const fallback = () => kept().then(hit => { if (!done) { done = true; resolve(hit || Response.error()); } });
       const t = setTimeout(fallback, 6000);
-      fetch(r).then(res => { clearTimeout(t); if (!done) { done = true; resolve(res); } }, () => { clearTimeout(t); fallback(); });
+      fetch(r).then(res => {
+        clearTimeout(t);
+        if (res.ok) { if (!done) { done = true; resolve(res); } }
+        else kept().then(hit => { if (!done) { done = true; resolve(hit || res); } });
+      }, () => { clearTimeout(t); fallback(); });
     }));
     return;
   }

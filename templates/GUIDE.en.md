@@ -70,7 +70,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## What's new
 
-- Dec 24: if the computer restarts while Kahpoo is working, the chat says it didn't get finished instead of going quiet; tapping Send again after a dropped connection never sends twice
+- Dec 24: if the computer restarts while Kahpoo is working, the chat says it didn't get finished instead of going quiet; tapping Send (or a choice) again after a dropped connection never sends twice; Kahpoo opens even when the host can't be reached
 - Dec 24: when the connection drops, the title says "Can't reach the host", Send waits and what you typed stays, and it picks up again by itself; a network problem no longer signs you out. Opening Kahpoo with no connection no longer shows a blank screen
 - Dec 23: when Kahpoo changes a file, earlier replies keep showing the version they had; open an earlier one and tap "Carry on from this one" to work on from it (this works across chats with a file of the same name too)
 - Dec 23: text buttons like "Clean up" are easier to read in dark mode; changing the theme colour quickly no longer jumps back to an earlier one; a long quote no longer shows half a line at the bottom of its bubble

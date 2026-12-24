@@ -312,7 +312,7 @@ def save(u):
     (u["dir"] / "current").write_text(c["id"])
 
 
-def add(u, role, text, files=(), skill=None, rid=""):
+def add(u, role, text, files=(), skill=None, rid="", job=False):
     staged = {n: stage_version(u, u["files"] / n) for n in files}  # outside the lock: hashing a big file takes a while
     with lock:
         vers = {n: keep_version(u, *s) for n, s in staged.items() if s}
@@ -324,10 +324,13 @@ def add(u, role, text, files=(), skill=None, rid=""):
             m["skill"] = skill
         if rid:  # the page's id for this send: the same send again (its answer was lost) is only taken once
             m["rid"] = rid
+        if job:  # cleared when its job ends: one still set at start-up was lost to a restart
+            m["open"] = True
         msgs.append(m)
         save(u)
         if vers:
             gc_versions(u)
+        return m
 
 
 # ---------- file versions ----------
@@ -1166,7 +1169,7 @@ def paused_until(uid):
 
 def worker():
     while True:
-        uid, text, names, skill, seq = jobs.get()
+        uid, text, names, skill, seq, mid = jobs.get()
         u = user_state(uid)
         u.update(step="", started=time.time(), usage={})
         try:
@@ -1219,6 +1222,9 @@ def worker():
             with lock:
                 u["pending"] -= 1
                 u["step"] = ""
+                for m in u["conv"]["messages"][mid:mid + 1]:  # the chat can't change while a job waits (409)
+                    m.pop("open", None)
+                save(u)
             notify(u)
 
 
@@ -1599,10 +1605,10 @@ class Handler(BaseHTTPRequestHandler):
             with lock:  # check and add together, so two copies arriving at once still make one
                 if rid and any(m.get("rid") == rid for m in u["conv"]["messages"][-50:]):
                     return self.send(200, {"ok": True, "again": True})
-                add(u, "me", text, names, sk and sk["title"], rid)
+                m = add(u, "me", text, names, sk and sk["title"], rid, job=True)
                 u["pending"] += 1
                 u["seq"] = u.get("seq", 0) + 1
-                jobs.put((u["id"], text, names, sk and sk["name"], u["seq"]))
+                jobs.put((u["id"], text, names, sk and sk["name"], u["seq"], m["id"]))
             return self.send(200, {"ok": True})
         if path == "/api/prompt":  # personal instructions, added to AGENTS.md before every job
             text = str(self.body().get("text", "")).strip()
@@ -1977,14 +1983,16 @@ def cmd_doctor(as_json=False, sandbox=True):
     else:
         check("agent signed in", "skip", "no agent to ask", "Install the agent first (above).")
     check("data folder", DATA.is_dir() and os.access(DATA, os.W_OK), str(DATA), "Run: python3 server.py init")
+    people = {}
     for f, label in ((USERS_FILE, "accounts file"), (SETTINGS_FILE, "settings file")):
         if f.exists():
             try:
-                json.loads(f.read_text())
+                j = json.loads(f.read_text())
                 check(label, True, f.name)
-            except ValueError:
-                check(label, False, f"{f.name} isn't valid JSON", f"Restore {f} from a backup.")
-    people = load_cfg() if USERS_FILE.exists() else {}
+                if f == USERS_FILE:
+                    people = j
+            except (OSError, ValueError):
+                check(label, False, f"{f.name} can't be read as JSON", f"Restore {f} from a backup.")
     check("accounts", bool(people) or "warn", f"{len(people)} account(s)",
           "Invite someone: python3 server.py invite <id> <name> --lang zh-TW")
     if AGENT == "codex":
@@ -2056,12 +2064,15 @@ def stop_agents(*_):
 
 
 def mark_interrupted():
-    """The job queue lives in memory, so a restart loses what was running or waiting. A chat left ending in their
-    message, with no answer after it, says so once. Nothing runs again by itself: it may already have changed files."""
+    """The job queue lives in memory, so a restart loses what was running or waiting: a message whose job never ended
+    (or, from before jobs were marked, a chat ending in their message) gets one note. Nothing runs again by itself:
+    it may already have changed files."""
     for uid in load_cfg():
         if (USERS_DIR / uid / "current").exists():
             u = user_state(uid)
-            if u["conv"]["messages"] and u["conv"]["messages"][-1]["role"] == "me":
+            msgs = u["conv"]["messages"]
+            lost = [m for m in msgs if m.pop("open", None)]
+            if lost or (msgs and msgs[-1]["role"] == "me"):
                 add(u, "bot", tr(uid, "interrupted"))
                 log(f"[{uid}] a job was cut off by a restart")
 

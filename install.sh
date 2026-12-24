@@ -81,7 +81,9 @@ else
   [[ "$(ask "Install it as a service? It replaces any Kahpoo service already on this Mac. [Y/n]" y)" =~ ^[Yy] ]] || stop "Not installed. To try it in this window: python3 server.py"
   python3 server.py install-service
   PORT="$(cfg PORT)"
-  for _ in $(seq 20); do curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$PORT/sw.js" && break; sleep 0.5; done
+  up=0
+  for _ in $(seq 20); do curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$PORT/sw.js" && { up=1; break; }; sleep 0.5; done
+  [[ $up == 1 ]] || stop "Kahpoo didn't start (nothing answers on port $PORT). See the end of kahpoo.log."
 fi
 
 say "Checking everything"
