@@ -97,9 +97,10 @@ function formCard(f) {
   });
   return form;
 }
-const sendError = err => err.body?.error === 'paused' ? T('paused', when(err.body.until))
+// unsure: the request went out and no answer came back, so it may well have arrived
+const sendError = (err, unsure) => err.body?.error === 'paused' ? T('paused', when(err.body.until))
   : err.body?.error === 'space_full' ? T('space_full', err.body.quota_mb)
-  : T(err.message === '413' ? 'too_large' : 'send_failed');
+  : T(err.message === '413' ? 'too_large' : unsure && err.net ? 'send_unsure' : 'send_failed');
 // sends just that line; whatever is being typed in the box stays put
 async function sendChoice(text, box, files = []) {
   const btns = box.querySelectorAll('button, input, textarea');
@@ -114,7 +115,7 @@ async function sendChoice(text, box, files = []) {
     log.scrollTop = log.scrollHeight;
   } catch (err) {
     btns.forEach(b => { b.disabled = false; });
-    showNotice(sendError(err));
+    showNotice(sendError(err, true));
   }
 }
 
@@ -251,6 +252,7 @@ function render(m) {
 function setStatus(state) {
   status.dataset.state = state;
   status.textContent = T('status_' + state);
+  updateSend();  // nothing goes out while Kahpoo can't be reached; what's typed stays
 }
 
 let busyStart = 0, shownSecs = -1;
@@ -263,13 +265,29 @@ function showElapsed() {
 }
 setInterval(showElapsed, 250); // 4× a second so the count never skips a number
 
-async function poll() {
+// One poll at a time: every 3 s while the page is on screen; when Kahpoo can't be reached, again after 2, 4, 8, 16,
+// then every 30 s (give or take, so tabs and phones coming back together don't all ask at once).
+let polling = null, again = false, pollTimer = 0;
+function poll() {
+  if (polling) { again = true; return polling; }  // asked mid-poll (just sent something): once more right after
+  polling = pollOnce().finally(() => {
+    polling = null;
+    if (again) { again = false; return poll(); }
+    clearTimeout(pollTimer);
+    if (!KEY) return;
+    const wait = fails ? Math.min(30, 2 ** fails) * 1000 * (0.75 + Math.random() / 2) : 3000;
+    pollTimer = setTimeout(() => { if (!document.hidden) poll(); }, wait);  // hidden: visibilitychange starts it again
+  });
+  return polling;
+}
+async function pollOnce() {
   try {
     // look=1 only while someone is actually using this window: a tab merely left open behind other windows on the
     // computer must not hold back the phone's notification. On a phone or tablet, on screen is in use (one app at a
     // time, and focus there isn't something to rely on).
     const inUse = !document.hidden && (document.hasFocus() || matchMedia('(pointer: coarse)').matches);
     const j = await api('/api/messages?after=' + last + (inUse ? '&look=1' : ''));
+    if (notice.dataset.boot) { showNotice(''); delete notice.dataset.boot; }  // the "can't load" note from start-up
     fails = 0;
     if (epoch !== null && j.epoch !== epoch) { // switched conversation (maybe on another device): redraw everything
       epoch = j.epoch;
@@ -305,10 +323,12 @@ async function poll() {
     }
     booted = true;
   } catch (e) {
-    if (++fails >= 2) setStatus('offline');
+    if (!e.net && !/^5/.test(e.message)) return;  // signed out: logout() has it
+    if (++fails >= 2 || !booted) setStatus('offline');
+    if (!booted && epoch === null) { showNotice(T('offline_boot')); notice.dataset.boot = '1'; $('empty').hidden = true; }
   }
 }
 
 function updateSend() {
-  sendBtn.disabled = !input.value.trim() && !picked.length;
+  sendBtn.disabled = (!input.value.trim() && !picked.length) || status.dataset.state === 'offline';
 }

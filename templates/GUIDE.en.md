@@ -70,6 +70,7 @@ When they ask how to use Kahpoo, where something is, or what's new, answer from 
 
 ## What's new
 
+- Dec 24: when the connection drops, the title says "Can't reach the host", Send waits and what you typed stays, and it picks up again by itself; a network problem no longer signs you out
 - Dec 23: when Kahpoo changes a file, earlier replies keep showing the version they had; open an earlier one and tap "Carry on from this one" to work on from it (this works across chats with a file of the same name too)
 - Dec 23: text buttons like "Clean up" are easier to read in dark mode; changing the theme colour quickly no longer jumps back to an earlier one; a long quote no longer shows half a line at the bottom of its bubble
 - Dec 23: adding Kahpoo to the Home Screen gives the icon the current theme colour (one already there: delete it and add it again)

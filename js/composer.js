@@ -214,8 +214,8 @@ $('form').addEventListener('submit', async e => {
   showNotice('');
   sendBtn.disabled = true;
   sendBtn.textContent = T(files.length ? 'uploading' : 'sending');
+  const names = [];
   try {
-    const names = [];
     for (const f of files) {
       names.push((await api('/api/upload?name=' + encodeURIComponent(f.name), { method: 'PUT', body: f })).name);
     }
@@ -227,7 +227,7 @@ $('form').addEventListener('submit', async e => {
     await poll();
     log.scrollTop = log.scrollHeight;
   } catch (err) {
-    showNotice(sendError(err));
+    showNotice(sendError(err, names.length === files.length));  // past the uploads: the send itself may have arrived
   } finally {
     sendBtn.textContent = T('send');
     updateSend();

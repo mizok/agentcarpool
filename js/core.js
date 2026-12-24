@@ -127,15 +127,21 @@ const sk = (cls, css) => { const d = el('div', 'sk ' + (cls || '')); if (css) d.
 const skRows = (n, h) => () => Array.from({ length: n }, (_, i) => sk('', `height:${h}px; opacity:${1 - i * .18}`));
 const chatSk = () => [sk('sk-bubble me'), sk('sk-bubble bot'), sk('sk-bubble me', 'width:38%')];
 
+// Kahpoo always answers in JSON. No answer in time, no answer at all, or something else answering (an error page
+// from the tunnel or a proxy) is a connection problem: e.net. Only Kahpoo's own "signed out" signs this device out.
 async function api(url, opts = {}) {
-  const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), 'X-Key': KEY } });
-  if (r.status === 403) logout();
-  if (!r.ok) {
-    const e = new Error(r.status);
-    e.body = await r.json().catch(() => ({}));
-    throw e;
-  }
-  return r.json();
+  const ctl = new AbortController();
+  const timer = opts.body instanceof Blob ? 0 : setTimeout(() => ctl.abort(), 15000);  // an upload takes as long as it takes
+  let r, body = null;
+  try {
+    r = await fetch(url, { ...opts, signal: ctl.signal, headers: { ...(opts.headers || {}), 'X-Key': KEY } });
+    if ((r.headers.get('Content-Type') || '').includes('application/json')) body = await r.json();
+  } catch { /* no answer, or cut off */ }
+  finally { clearTimeout(timer); }
+  if (!body) { const e = new Error(r && !r.ok ? String(r.status) : 'net'); e.net = true; e.body = {}; throw e; }
+  if (r.status === 403 && body.error === 'signed_out') logout();
+  if (!r.ok) { const e = new Error(r.status); e.body = body; throw e; }
+  return body;
 }
 
 // v: the version a message showed (its content's hash); without it, the file as it is now

@@ -131,8 +131,10 @@ function startApp() {
   if (wide.matches) openPast(false, true);
 }
 
-// poll every 3 s while the page is on screen; a reply that lands while it's hidden arrives as a push (account.js)
-setInterval(() => { if (KEY && !document.hidden) poll(); }, 3000);
+// poll() keeps itself going while the page is on screen; a reply that lands while it's hidden arrives as a push
+// (account.js). Coming back to the page, to the window, or onto the network checks at once.
+addEventListener('online', () => { if (KEY && !document.hidden) poll(); });
+addEventListener('focus', () => { if (KEY) poll(); });
 // leaving the page says so at once: "in use" otherwise lingers for the 8 s after the last poll, and a quick
 // reply that lands in that gap would send no push (keepalive lets it out while the page is going away)
 const away = () => { if (KEY) fetch('/api/away', { method: 'POST', keepalive: true, headers: { 'X-Key': KEY } }).catch(() => {}); };
