@@ -312,7 +312,7 @@ def save(u):
     (u["dir"] / "current").write_text(c["id"])
 
 
-def add(u, role, text, files=(), skill=None, rid="", job=False):
+def add(u, role, text, files=(), skill=None, rid="", job=False, ends=None):
     staged = {n: stage_version(u, u["files"] / n) for n in files}  # outside the lock: hashing a big file takes a while
     with lock:
         vers = {n: keep_version(u, *s) for n, s in staged.items() if s}
@@ -326,6 +326,8 @@ def add(u, role, text, files=(), skill=None, rid="", job=False):
             m["rid"] = rid
         if job:  # cleared when its job ends: one still set at start-up was lost to a restart
             m["open"] = True
+        for o in msgs[ends:ends + 1] if ends is not None else ():  # the answer and "done" in one save
+            o.pop("open", None)
         msgs.append(m)
         save(u)
         if vers:
@@ -1174,11 +1176,11 @@ def worker():
         u.update(step="", started=time.time(), usage={})
         try:
             if seq <= u.get("stop_seq", 0):  # sent before they pressed Stop, still waiting its turn
-                add(u, "bot", tr(uid, "stopped"))
+                add(u, "bot", tr(uid, "stopped"), ends=mid)
                 continue
             until = paused_until(uid)  # the job ahead may have pushed the account past a gate while this one waited
             if until:
-                add(u, "bot", tr(uid, "paused").format(time.strftime("%m/%d %H:%M", time.localtime(until))))
+                add(u, "bot", tr(uid, "paused").format(time.strftime("%m/%d %H:%M", time.localtime(until))), ends=mid)
                 continue
             prompt = text or tr(uid, "files_only")
             if names:
@@ -1213,18 +1215,18 @@ def worker():
             left = [str(p.relative_to(u["ws"])) for p, m in drafts(u).items() if scratch.get(p) != m]
             with lock:  # ponytail: the newest 2000; a job that unpacks more than that loses the oldest from the list
                 u["conv"]["drafts"] = ([d for d in u["conv"].get("drafts") or [] if d not in left] + left)[-2000:]
-            add(u, "bot", reply, changed)
+            add(u, "bot", reply, changed, ends=mid)
             record_usage(u, skill, changed)
         except Exception:
             log(traceback.format_exc())
-            add(u, "bot", tr(uid, "error"))
+            add(u, "bot", tr(uid, "error"), ends=mid)
         finally:
             with lock:
                 u["pending"] -= 1
                 u["step"] = ""
-                for m in u["conv"]["messages"][mid:mid + 1]:  # the chat can't change while a job waits (409)
-                    m.pop("open", None)
-                save(u)
+                for m in u["conv"]["messages"][mid:mid + 1]:  # normally done with its answer; this is the backstop
+                    if m.pop("open", None):
+                        save(u)
             notify(u)
 
 
@@ -1988,11 +1990,13 @@ def cmd_doctor(as_json=False, sandbox=True):
         if f.exists():
             try:
                 j = json.loads(f.read_text())
+                if not isinstance(j, dict):
+                    raise ValueError
                 check(label, True, f.name)
                 if f == USERS_FILE:
                     people = j
             except (OSError, ValueError):
-                check(label, False, f"{f.name} can't be read as JSON", f"Restore {f} from a backup.")
+                check(label, False, f"{f.name} isn't the JSON object it should be", f"Restore {f} from a backup.")
     check("accounts", bool(people) or "warn", f"{len(people)} account(s)",
           "Invite someone: python3 server.py invite <id> <name> --lang zh-TW")
     if AGENT == "codex":

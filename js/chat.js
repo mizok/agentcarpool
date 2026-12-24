@@ -102,15 +102,16 @@ const sendError = (err, unsure) => err.body?.error === 'paused' ? T('paused', wh
   : err.body?.error === 'space_full' ? T('space_full', err.body.quota_mb)
   : T(err.message === '413' ? 'too_large' : unsure && err.net ? 'send_unsure' : 'send_failed');
 // One id per send until it's known to have arrived, so sending again after a lost answer is taken once. The id
-// belongs to what's sent (text, files, skill, chat): change any of it and it's a new send.
-let sendId = null;
+// belongs to what's sent (text, files, skill, chat): change any of it and it's a new send. Each send keeps its own,
+// so two at once (a choice tapped while a message goes out) don't clear each other's.
+const sendIds = new Map();
 function postSend(body) {
   const what = JSON.stringify([body.text, body.files, body.skill || '', epoch]);
-  if (!sendId || sendId.what !== what) sendId = { what, id: crypto.randomUUID() };
+  if (!sendIds.has(what)) sendIds.set(what, crypto.randomUUID());
   return api('/api/send', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...body, lang: LANG, rid: sendId.id }),
-  }).then(j => { sendId = null; return j; });
+    body: JSON.stringify({ ...body, lang: LANG, rid: sendIds.get(what) }),
+  }).then(j => { sendIds.delete(what); return j; });
 }
 // sends just that line; whatever is being typed in the box stays put
 async function sendChoice(text, box, files = []) {

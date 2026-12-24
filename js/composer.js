@@ -205,6 +205,7 @@ document.querySelectorAll('.idea').forEach(b => b.addEventListener('click', () =
   else { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
 }));
 
+const uploaded = new WeakMap();  // picked file → its name on the server
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
   const typed = input.value.trim();
@@ -216,8 +217,9 @@ $('form').addEventListener('submit', async e => {
   sendBtn.textContent = T(files.length ? 'uploading' : 'sending');
   const names = [];
   try {
-    for (const f of files) {
-      names.push((await api('/api/upload?name=' + encodeURIComponent(f.name), { method: 'PUT', body: f })).name);
+    for (const f of files) {  // sending again: a file already up isn't uploaded twice (it'd get a new name, a new send)
+      if (!uploaded.has(f)) uploaded.set(f, (await api('/api/upload?name=' + encodeURIComponent(f.name), { method: 'PUT', body: f })).name);
+      names.push(uploaded.get(f));
     }
     await postSend({ text, files: names, skill: skill && skill.name });
     input.value = ''; input.style.height = ''; picked = []; skill = null; quote = null; showPicked();
